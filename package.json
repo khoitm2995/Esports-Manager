@@ -1,0 +1,15 @@
+{
+  "name": "lmht-esports-manager-global-dynasty-pro",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port=3000 --host=0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --port=3000 --host=0.0.0.0",
+    "lint": "node --input-type=module -e \"import fs from 'node:fs'; import vm from 'node:vm'; const html = fs.readFileSync('index.html', 'utf8'); const m = html.match(/<script>([\\s\\S]*?)<\\/script>/); if (m) new vm.Script(m[1]); console.log('Syntax OK');\""
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  }
+}
