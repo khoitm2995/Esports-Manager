@@ -1,0 +1,2900 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LMHT ESPORTS MANAGER: GLOBAL DYNASTY PRO</title>
+<style>
+  :root {
+    --bg-deep: #050b14;
+    --bg-main: #091428;
+    --bg-panel: #0e1c33;
+    --bg-card: #132440;
+    --bg-hover: #1a3054;
+    --gold: #C8AA6E;
+    --gold-bright: #F0E6D2;
+    --gold-dark: #785A28;
+    --cyan: #0AC8B9;
+    --cyan-dark: #005A82;
+    --red: #E84057;
+    --green: #22C55E;
+    --purple: #A855F7;
+    --orange: #F97316;
+    --text-main: #F0E6D2;
+    --text-muted: #94A3B8;
+    --border-gold: rgba(200, 170, 110, 0.35);
+    --border-cyan: rgba(10, 200, 185, 0.4);
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg-main);
+    color: var(--text-main);
+    font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+    font-size: 13px;
+    line-height: 1.45;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg-deep); }
+  ::-webkit-scrollbar-thumb { background: var(--gold-dark); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--gold); }
+
+  /* Typography & Utilities */
+  .font-title { font-family: Georgia, 'Times New Roman', serif; letter-spacing: 0.5px; }
+  .font-num { font-family: 'Consolas', 'Segoe UI', monospace; font-weight: 700; }
+  .text-gold { color: var(--gold); }
+  .text-gold-bright { color: var(--gold-bright); }
+  .text-cyan { color: var(--cyan); }
+  .text-red { color: var(--red); }
+  .text-green { color: var(--green); }
+  .text-purple { color: var(--purple); }
+  .text-orange { color: var(--orange); }
+  .text-muted { color: var(--text-muted); }
+  .hidden { display: none !important; }
+  .flex { display: flex; }
+  .flex-col { display: flex; flex-direction: column; }
+  .flex-wrap { flex-wrap: wrap; }
+  .items-center { align-items: center; }
+  .justify-between { justify-content: space-between; }
+  .justify-center { justify-content: center; }
+  .gap-1 { gap: 4px; }
+  .gap-2 { gap: 8px; }
+  .gap-3 { gap: 12px; }
+  .gap-4 { gap: 16px; }
+  .w-full { width: 100%; }
+  .text-center { text-align: center; }
+  .text-right { text-align: right; }
+  .mt-1 { margin-top: 4px; }
+  .mt-2 { margin-top: 8px; }
+  .mt-3 { margin-top: 12px; }
+  .mb-2 { margin-bottom: 8px; }
+  .mb-3 { margin-bottom: 12px; }
+
+  /* Hextech Panels & Buttons */
+  .panel {
+    background: linear-gradient(145deg, rgba(16, 31, 56, 0.96), rgba(9, 20, 40, 0.98));
+    border: 1px solid var(--border-gold);
+    border-radius: var(--radius);
+    padding: 14px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.45), inset 0 1px 0 rgba(240,230,210,0.06);
+  }
+  .panel-cyan {
+    background: linear-gradient(145deg, rgba(10, 34, 56, 0.96), rgba(9, 20, 40, 0.98));
+    border: 1px solid var(--border-cyan);
+    border-radius: var(--radius);
+    padding: 14px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.45), inset 0 1px 0 rgba(10,200,185,0.12);
+  }
+  .card {
+    background: rgba(8, 16, 30, 0.78);
+    border: 1px solid rgba(200, 170, 110, 0.22);
+    border-radius: 8px;
+    padding: 10px;
+  }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 7px 13px; border-radius: 7px; font-weight: 600; font-size: 12px;
+    cursor: pointer; border: 1px solid var(--gold); color: var(--gold-bright);
+    background: linear-gradient(180deg, #1d2f4e 0%, #0f1c33 100%);
+    transition: all 0.16s ease;
+  }
+  .btn:hover:not(:disabled) {
+    background: linear-gradient(180deg, #C8AA6E 0%, #8e6d32 100%);
+    color: #050b14; box-shadow: 0 0 12px rgba(200,170,110,0.45);
+  }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; border-color: #475569; }
+  .btn-cyan {
+    background: linear-gradient(180deg, #0AC8B9 0%, #007A78 100%);
+    border-color: #5DF2E6; color: #050b14; font-weight: 700;
+  }
+  .btn-cyan:hover:not(:disabled) { box-shadow: 0 0 14px rgba(10,200,185,0.6); color: #050b14; }
+  .btn-red {
+    background: linear-gradient(180deg, #E84057 0%, #991B2D 100%);
+    border-color: #FF8A9A; color: #fff;
+  }
+  .btn-red:hover:not(:disabled) { box-shadow: 0 0 14px rgba(232,64,87,0.55); color: #fff; }
+  .btn-sm { padding: 4px 9px; font-size: 11px; }
+  .btn-ghost { background: transparent; border-color: #334155; color: var(--text-muted); }
+  .btn-ghost:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-bright); background: rgba(200,170,110,0.1); }
+
+  /* Badges & Tags */
+  .badge {
+    display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 4px;
+    font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px;
+  }
+  .tier-Sp { background: linear-gradient(135deg, #f59e0b, #ef4444); color: #fff; }
+  .tier-S { background: #eab308; color: #091428; }
+  .tier-A { background: #0AC8B9; color: #091428; }
+  .tier-B { background: #3b82f6; color: #fff; }
+  .tier-C { background: #64748b; color: #fff; }
+  .tier-D { background: #334155; color: #94a3b8; }
+  .tag-legend { background: linear-gradient(135deg, #f59e0b, #ec4899, #0ac8b9); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.8); }
+  .tag-greedy { background: rgba(232,64,87,0.2); color: #fda4af; border: 1px solid rgba(232,64,87,0.4); }
+  .tag-balanced { background: rgba(10,200,185,0.18); color: #5eead4; border: 1px solid rgba(10,200,185,0.4); }
+  .tag-weakside { background: rgba(59,130,246,0.2); color: #93c5fd; border: 1px solid rgba(59,130,246,0.4); }
+
+  /* Grid helpers */
+  .grid { display: grid; gap: 12px; }
+  .grid-2 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .grid-3 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .grid-4 { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+  .grid-5 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+
+  /* Layout */
+  .topbar {
+    position: sticky; top: 0; z-index: 40;
+    background: rgba(5, 11, 20, 0.96); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border-gold);
+    padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .app-body {
+    display: flex; max-width: 1640px; width: 100%; margin: 0 auto; gap: 14px; padding: 14px; flex: 1;
+  }
+  .sidebar {
+    width: 215px; flex-shrink: 0; display: flex; flex-direction: column; gap: 5px;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 9px; padding: 10px 12px; border-radius: 8px;
+    background: transparent; border: 1px solid transparent; color: var(--text-muted);
+    font-weight: 600; font-size: 12.5px; cursor: pointer; text-align: left; transition: all 0.15s;
+  }
+  .nav-item:hover { background: var(--bg-panel); color: var(--text-main); }
+  .nav-item.active {
+    background: rgba(200, 170, 110, 0.16); border-color: var(--gold); color: var(--gold-bright);
+    box-shadow: inset 3px 0 0 var(--gold);
+  }
+  .main-view { flex: 1; min-width: 0; }
+
+  /* Asset Thumbnail */
+  .asset-box {
+    position: relative; display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 7px; overflow: hidden; flex-shrink: 0;
+    background: linear-gradient(135deg, #162a4a, #091428);
+    border: 1px solid rgba(200,170,110,0.45); font-weight: 700; color: var(--gold-bright);
+  }
+  .asset-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .asset-sm { width: 28px; height: 28px; font-size: 10px; }
+  .asset-md { width: 42px; height: 42px; font-size: 13px; }
+  .asset-lg { width: 58px; height: 58px; font-size: 16px; }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { text-align: left; padding: 8px; color: var(--text-muted); border-bottom: 1px solid var(--border-gold); font-size: 11px; text-transform: uppercase; }
+  td { padding: 7px 8px; border-bottom: 1px solid rgba(255,255,255,0.06); vertical-align: middle; }
+  tr:hover td { background: rgba(200,170,110,0.05); }
+
+  /* Progress Bars */
+  .bar-bg { width: 100%; height: 7px; background: #050b14; border-radius: 4px; overflow: hidden; border: 1px solid rgba(255,255,255,0.08); }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, var(--cyan-dark), var(--cyan)); transition: width 0.25s; }
+
+  /* Inputs & Selects */
+  input[type="text"], input[type="number"], select {
+    background: #060e1c; color: var(--text-main); border: 1px solid var(--border-gold);
+    border-radius: 6px; padding: 6px 10px; font-size: 12px; outline: none;
+  }
+  input:focus, select:focus { border-color: var(--cyan); }
+
+  /* Modals & Overlays */
+  .overlay {
+    position: fixed; inset: 0; z-index: 60; background: rgba(4, 9, 18, 0.92);
+    backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 14px; overflow-y: auto;
+  }
+  .modal-box {
+    background: var(--bg-panel); border: 1.5px solid var(--gold); border-radius: 12px;
+    max-width: 900px; width: 100%; max-height: 92vh; overflow-y: auto; padding: 18px;
+    box-shadow: 0 12px 48px rgba(0,0,0,0.75);
+  }
+  .match-fullscreen {
+    position: fixed; inset: 0; z-index: 55; background: var(--bg-deep);
+    display: flex; flex-direction: column; overflow-y: auto; padding: 12px;
+  }
+
+  /* Toast */
+  #toastWrap { position: fixed; top: 14px; right: 14px; z-index: 100; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+  .toast {
+    padding: 9px 14px; border-radius: 8px; font-size: 12px; font-weight: 600;
+    background: rgba(9,20,40,0.96); border: 1px solid var(--cyan); color: var(--gold-bright);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.6); animation: fadeIn 0.2s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes spikeGlow { 0%,100% { box-shadow: 0 0 6px #eab308; } 50% { box-shadow: 0 0 18px #facc15; } }
+  .item-spike { animation: spikeGlow 1.2s infinite; border-color: #facc15 !important; }
+
+  /* Subtabs */
+  .subtabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; border-bottom: 1px solid rgba(200,170,110,0.2); padding-bottom: 8px; }
+  .subtab {
+    padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
+    background: rgba(8,16,30,0.7); border: 1px solid transparent; color: var(--text-muted);
+  }
+  .subtab.active { background: rgba(10,200,185,0.16); border-color: var(--cyan); color: var(--cyan); }
+
+  /* Canvas container */
+  .rift-wrap { position: relative; width: 100%; aspect-ratio: 16 / 10; background: #050d17; border-radius: 10px; overflow: hidden; border: 1px solid var(--border-gold); }
+  #riftCanvas { width: 100%; height: 100%; display: block; }
+
+  @media (max-width: 900px) {
+    .app-body { flex-direction: column; }
+    .sidebar { width: 100%; flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
+    .nav-item { white-space: nowrap; }
+  }
+</style>
+</head>
+<body>
+
+<div id="toastWrap"></div>
+
+<!-- ==================== 1. START SCREEN ==================== -->
+<div id="startScreen" style="min-height:100vh; padding:24px 16px; background:radial-gradient(circle at top, #162a4a 0%, #091428 55%, #050b14 100%);">
+  <div style="max-width:1280px; margin:0 auto;">
+    <div class="text-center mb-3">
+      <div class="badge tier-A" style="margin-bottom:8px;">PHIÊN BẢN CHUYÊN NGHIỆP • 40 ĐỘI TUYỂN • 5 KHU VỰC</div>
+      <h1 class="font-title text-gold-bright" style="font-size:34px;">LMHT ESPORTS MANAGER</h1>
+      <div class="text-cyan font-num" style="letter-spacing:4px; font-size:15px;">GLOBAL DYNASTY PRO</div>
+      <p class="text-muted mt-1">Từ giải quốc nội 3 Split đến First Stand, MSI & CKTG (Swiss + Knockout BO5). Cày chỉ số, chuyển hóa lối chơi, thích nghi bản vá & làm lại trang bị!</p>
+    </div>
+
+    <!-- Settings bar -->
+    <div class="panel flex flex-wrap items-center justify-between gap-3 mb-3">
+      <div class="flex flex-wrap items-center gap-2" id="startRegionTabs"></div>
+      <div class="flex items-center gap-2">
+        <span class="text-muted" style="font-size:12px;">Chế độ Huyền Thoại:</span>
+        <select id="legendModeSelect">
+          <option value="immortal">Huyền Thoại Bất Lão (Giữ đỉnh cao vĩnh viễn)</option>
+          <option value="prime3">Đỉnh Cao 3 Mùa (Giải nghệ sau 3 mùa làm HLV)</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="startRegionInfo" class="panel-cyan mb-3" style="font-size:12.5px;"></div>
+    <div id="startTeamsGrid" class="grid grid-4"></div>
+  </div>
+</div>
+
+<!-- ==================== 2. MAIN APP ==================== -->
+<div id="mainApp" class="hidden flex-col" style="min-height:100vh;">
+  <header class="topbar">
+    <div class="flex items-center gap-3">
+      <div id="topLogo" class="asset-box asset-md">T1</div>
+      <div>
+        <div class="flex items-center gap-2">
+          <strong id="topTeamName" class="font-title" style="font-size:16px;">T1</strong>
+          <span id="topRegionTag" class="badge tier-A">LCK</span>
+          <span id="topPatchTag" class="badge tier-S" style="cursor:pointer;" onclick="openPatchNotesModal()">Patch 26.1</span>
+        </div>
+        <div class="text-muted" style="font-size:11.5px;">
+          <span id="topSeasonWeek" class="text-gold">Mùa 2026 • Tuần 1/44 • Split 1</span>
+          <span> • OVR: <b id="topOvr" class="text-gold-bright">90</b></span>
+          <span> • Hợp Meta: <b id="topMetaFit" class="text-cyan">82%</b></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="card flex items-center gap-2" style="padding:5px 10px;">
+        <span class="text-gold">💰</span><span id="resBudget" class="font-num text-gold-bright">$2.50M</span>
+      </div>
+      <div class="card flex items-center gap-2" style="padding:5px 10px;">
+        <span class="text-cyan">⚡</span><span id="resTP" class="font-num text-cyan">1,200</span><span class="text-muted" style="font-size:10px;">TP</span>
+      </div>
+      <div class="card flex items-center gap-2" style="padding:5px 10px;">
+        <span class="text-purple">🔥</span><span id="resAP" class="font-num text-purple">3/3</span><span class="text-muted" style="font-size:10px;">AP</span>
+      </div>
+      <div class="card flex items-center gap-2" style="padding:5px 10px;">
+        <span class="text-green">🤝</span><span id="resSyn" class="font-num text-green">75%</span>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button class="btn btn-sm btn-ghost" onclick="openPatchNotesModal()" title="Xem Ghi chú Bản vá">📜 Patch</button>
+      <button class="btn btn-sm btn-ghost" onclick="saveGame(true)" title="Lưu tiến trình">💾</button>
+      <button class="btn btn-sm btn-ghost" onclick="confirmReset()" title="Chơi mới">🔄</button>
+      <button id="btnAdvanceWeek" class="btn btn-cyan" onclick="handleAdvanceAction()">⚔️ Vào Trận Tuần 1</button>
+    </div>
+  </header>
+
+  <div class="app-body">
+    <aside class="sidebar">
+      <button class="nav-item active" data-tab="dashboard" onclick="switchTab('dashboard')">📊 Tổng Quan</button>
+      <button class="nav-item" data-tab="roster" onclick="switchTab('roster')">👥 Đội Hình (10)</button>
+      <button class="nav-item" data-tab="training" onclick="switchTab('training')">🏋️ Huấn Luyện & Lối Chơi</button>
+      <button class="nav-item" data-tab="transfers" onclick="switchTab('transfers')">💼 Chuyển Nhượng & Huyền Thoại</button>
+      <button class="nav-item" data-tab="staff" onclick="switchTab('staff')">🎓 Ban HLV & Cơ Sở Vật Chất</button>
+      <button class="nav-item" data-tab="league" onclick="switchTab('league')">🏆 Giải Đấu & Lộ Trình</button>
+      <button class="nav-item" data-tab="meta" onclick="switchTab('meta')">📈 Trung Tâm Thống Kê Meta</button>
+      <button class="nav-item" data-tab="assets" onclick="switchTab('assets')">🖼️ Kho Hình Ảnh (Assets)</button>
+    </aside>
+    <main id="mainView" class="main-view"></main>
+  </div>
+</div>
+
+<!-- ==================== 3. GENERIC MODAL ==================== -->
+<div id="genericModal" class="overlay hidden">
+  <div class="modal-box" id="genericModalBody"></div>
+</div>
+
+<!-- ==================== 4. LIVE MATCH ENGINE 2.0 OVERLAY ==================== -->
+<div id="matchOverlay" class="match-fullscreen hidden"></div>
+
+<script>
+/* ============================================================================
+   PHẦN 0: ASSET_MANIFEST & INDEXEDDB ASSET STUDIO (MỤC QUẢN LÝ HÌNH ẢNH RIÊNG)
+   - Bạn có thể điền sẵn đường dẫn thư mục khi deploy (/assets/champions/azir.webp...)
+   - Hoặc tải ảnh trực tiếp trong tab "Kho Hình Ảnh" (tự nén 160x160 lưu IndexedDB)
+============================================================================ */
+const ASSET_MANIFEST = {
+  champions: {
+    // Ví dụ khi deploy: azir: '/assets/champions/azir.webp',
+  },
+  items: {
+    // Ví dụ khi deploy: infinity_edge: '/assets/items/infinity_edge.webp',
+  },
+  players: {
+    // Ví dụ khi deploy: faker: '/assets/players/faker.webp',
+  },
+  spells: {
+    // Ví dụ khi deploy: flash: '/assets/spells/flash.webp',
+  },
+  coaches: {
+    // Ví dụ khi deploy: kkoma: '/assets/coaches/kkoma.webp',
+  }
+};
+
+const AssetDB = {
+  db: null,
+  cache: {}, // key: "category:id" -> url/dataUrl
+  imgCache: {}, // key: "category:id" -> HTMLImageElement (for Canvas 2D)
+  init() {
+    return new Promise((resolve) => {
+      try {
+        const req = indexedDB.open('lmht_pro_assets_db', 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('assets')) db.createObjectStore('assets');
+        };
+        req.onsuccess = (e) => {
+          this.db = e.target.result;
+          this.loadAll().then(resolve);
+        };
+        req.onerror = () => resolve();
+      } catch (err) { resolve(); }
+    });
+  },
+  loadAll() {
+    return new Promise((resolve) => {
+      if (!this.db) return resolve();
+      const tx = this.db.transaction('assets', 'readonly');
+      const store = tx.objectStore('assets');
+      const req = store.openCursor();
+      req.onsuccess = (e) => {
+        const cursor = e.target.result;
+        if (cursor) {
+          this.cache[cursor.key] = cursor.value;
+          this.preloadCanvasImg(cursor.key, cursor.value);
+          cursor.continue();
+        } else resolve();
+      };
+      req.onerror = () => resolve();
+    });
+  },
+  get(cat, id) {
+    const key = `${cat}:${id}`;
+    return this.cache[key] || (ASSET_MANIFEST[cat] && ASSET_MANIFEST[cat][id]) || '';
+  },
+  set(cat, id, dataUrl) {
+    const key = `${cat}:${id}`;
+    this.cache[key] = dataUrl;
+    this.preloadCanvasImg(key, dataUrl);
+    if (!this.db) return Promise.resolve();
+    return new Promise((resolve) => {
+      const tx = this.db.transaction('assets', 'readwrite');
+      tx.objectStore('assets').put(dataUrl, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  },
+  remove(cat, id) {
+    const key = `${cat}:${id}`;
+    delete this.cache[key];
+    delete this.imgCache[key];
+    if (!this.db) return Promise.resolve();
+    return new Promise((resolve) => {
+      const tx = this.db.transaction('assets', 'readwrite');
+      tx.objectStore('assets').delete(key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  },
+  preloadCanvasImg(key, url) {
+    if (!url) return;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => { this.imgCache[key] = img; };
+    img.src = url;
+  }
+};
+
+function renderAsset(cat, id, fallbackText, color = '#1e3a5f', sizeClass = 'asset-md') {
+  const url = AssetDB.get(cat, id);
+  const safeText = (fallbackText || '?').slice(0, 3).toUpperCase();
+  if (url) {
+    return `<div class="asset-box ${sizeClass}" style="border-color:${color};">
+      <img src="${url}" alt="${safeText}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+      <span style="display:none;width:100%;height:100%;align-items:center;justify-content:center;background:${color};color:#fff;">${safeText}</span>
+    </div>`;
+  }
+  return `<div class="asset-box ${sizeClass}" style="background:linear-gradient(135deg,${color},#091428);border-color:${color};">${safeText}</div>`;
+}
+
+/* ============================================================================
+   PHẦN 1: DỮ LIỆU TĨNH (5 KHU VỰC, 40 ĐỘI, 15 LỐI CHƠI, 45 TƯỚNG, 40 TRANG BỊ, 9 PHÉP, 21 HUYỀN THOẠI, HLV)
+============================================================================ */
+const SAVE_KEY = 'lmht_pro_dynasty_save_v2';
+const ROLES = ['TOP', 'JGL', 'MID', 'ADC', 'SUP'];
+const ROLE_VI = { TOP: 'Đường Trên', JGL: 'Đi Rừng', MID: 'Đường Giữa', ADC: 'Xạ Thủ', SUP: 'Hỗ Trợ' };
+
+const REGIONS = [
+  { id: 'LCK', name: 'LCK (Hàn Quốc)', color: '#0AC8B9', traitName: 'Kỷ luật Macro', traitDesc: '+8% kiểm soát tầm nhìn & tỉ lệ tranh chấp mục tiêu lớn (Rồng/Baron).', baseBudget: 2800000, baseOvr: 87, worldsSeeds: 3 },
+  { id: 'LPL', name: 'LPL (Trung Quốc)', color: '#E84057', traitName: 'Giao tranh Hổ báo', traitDesc: '+8% sát thương & tỉ lệ thắng trong giao tranh 5v5 và băng trụ sớm.', baseBudget: 2800000, baseOvr: 86, worldsSeeds: 3 },
+  { id: 'LEC', name: 'LEC (Châu Âu)', color: '#A855F7', traitName: 'Dị biệt Chiến thuật', traitDesc: '+10% hiệu quả khi dùng đội hình khắc chế hoặc tướng ngoài Meta (Pocket Pick).', baseBudget: 1800000, baseOvr: 81, worldsSeeds: 3 },
+  { id: 'LCS', name: 'LCS (Bắc Mỹ)', color: '#3B82F6', traitName: 'Thương mại & Ngoại binh', traitDesc: '+20% thu nhập tài trợ; dễ thuyết phục ngoại binh ký hợp đồng.', baseBudget: 2400000, baseOvr: 80, worldsSeeds: 3 },
+  { id: 'LCP', name: 'LCP (Thái Bình Dương)', color: '#F59E0B', traitName: 'Tinh thần Cửa dưới', traitDesc: '+10% tinh thần & cơ hội lật kèo khi gặp đội mạnh hơn >=5 OVR ở giải quốc tế.', baseBudget: 750000, baseOvr: 76, worldsSeeds: 3 }
+];
+
+// 15 Lối chơi (3 lối/vị trí)
+const PLAYSTYLES = {
+  TOP: [
+    { id: 'top_split', name: 'Đấu Sĩ Đẩy Lẻ', res: 'greedy', desc: '+12% sức ép 1v1 & phá trụ cánh' },
+    { id: 'top_bruiser', name: 'Đấu Sĩ Giao Tranh', res: 'balanced', desc: '+10% hiệu quả giao tranh mục tiêu' },
+    { id: 'top_tank', name: 'Chống Chịu Cánh Yếu', res: 'weakside', desc: 'Không cần gank, giảm 40% sát thương băng trụ' }
+  ],
+  JGL: [
+    { id: 'jgl_carry', name: 'Rừng Ăn Thịt', res: 'greedy', desc: '+12% tốc độ farm & sát thương giao tranh' },
+    { id: 'jgl_macro', name: 'Kiểm Soát Mục Tiêu', res: 'balanced', desc: '+12% tranh chấp Sâu/Rồng/Baron & phản gank' },
+    { id: 'jgl_tank', name: 'Rừng Ăn Cỏ', res: 'weakside', desc: 'Nhường tài nguyên cho chủ lực, +12% mở giao tranh' }
+  ],
+  MID: [
+    { id: 'mid_assassin', name: 'Sát Thủ Đè Đường', res: 'greedy', desc: '+12% tỉ lệ Solo Kill & đè lính sớm' },
+    { id: 'mid_control', name: 'Pháp Sư Kiểm Soát', res: 'balanced', desc: '+12% sát thương cuối trận & kiểm soát khu vực' },
+    { id: 'mid_roam', name: 'Đảo Đường Kiến Tạo', res: 'weakside', desc: '+15% hiệu quả hỗ trợ 2 cánh & bắt lẻ' }
+  ],
+  ADC: [
+    { id: 'adc_hyper', name: 'Xạ Thủ Gánh Late', res: 'greedy', desc: '+18% sức mạnh sau phút 25' },
+    { id: 'adc_lane', name: 'Đè Đường Snowball', res: 'balanced', desc: '+12% lấy giáp trụ sớm & ép Rồng 1-2' },
+    { id: 'adc_util', name: 'Xạ Thủ Đa Dụng', res: 'weakside', desc: 'Tự lo tốt cánh yếu, +10% mở/khống chế' }
+  ],
+  SUP: [
+    { id: 'sup_poke', name: 'Cấu Rỉa Đè Đường', res: 'greedy', desc: '+12% ép đường dưới & kiểm soát bụi' },
+    { id: 'sup_engage', name: 'Mở Giao Tranh', res: 'balanced', desc: '+14% tỉ lệ gank & mở combat 5v5' },
+    { id: 'sup_enchanter', name: 'Thuật Sư Bảo Kê', res: 'weakside', desc: '+15% khả năng sống sót cho Xạ thủ' }
+  ]
+};
+
+function getPlaystyleObj(role, psId) {
+  return (PLAYSTYLES[role] || []).find(p => p.id === psId) || PLAYSTYLES[role][1];
+}
+
+// 45 Tướng (9 tướng/đường) liên kết Trang bị cốt lõi
+const BASE_CHAMPIONS = [
+  // TOP
+  { id:'aatrox', name:'Aatrox', role:'TOP', comp:'engage', style:'top_bruiser', items:['sundered_sky','eclipse','sterak'], icon:'⚔️', color:'#DC2626' },
+  { id:'ksante', name:"K'Sante", role:'TOP', comp:'protect', style:'top_tank', items:['iceborn','jaksho','thornmail'], icon:'🛡️', color:'#D97706' },
+  { id:'rumble', name:'Rumble', role:'TOP', comp:'engage', style:'top_bruiser', items:['liandry','zhonya','rabadon'], icon:'🔥', color:'#EA580C' },
+  { id:'jax', name:'Jax', role:'TOP', comp:'split', style:'top_split', items:['trinity','sundered_sky','zhonya'], icon:'🏮', color:'#7C3AED' },
+  { id:'renekton', name:'Renekton', role:'TOP', comp:'snowball', style:'top_bruiser', items:['eclipse','black_cleaver','sterak'], icon:'🐊', color:'#16A34A' },
+  { id:'ornn', name:'Ornn', role:'TOP', comp:'protect', style:'top_tank', items:['sunfire','jaksho','thornmail'], icon:'🔨', color:'#B45309' },
+  { id:'fiora', name:'Fiora', role:'TOP', comp:'split', style:'top_split', items:['ravenous','trinity','deaths_dance'], icon:'🤺', color:'#EC4899' },
+  { id:'gnar', name:'Gnar', role:'TOP', comp:'engage', style:'top_bruiser', items:['trinity','black_cleaver','sterak'], icon:'🪃', color:'#F59E0B' },
+  { id:'camille', name:'Camille', role:'TOP', comp:'split', style:'top_split', items:['trinity','ravenous','deaths_dance'], icon:'🗡️', color:'#38BDF8' },
+  // JGL
+  { id:'leesin', name:'Lee Sin', role:'JGL', comp:'snowball', style:'jgl_macro', items:['eclipse','sundered_sky','black_cleaver'], icon:'🥋', color:'#EF4444' },
+  { id:'vi', name:'Vi', role:'JGL', comp:'engage', style:'jgl_macro', items:['sundered_sky','black_cleaver','sterak'], icon:'🥊', color:'#EC4899' },
+  { id:'sejuani', name:'Sejuani', role:'JGL', comp:'protect', style:'jgl_tank', items:['sunfire','warmog','frozen_heart'], icon:'❄️', color:'#38BDF8' },
+  { id:'viego', name:'Viego', role:'JGL', comp:'snowball', style:'jgl_carry', items:['kraken','sundered_sky','sterak'], icon:'👑', color:'#10B981' },
+  { id:'maokai', name:'Maokai', role:'JGL', comp:'engage', style:'jgl_tank', items:['fated_ashes','sunfire','frozen_heart'], icon:'🌳', color:'#059669' },
+  { id:'nidalee', name:'Nidalee', role:'JGL', comp:'poke', style:'jgl_carry', items:['fated_ashes','lich_bane','zhonya'], icon:'🐆', color:'#22C55E' },
+  { id:'xinzhao', name:'Xin Zhao', role:'JGL', comp:'snowball', style:'jgl_macro', items:['sundered_sky','eclipse','sterak'], icon:'🔱', color:'#2563EB' },
+  { id:'zyra', name:'Zyra', role:'JGL', comp:'poke', style:'jgl_carry', items:['fated_ashes','liandry','zhonya'], icon:'🌿', color:'#16A34A' },
+  { id:'poppy', name:'Poppy', role:'JGL', comp:'protect', style:'jgl_tank', items:['sundered_sky','deadmans','frozen_heart'], icon:'🔨', color:'#6366F1' },
+  // MID
+  { id:'azir', name:'Azir', role:'MID', comp:'protect', style:'mid_control', items:['nashor','liandry','zhonya'], icon:'🦅', color:'#EAB308' },
+  { id:'orianna', name:'Orianna', role:'MID', comp:'engage', style:'mid_control', items:['luden','zhonya','rabadon'], icon:'🔮', color:'#3B82F6' },
+  { id:'ahri', name:'Ahri', role:'MID', comp:'snowball', style:'mid_roam', items:['malignance','zhonya','rabadon'], icon:'🦊', color:'#F43F5E' },
+  { id:'taliyah', name:'Taliyah', role:'MID', comp:'poke', style:'mid_roam', items:['roa','liandry','zhonya'], icon:'🪨', color:'#D97706' },
+  { id:'yone', name:'Yone', role:'MID', comp:'split', style:'mid_assassin', items:['botrk','infinity_edge','deaths_dance'], icon:'⚔️', color:'#DC2626' },
+  { id:'leblanc', name:'LeBlanc', role:'MID', comp:'snowball', style:'mid_assassin', items:['luden','shadowflame','rabadon'], icon:'🎭', color:'#9333EA' },
+  { id:'corki', name:'Corki', role:'MID', comp:'poke', style:'mid_control', items:['trinity','statikk','infinity_edge'], icon:'✈️', color:'#F97316' },
+  { id:'sylas', name:'Sylas', role:'MID', comp:'engage', style:'mid_assassin', items:['roa','lich_bane','zhonya'], icon:'⛓️', color:'#6366F1' },
+  { id:'galio', name:'Galio', role:'MID', comp:'protect', style:'mid_roam', items:['roa','hollow_radiance','zhonya'], icon:'🗿', color:'#FACC15' },
+  // ADC
+  { id:'jinx', name:'Jinx', role:'ADC', comp:'protect', style:'adc_hyper', items:['kraken','infinity_edge','dominik'], icon:'🚀', color:'#EC4899' },
+  { id:'kaisa', name:"Kai'Sa", role:'ADC', comp:'engage', style:'adc_hyper', items:['statikk','guinsoo','zhonya'], icon:'☄️', color:'#A855F7' },
+  { id:'zeri', name:'Zeri', role:'ADC', comp:'protect', style:'adc_hyper', items:['statikk','infinity_edge','dominik'], icon:'⚡', color:'#22C55E' },
+  { id:'kalista', name:'Kalista', role:'ADC', comp:'snowball', style:'adc_lane', items:['botrk','guinsoo','ga'], icon:'🔱', color:'#14B8A6' },
+  { id:'varus', name:'Varus', role:'ADC', comp:'poke', style:'adc_util', items:['botrk','guinsoo','edge_of_night'], icon:'🏹', color:'#8B5CF6' },
+  { id:'lucian', name:'Lucian', role:'ADC', comp:'snowball', style:'adc_lane', items:['essence_reaver','infinity_edge','dominik'], icon:'🔫', color:'#38BDF8' },
+  { id:'ashe', name:'Ashe', role:'ADC', comp:'engage', style:'adc_util', items:['kraken','statikk','infinity_edge'], icon:'❄️', color:'#0EA5E9' },
+  { id:'ezreal', name:'Ezreal', role:'ADC', comp:'poke', style:'adc_lane', items:['trinity','manamune','serylda'], icon:'✨', color:'#FACC15' },
+  { id:'smolder', name:'Smolder', role:'ADC', comp:'protect', style:'adc_hyper', items:['essence_reaver','trinity','rapidfire'], icon:'🐉', color:'#F97316' },
+  // SUP
+  { id:'nautilus', name:'Nautilus', role:'SUP', comp:'engage', style:'sup_engage', items:['locket','zeke','frozen_heart'], icon:'⚓', color:'#0284C7' },
+  { id:'rell', name:'Rell', role:'SUP', comp:'engage', style:'sup_engage', items:['locket','zeke','thornmail'], icon:'🐎', color:'#D97706' },
+  { id:'rakan', name:'Rakan', role:'SUP', comp:'engage', style:'sup_engage', items:['locket','redemption','zeke'], icon:'🪽', color:'#F59E0B' },
+  { id:'lulu', name:'Lulu', role:'SUP', comp:'protect', style:'sup_enchanter', items:['ardent','redemption','mikael'], icon:'🧚', color:'#A855F7' },
+  { id:'renata', name:'Renata', role:'SUP', comp:'protect', style:'sup_enchanter', items:['locket','redemption','ardent'], icon:'🧪', color:'#D946EF' },
+  { id:'milio', name:'Milio', role:'SUP', comp:'protect', style:'sup_enchanter', items:['ardent','redemption','mikael'], icon:'🔥', color:'#F97316' },
+  { id:'karma', name:'Karma', role:'SUP', comp:'poke', style:'sup_poke', items:['ardent','redemption','morello'], icon:'🪷', color:'#10B981' },
+  { id:'alistar', name:'Alistar', role:'SUP', comp:'engage', style:'sup_engage', items:['locket','zeke','frozen_heart'], icon:'🐂', color:'#4F46E5' },
+  { id:'nami', name:'Nami', role:'SUP', comp:'snowball', style:'sup_enchanter', items:['ardent','imperial','redemption'], icon:'🌊', color:'#06B6D4' }
+];
+
+// 36 Trang Bị Cốt Lõi + 4 Trang Bị Hồi Sinh Theo Mùa (Vault)
+const BASE_ITEMS = [
+  { id:'infinity_edge', name:'Vô Cực Kiếm', cat:'ADC', cost:3400, spike:'late', tag:'Sát Thương Chí Mạng', icon:'🗡️', color:'#EAB308' },
+  { id:'kraken', name:'Móc Diệt Thủy Quái', cat:'ADC', cost:3100, spike:'early', tag:'Xuyên Giáp/Đòn Đánh', icon:'🔱', color:'#0AC8B9' },
+  { id:'statikk', name:'Dao Điện Statikk', cat:'ADC', cost:2800, spike:'early', tag:'Dọn Lính Siêu Tốc', icon:'⚡', color:'#38BDF8', reworkable:true },
+  { id:'botrk', name:'Gươm Vua Vô Danh', cat:'ADC', cost:3200, spike:'early', tag:'Khắc Chế Tank', icon:'⚔️', color:'#7C3AED' },
+  { id:'guinsoo', name:'Cuồng Đao Guinsoo', cat:'ADC', cost:3000, spike:'mid', tag:'Tốc Độ Đánh', icon:'🔥', color:'#EA580C' },
+  { id:'dominik', name:'Nỏ Thần Dominik', cat:'ADC', cost:3000, spike:'late', tag:'Xuyên Giáp', icon:'🏹', color:'#60A5FA' },
+  { id:'essence_reaver', name:'Lưỡi Hái Linh Hồn', cat:'ADC', cost:3100, spike:'early', tag:'Hồi Chiêu/Năng Lượng', icon:'🌙', color:'#3B82F6' },
+  { id:'rapidfire', name:'Đại Bác Liên Thanh', cat:'ADC', cost:2650, spike:'mid', tag:'Cấu Rỉa Tầm Xa', icon:'💥', color:'#F59E0B' },
+  { id:'manamune', name:'Thần Kiếm Muramana', cat:'ADC', cost:2900, spike:'mid', tag:'Tích Số Cuối Trận', icon:'💎', color:'#2563EB' },
+  { id:'ga', name:'Giáp Thiên Thần', cat:'ADC', cost:3200, spike:'late', tag:'Kháng Dồn Sát Thương', icon:'👼', color:'#FACC15' },
+
+  { id:'sundered_sky', name:'Giáo Thiên Ly', cat:'Bruiser', cost:3100, spike:'early', tag:'Hồi Phục Giao Tranh', icon:'🌤️', color:'#F59E0B', reworkable:true },
+  { id:'eclipse', name:'Nguyệt Đao', cat:'Bruiser', cost:2800, spike:'early', tag:'Đè Đường/Tạo Giáp', icon:'🌘', color:'#A855F7' },
+  { id:'trinity', name:'Tam Hợp Kiếm', cat:'Bruiser', cost:3333, spike:'mid', tag:'Đẩy Lẻ/Toàn Diện', icon:'🔺', color:'#EAB308' },
+  { id:'black_cleaver', name:'Rìu Đen', cat:'Bruiser', cost:3000, spike:'mid', tag:'Xuyên Giáp', icon:'🪓', color:'#DC2626' },
+  { id:'sterak', name:'Móng Vuốt Sterak', cat:'Bruiser', cost:3100, spike:'mid', tag:'Kháng Dồn Sát Thương', icon:'✊', color:'#EF4444' },
+  { id:'ravenous', name:'Rìu Mãng Xà', cat:'Bruiser', cost:3300, spike:'early', tag:'Dọn Lính/Hút Máu', icon:'🩸', color:'#B91C1C' },
+  { id:'deaths_dance', name:'Vũ Điệu Tử Thần', cat:'Bruiser', cost:3200, spike:'late', tag:'Kháng Dồn Sát Thương', icon:'💀', color:'#991B1B' },
+  { id:'serylda', name:'Thương Phục Hận', cat:'Assassin', cost:3200, spike:'late', tag:'Xuyên Giáp/Làm Chậm', icon:'🧊', color:'#0284C7' },
+  { id:'edge_of_night', name:'Áo Choàng Bóng Tối', cat:'Assassin', cost:2800, spike:'mid', tag:'Khiên Chống Mở', icon:'🧥', color:'#6B21A8' },
+
+  { id:'luden', name:'Bão Tố Luden', cat:'Mage', cost:2900, spike:'early', tag:'Cấu Rỉa/Dọn Lính', icon:'🪄', color:'#6366F1' },
+  { id:'liandry', name:'Mặt Nạ Đọa Đày', cat:'Mage', cost:3000, spike:'mid', tag:'Khắc Chế Tank', icon:'🎭', color:'#EA580C' },
+  { id:'fated_ashes', name:'Tro Tàn Định Mệnh', cat:'Mage', cost:2800, spike:'early', tag:'Rừng Pháp Sư', icon:'🌋', color:'#F97316', reworkable:true },
+  { id:'roa', name:'Trượng Trường Sinh', cat:'Mage', cost:2600, spike:'late', tag:'Tích Số/Trâu Bò', icon:'🔮', color:'#9333EA', reworkable:true },
+  { id:'zhonya', name:'Đồng Hồ Cát Zhonya', cat:'Mage', cost:3250, spike:'mid', tag:'Kháng Dồn Sát Thương', icon:'⏳', color:'#EAB308' },
+  { id:'rabadon', name:'Mũ Phù Thủy Rabadon', cat:'Mage', cost:3600, spike:'late', tag:'Bùng Nổ SMPT', icon:'🎩', color:'#C026D3' },
+  { id:'nashor', name:'Nanh Nashor', cat:'Mage', cost:3000, spike:'mid', tag:'Sát Thương Duy Trì', icon:'🦷', color:'#F59E0B' },
+  { id:'malignance', name:'Hắc Hỏa', cat:'Mage', cost:2700, spike:'early', tag:'Ép Giao Tranh Chiêu Cuối', icon:'🔥', color:'#7C3AED' },
+  { id:'lich_bane', name:'Kiếm Tai Ương', cat:'Mage', cost:3100, spike:'mid', tag:'Dồn Sát Thương', icon:'⚡', color:'#2563EB' },
+  { id:'shadowflame', name:'Ngọn Lửa Hắc Hóa', cat:'Mage', cost:3200, spike:'mid', tag:'Xuyên Kháng Phép', icon:'🕯️', color:'#A855F7' },
+  { id:'morello', name:'Quỷ Thư Morello', cat:'Mage', cost:2200, spike:'early', tag:'Cắt Hồi Máu', icon:'📕', color:'#10B981' },
+
+  { id:'sunfire', name:'Áo Choàng Lửa', cat:'Tank', cost:2700, spike:'early', tag:'Đốt Diện Rộng', icon:'☀️', color:'#EA580C', reworkable:true },
+  { id:'hollow_radiance', name:'Áo Choàng Hắc Quang', cat:'Tank', cost:2800, spike:'early', tag:'Kháng Phép/Dọn Lính', icon:'🟣', color:'#7C3AED' },
+  { id:'jaksho', name:"Jak'Sho Vỏ Bọc", cat:'Tank', cost:3200, spike:'late', tag:'Chống Chịu Giao Tranh', icon:'🛡️', color:'#6366F1' },
+  { id:'iceborn', name:'Găng Tay Băng Giá', cat:'Tank', cost:2600, spike:'early', tag:'Giáp/Làm Chậm', icon:'🧤', color:'#38BDF8' },
+  { id:'thornmail', name:'Giáp Gai', cat:'Tank', cost:2700, spike:'mid', tag:'Cắt Hồi Máu', icon:'🌵', color:'#DC2626' },
+  { id:'frozen_heart', name:'Tim Băng', cat:'Tank', cost:2500, spike:'early', tag:'Khắc Chế Xạ Thủ', icon:'❄️', color:'#0284C7' },
+  { id:'warmog', name:'Giáp Máu Warmog', cat:'Tank', cost:3100, spike:'mid', tag:'Hồi Phục Liên Tục', icon:'💚', color:'#16A34A' },
+  { id:'deadmans', name:'Giáp Liệt Sĩ', cat:'Tank', cost:2900, spike:'mid', tag:'Tăng Tốc Đảo Đường', icon:'🥾', color:'#B45309' },
+
+  { id:'ardent', name:'Lư Hương Sôi Sục', cat:'Sup', cost:2200, spike:'mid', tag:'Nuôi Xạ Thủ', icon:'💨', color:'#0AC8B9', reworkable:true },
+  { id:'locket', name:'Dây Chuyền Iron Solari', cat:'Sup', cost:2200, spike:'early', tag:'Khiên Chống Giao Tranh', icon:'🏅', color:'#EAB308' },
+  { id:'redemption', name:'Dây Chuyền Chuộc Tội', cat:'Sup', cost:2300, spike:'mid', tag:'Hồi Phục Giao Tranh', icon:'✝️', color:'#22C55E' },
+  { id:'zeke', name:'Tụ Bão Zeke', cat:'Sup', cost:2200, spike:'early', tag:'Mở Giao Tranh', icon:'🌀', color:'#3B82F6' },
+  { id:'mikael', name:'Chuông Bảo Hộ Mikael', cat:'Sup', cost:2300, spike:'mid', tag:'Giải Khống Chế', icon:'🔔', color:'#FACC15' },
+  { id:'imperial', name:'Trát Lệnh Đế Vương', cat:'Sup', cost:2250, spike:'early', tag:'Cấu Rỉa/Bắt Lẻ', icon:'🚩', color:'#EF4444' },
+
+  // 4 Trang bị Hồi Sinh Theo Mùa (Vault Items)
+  { id:'gunblade', name:'Kiếm Súng Hextech', cat:'Assassin', cost:3200, spike:'mid', tag:'Hồi Phục/Dồn ST', icon:'🔫', color:'#0AC8B9', vault:true },
+  { id:'galeforce', name:'Cung Phong Linh', cat:'ADC', cost:3300, spike:'mid', tag:'Lướt Né Mở Combat', icon:'🌪️', color:'#38BDF8', vault:true },
+  { id:'dfg', name:'Bùa Đầu Lâu', cat:'Mage', cost:3100, spike:'mid', tag:'Sốc Sát Thương Đơn', icon:'☠️', color:'#A855F7', vault:true },
+  { id:'heartsteel', name:'Trái Tim Khổng Thần', cat:'Tank', cost:3000, spike:'late', tag:'Tích Máu Vô Hạn', icon:'❤️‍🔥', color:'#E84057', vault:true }
+];
+
+// 9 Phép Bổ Trợ
+const BASE_SPELLS = [
+  { id:'flash', name:'Tốc Biến', desc:'Cơ động bắt buộc, né kỹ năng định hướng.', icon:'⚡', color:'#FACC15' },
+  { id:'teleport', name:'Dịch Chuyển', desc:'+10% hiệu quả Đẩy lẻ & phản gank toàn bản đồ.', icon:'🌀', color:'#A855F7' },
+  { id:'ignite', name:'Thiêu Đốt', desc:'+10% tỉ lệ Solo Kill đi đường & Cắt Hồi Máu.', icon:'🔥', color:'#EF4444' },
+  { id:'smite', name:'Trừng Phạt', desc:'Bắt buộc cho Đi Rừng, tăng tỉ lệ ăn Sâu/Rồng/Baron.', icon:'⚔️', color:'#F59E0B' },
+  { id:'cleanse', name:'Thanh Tẩy', desc:'Khắc chế mạnh đội hình Mở giao tranh nhiều khống chế.', icon:'✨', color:'#38BDF8' },
+  { id:'ghost', name:'Tốc Hành', desc:'+8% giao tranh kéo dài cho Pháp sư/Đấu sĩ/Xạ thủ.', icon:'💨', color:'#0EA5E9' },
+  { id:'barrier', name:'Lá Chắn', desc:'Chống dồn sát thương 2v2 Đường Dưới cực tốt.', icon:'🛡️', color:'#EAB308' },
+  { id:'heal', name:'Hồi Máu', desc:'Hồi phục & tăng tốc cho cặp đôi Đường Dưới.', icon:'💚', color:'#22C55E' },
+  { id:'exhaust', name:'Kiệt Sức', desc:'Giảm 35% sát thương dồn của Sát thủ/Rừng Ăn thịt.', icon:'⏳', color:'#D97706' }
+];
+
+// 5 Meta Môi Trường
+const MAP_METAS = [
+  { id:'ardent', name:'Meta Lư Hương & Nuôi Xạ Thủ', desc:'Trận đấu kéo dài >32p. Trọng số Xạ thủ & Thuật sư tăng mạnh (+10%).', favor:['adc_hyper','sup_enchanter','top_tank','jgl_tank'], disfavor:['mid_assassin','adc_lane'] },
+  { id:'grubs', name:'Meta Cánh Trên & 6 Sâu Hư Không', desc:'Sâu Hư Không phá trụ cực nhanh. Đấu sĩ cánh trên & Rừng ăn thịt thống trị.', favor:['top_split','top_bruiser','jgl_carry','mid_roam'], disfavor:['adc_hyper'] },
+  { id:'teamfight', name:'Meta Giao Tranh Tổng 5v5', desc:'Linh Hồn Rồng cực mạnh. Giao tranh phút 15-25 định đoạt 70% trận đấu.', favor:['top_bruiser','mid_control','sup_engage','jgl_macro'], disfavor:['top_split'] },
+  { id:'laneswap', name:'Meta Đổi Đường (Lane Swap)', desc:'Thẻ Đổi Đường giảm 50% năng lượng. Đội có Macro cao & Tank cánh yếu thắng thế.', favor:['top_tank','adc_util','jgl_macro','sup_engage'], disfavor:['top_split','adc_lane'] },
+  { id:'midcarry', name:'Meta Đường Giữa Độc Tôn', desc:'Lính Đường Giữa nhiều kinh nghiệm hơn. Sát thủ & Pháp sư Mid gánh cả bản đồ.', favor:['mid_assassin','mid_control','jgl_macro'], disfavor:['sup_enchanter'] }
+];
+
+// 21 Tuyển Thủ Huyền Thoại Đỉnh Cao
+const PRIME_LEGENDS = [
+  { id:'marin', name:'MaRin (2015)', role:'TOP', region:'LCK', ovr:95, style:'top_bruiser', trait:'Đội Trưởng Vô Địch: +10% giao tranh mục tiêu & +5% MAC toàn đội', sig:'rumble' },
+  { id:'smeb', name:'Smeb (2016)', role:'TOP', region:'LCK', ovr:94, style:'top_split', trait:'Kẻ Diệt Vua: +12% thắng kèo 1v1 trước đối thủ OVR >= 90', sig:'fiora' },
+  { id:'khan', name:'Khan (2021)', role:'TOP', region:'LCK', ovr:93, style:'top_split', trait:'Bá Chủ Đường Trên: +15% tốc độ phá trụ cánh', sig:'jax' },
+  { id:'qtv', name:'QTV (2014)', role:'TOP', region:'LCP', ovr:88, style:'top_bruiser', trait:'Ngôi Sao Đời Đầu: +25% tài trợ CLB & miễn nhiễm Tilt', sig:'gnar' },
+  { id:'bengi', name:'Bengi (2015)', role:'JGL', region:'LCK', ovr:94, style:'jgl_macro', trait:'Cánh Tay Phải Của Chúa: +8 OVR ở ván quyết định (Ván 3/Ván 5)', sig:'leesin' },
+  { id:'sofm', name:'SofM (2020)', role:'JGL', region:'LCP', ovr:93, style:'jgl_carry', trait:'Duy Cầu Giấy: +14% cướp rừng, tầm nhìn & thành thạo mọi lối Rừng', sig:'leesin' },
+  { id:'clearlove', name:'Clearlove (2015)', role:'JGL', region:'LPL', ovr:93, style:'jgl_macro', trait:'Thống Trị MSI: +12% Trừng Phạt Rồng/Baron & phản gank', sig:'sejuani' },
+  { id:'ambition', name:'Ambition (2017)', role:'JGL', region:'LCK', ovr:92, style:'jgl_tank', trait:'Kẻ Phá Vỡ Triều Đại: Xóa hiệu ứng Run tay cho đồng đội trẻ', sig:'sejuani' },
+  { id:'diamondprox', name:'Diamondprox (2012)', role:'JGL', region:'LEC', ovr:91, style:'jgl_carry', trait:'Người Khai Phá Meta: Không bị phạt khi dùng tướng Tier C/D', sig:'xinzhao' },
+  { id:'pawn', name:'PawN (2014)', role:'MID', region:'LCK', ovr:94, style:'mid_assassin', trait:'Sát Thủ Của Quỷ Vương: +12% Solo Kill trước Mid siêu sao', sig:'leblanc' },
+  { id:'bjergsen', name:'Bjergsen (2016)', role:'MID', region:'LCS', ovr:92, style:'mid_control', trait:'Biểu Tượng Bắc Mỹ: +10% ổn định đi đường & +15% Synergy', sig:'orianna' },
+  { id:'xpeke', name:'xPeke (2013)', role:'MID', region:'LEC', ovr:91, style:'mid_roam', trait:'Huyền Thoại Backdoor: x2 tỉ lệ thành công thẻ Đẩy Lén Nhà Chính', sig:'ahri' },
+  { id:'optimus', name:'Optimus (2017)', role:'MID', region:'LCP', ovr:89, style:'mid_control', trait:'Giáo Sư Đường Giữa: +10% tốc độ cày MAC toàn đội', sig:'orianna' },
+  { id:'uzi', name:'Uzi (2018)', role:'ADC', region:'LPL', ovr:96, style:'adc_lane', trait:'Quái Vật Đường Dưới: +15% MEC & LAN, hút Rừng đối phương', sig:'kaisa' },
+  { id:'bang', name:'Bang (2016)', role:'ADC', region:'LCK', ovr:94, style:'adc_hyper', trait:'Bức Tường Thép Cuối Trận: Giảm 35% sát thương nhận sau phút 25', sig:'ezreal' },
+  { id:'doublelift', name:'Doublelift (2019)', role:'ADC', region:'LCS', ovr:91, style:'adc_lane', trait:'Vua Quốc Nội: +10% toàn bộ chỉ số tại Giải Khu Vực', sig:'lucian' },
+  { id:'imp', name:'Imp (2014)', role:'ADC', region:'LCK', ovr:93, style:'adc_lane', trait:'Sát Thủ Vòng Bảng: +14% lăn cầu tuyết khi dẫn tiền sớm', sig:'kalista' },
+  { id:'mata', name:'Mata (2014)', role:'SUP', region:'LCK', ovr:96, style:'sup_engage', trait:'Bộ Não Vĩ Đại Nhất: +12% tầm nhìn & +20 Điểm Chiến Thuật tối đa', sig:'nautilus' },
+  { id:'madlife', name:'MadLife (2012)', role:'SUP', region:'LCK', ovr:93, style:'sup_engage', trait:'Thánh Kéo: +18% mở giao tranh thắng lợi', sig:'alistar' },
+  { id:'wolf', name:'Wolf (2016)', role:'SUP', region:'LCK', ovr:93, style:'sup_engage', trait:'Đồng Bộ Hoàn Hảo: +12% chỉ số cho Xạ thủ đánh cặp', sig:'rakan' },
+  { id:'archie', name:'Archie (2017)', role:'SUP', region:'LCP', ovr:88, style:'sup_engage', trait:'Muội Mập Đa Năng: Đánh tròn vai cả SUP/TOP/ADC không bị trừ điểm', sig:'nautilus' }
+];
+
+// Ban Huấn Luyện Hỗ Trợ (4 vị trí)
+const COACH_ROLES = [
+  { id:'draft', name:'HLV Cấm/Chọn & Chiến Thuật', desc:'Tăng tốc độ hồi Điểm Chiến Thuật & Synergy Scrim' },
+  { id:'mech', name:'HLV Kỹ Năng & Lối Chơi', desc:'Tăng điểm cày MEC/LAN, giảm thời gian đổi lối chơi & tập tướng' },
+  { id:'meta', name:'Chuyên Gia Phân Tích Meta', desc:'Giảm phạt Sốc Meta, mở khóa trinh sát sâu trước trận' },
+  { id:'mental', name:'Chuyên Gia Tâm Lý & Thể Lực', desc:'Giảm tỉ lệ Tilt BO5, tăng hồi thể lực & hiệu quả trấn an' }
+];
+
+const BASE_COACHES = [
+  { id:'kkoma', name:'kkOma', role:'draft', tier:'SS', bonus:35, cost:650000, salary:180000, phil:'BO5 Lật Kèo' },
+  { id:'homme', name:'Homme', role:'draft', tier:'SS', bonus:34, cost:620000, salary:170000, phil:'Giao Tranh 5v5' },
+  { id:'tabe', name:'Tabe', role:'draft', tier:'S', bonus:28, cost:480000, salary:130000, phil:'Bảo Kê Xạ Thủ' },
+  { id:'daeny', name:'Daeny', role:'draft', tier:'S', bonus:27, cost:450000, salary:125000, phil:'Đổi Đường Macro' },
+  { id:'dylan', name:'Dylan Falco', role:'draft', tier:'S', bonus:26, cost:420000, salary:120000, phil:'Dị Biệt Pocket Pick' },
+  { id:'tinikun', name:'Tinikun', role:'draft', tier:'A', bonus:22, cost:260000, salary:75000, phil:'Snowball Sớm' },
+  { id:'score', name:'Score', role:'mech', tier:'SS', bonus:35, cost:550000, salary:150000, phil:'Kiểm Soát Rừng' },
+  { id:'reignover', name:'Reignover', role:'mech', tier:'S', bonus:28, cost:400000, salary:110000, phil:'Tối Ưu Đi Đường' },
+  { id:'cain', name:'Cain', role:'mech', tier:'A', bonus:20, cost:240000, salary:70000, phil:'Kỹ Năng Cơ Bản' },
+  { id:'veigarv2', name:'Veigar v2', role:'meta', tier:'SS', bonus:65, cost:520000, salary:140000, phil:'Dữ Liệu Meta Sâu' },
+  { id:'mithy', name:'Mithy', role:'meta', tier:'S', bonus:50, cost:360000, salary:100000, phil:'Phân Tích Đối Thủ' },
+  { id:'kelsey', name:'Kelsey Moser', role:'meta', tier:'A', bonus:35, cost:220000, salary:65000, phil:'Đọc Bản Vá Sớm' },
+  { id:'weldon', name:'Weldon', role:'mental', tier:'SS', bonus:60, cost:480000, salary:130000, phil:'Bản Lĩnh Thép' },
+  { id:'kim_psy', name:'Dr. Kim', role:'mental', tier:'S', bonus:45, cost:330000, salary:95000, phil:'Giải Tilt Tức Thì' },
+  { id:'minh_psy', name:'HLV Tâm Lý Minh', role:'mental', tier:'A', bonus:30, cost:190000, salary:55000, phil:'Gắn Kết Tinh Thần' }
+];
+
+// 40 Đội Tuyển (8 đội x 5 khu vực) với ngôi sao thực tế
+const TEAM_DEFINITIONS = {
+  LCK: [
+    { id:'t1', name:'T1', short:'T1', color:'#E84057', budget:3600000, ovr:91, stars:['Zeus','Oner','Faker','Gumayusi','Keria'] },
+    { id:'geng', name:'Gen.G', short:'GEN', color:'#C8AA6E', budget:3800000, ovr:92, stars:['Kiin','Canyon','Chovy','Peyz','Lehends'] },
+    { id:'hle', name:'Hanwha Life', short:'HLE', color:'#F97316', budget:3500000, ovr:90, stars:['Doran','Peanut','Zeka','Viper','Delight'] },
+    { id:'dk', name:'Dplus KIA', short:'DK', color:'#0AC8B9', budget:2600000, ovr:87, stars:['Kingen','Lucid','ShowMaker','Aiming','Kellin'] },
+    { id:'kt', name:'KT Rolster', short:'KT', color:'#EF4444', budget:2400000, ovr:86, stars:['PerfecT','Pyosik','Bdd','Deft','BeryL'] },
+    { id:'bfx', name:'BNK FearX', short:'BFX', color:'#FACC15', budget:1800000, ovr:84, stars:['Clear','Raptor','Clozer','Hena','Execute'] },
+    { id:'ns', name:'Nongshim RedForce', short:'NS', color:'#DC2626', budget:1700000, ovr:83, stars:['DnDn','Sylvie','Fisher','Jiwoo','Vital'] },
+    { id:'drx', name:'DRX', short:'DRX', color:'#3B82F6', budget:1750000, ovr:83, stars:['Rascal','Sponge','Setab','Teddy','Pleata'] }
+  ],
+  LPL: [
+    { id:'blg', name:'Bilibili Gaming', short:'BLG', color:'#38BDF8', budget:3800000, ovr:92, stars:['Bin','Wei','Knight','Elk','ON'] },
+    { id:'tes', name:'Top Esports', short:'TES', color:'#EF4444', budget:3400000, ovr:90, stars:['369','Tian','Creme','JackeyLove','Meiko'] },
+    { id:'jdg', name:'JD Gaming', short:'JDG', color:'#DC2626', budget:3300000, ovr:89, stars:['Flandre','Kanavi','Yagao','Ruler','MISSING'] },
+    { id:'wbg', name:'Weibo Gaming', short:'WBG', color:'#F97316', budget:2900000, ovr:88, stars:['Breathe','Tarzan','Xiaohu','Light','Crisp'] },
+    { id:'lng', name:'LNG Esports', short:'LNG', color:'#0EA5E9', budget:2700000, ovr:88, stars:['Zika','Weiwei','Scout','GALA','Hang'] },
+    { id:'al', name:"Anyone's Legend", short:'AL', color:'#A855F7', budget:2200000, ovr:85, stars:['Ale','Croco','Shanks','Hope','Kael'] },
+    { id:'ig', name:'Invictus Gaming', short:'IG', color:'#94A3B8', budget:2300000, ovr:85, stars:['YSKM','glfs','neny','Ahn','Wink'] },
+    { id:'nip', name:'Ninjas in Pyjamas', short:'NIP', color:'#EAB308', budget:2200000, ovr:85, stars:['shanji','Aki','Rookie','Photic','Zhuo'] }
+  ],
+  LEC: [
+    { id:'g2', name:'G2 Esports', short:'G2', color:'#E2E8F0', budget:2400000, ovr:87, stars:['BrokenBlade','Yike','Caps','HansSama','Mikyx'] },
+    { id:'fnc', name:'Fnatic', short:'FNC', color:'#F97316', budget:2100000, ovr:85, stars:['Oscarinin','Razork','Humanoid','Noah','Jun'] },
+    { id:'mdk', name:'MAD Lions KOI', short:'MDK', color:'#A855F7', budget:1800000, ovr:82, stars:['Myrwn','Elyoya','Fresskowy','Supa','Alvaro'] },
+    { id:'kc', name:'Karmine Corp', short:'KC', color:'#38BDF8', budget:2000000, ovr:82, stars:['Canna','Closer','Vladi','Upset','Targamas'] },
+    { id:'bds', name:'Team BDS', short:'BDS', color:'#EC4899', budget:1850000, ovr:82, stars:['Adam','Sheo','nuc','Ice','Labrov'] },
+    { id:'gx', name:'GIANTX', short:'GX', color:'#0AC8B9', budget:1500000, ovr:79, stars:['Th3Antonio','Juhan','Jackies','Patrik','IgNar'] },
+    { id:'vit', name:'Team Vitality', short:'VIT', color:'#FACC15', budget:1900000, ovr:80, stars:['Photon','Lyncas','Vetheo','Carzzy','Hylissang'] },
+    { id:'sk', name:'SK Gaming', short:'SK', color:'#3B82F6', budget:1450000, ovr:79, stars:['Irrelevant','Isma','Nisqy','Rahel','Luon'] }
+  ],
+  LCS: [
+    { id:'fly', name:'FlyQuest', short:'FLY', color:'#22C55E', budget:2600000, ovr:85, stars:['Bwipo','Inspired','Quad','Massu','Busio'] },
+    { id:'c9', name:'Cloud9', short:'C9', color:'#38BDF8', budget:2700000, ovr:84, stars:['Thanatos','Blaber','Jojopyun','Berserker','Vulcan'] },
+    { id:'tl', name:'Team Liquid', short:'TL', color:'#3B82F6', budget:2900000, ovr:85, stars:['Impact','UmTi','APA','Yeon','CoreJJ'] },
+    { id:'100t', name:'100 Thieves', short:'100', color:'#EF4444', budget:2200000, ovr:82, stars:['Sniper','River','Quid','Tomo','Eyla'] },
+    { id:'sr', name:'Shopify Rebellion', short:'SR', color:'#10B981', budget:2000000, ovr:79, stars:['FakeGod','Bugi','Insanity','Bvoy','Zeyzal'] },
+    { id:'dig', name:'Dignitas', short:'DIG', color:'#FACC15', budget:1800000, ovr:79, stars:['Licorice','Spica','Jensen','Zven','Isles'] },
+    { id:'dsg', name:'Disguised', short:'DSG', color:'#94A3B8', budget:1500000, ovr:77, stars:['Castle','Exyu','DARKWINGS','Meech','Huhi'] },
+    { id:'lyon', name:'LYON Gaming', short:'LYN', color:'#F97316', budget:1550000, ovr:77, stars:['Summit','Oddie','Saint','Cody','Lyonz'] }
+  ],
+  LCP: [
+    { id:'gam', name:'GAM Esports', short:'GAM', color:'#EAB308', budget:900000, ovr:82, stars:['Kiaya','Levi','Emo','EasyLove','Elio'] },
+    { id:'mvk', name:'MVK Esports', short:'MVK', color:'#0AC8B9', budget:820000, ovr:80, stars:['Kratos','Gury','Kati','Shogun','Taki'] },
+    { id:'cfo', name:'CTBC Flying Oyster', short:'CFO', color:'#EF4444', budget:950000, ovr:81, stars:['Rest','Junjia','HongQ','Doggo','Kaiwing'] },
+    { id:'tln', name:'Talon Esports', short:'TLN', color:'#EC4899', budget:980000, ovr:82, stars:['Azhi','Karsa','Maple','Betty','Woody'] },
+    { id:'shg', name:'SoftBank HAWKS', short:'SHG', color:'#FACC15', budget:800000, ovr:78, stars:['Evi','Forest','DasheR','Marble','Vsta'] },
+    { id:'dfm', name:'DetonatioN FM', short:'DFM', color:'#3B82F6', budget:760000, ovr:77, stars:['RayFarky','Steal','Aria','Yutapon','Harp'] },
+    { id:'ts', name:'Team Secret Whales', short:'TSW', color:'#94A3B8', budget:720000, ovr:77, stars:['Hiro02','Hizto','Dire','Eddie','Taki2'] },
+    { id:'chf', name:'Chiefs Esports', short:'CHF', color:'#06B6D4', budget:650000, ovr:74, stars:['BioPanther','Mir','JimieN','Kpop','Aladoric'] }
+  ]
+};
+
+/* ============================================================================
+   PHẦN 2: STATE & KHỞI TẠO THẾ GIỚI 40 ĐỘI + BẢN VÁ ĐỘNG
+============================================================================ */
+let G = null; // Global Game State
+let currentTab = 'dashboard';
+let startRegionFilter = 'LCK';
+let assetSubTab = 'champions';
+let assetSearch = '';
+let assetFilter = 'all';
+let metaSubTab = 'champions';
+let transferSubTab = 'free';
+
+const $ = (id) => document.getElementById(id);
+const fmtMoney = (n) => {
+  if (Math.abs(n) >= 1000000) return '$' + (n / 1000000).toFixed(2) + 'M';
+  if (Math.abs(n) >= 1000) return '$' + Math.round(n / 1000) + 'K';
+  return '$' + Math.round(n);
+};
+const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+const randInt = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+
+function toast(msg, color = '#0AC8B9') {
+  const wrap = $('toastWrap');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.style.borderColor = color;
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 3200);
+}
+
+function closeModal() { $('genericModal').classList.add('hidden'); }
+function openModal(html) { $('genericModalBody').innerHTML = html; $('genericModal').classList.remove('hidden'); }
+
+function makePlayer(name, role, region, baseOvr, opts = {}) {
+  const jitter = () => clamp(baseOvr + randInt(-4, 4), 60, 99);
+  const stats = opts.stats || { mec: jitter(), lan: jitter(), mac: jitter(), tf: jitter(), men: jitter() };
+  const ovr = Math.round((stats.mec + stats.lan + stats.mac + stats.tf + stats.men) / 5);
+  const styles = PLAYSTYLES[role];
+  const primaryStyle = opts.style || styles[randInt(0, 2)].id;
+  const secondaryStyle = styles.find(s => s.id !== primaryStyle).id;
+
+  // Build initial champion pool (4-6 champs)
+  const roleChamps = BASE_CHAMPIONS.filter(c => c.role === role);
+  const pool = {};
+  const shuffled = [...roleChamps].sort(() => Math.random() - 0.5);
+  shuffled.slice(0, 5).forEach((c, idx) => {
+    pool[c.id] = idx === 0 ? (ovr >= 88 ? 'S+' : 'S') : idx <= 2 ? 'A' : 'B';
+  });
+  if (opts.sig) pool[opts.sig] = 'S+';
+
+  const age = opts.age || randInt(18, 25);
+  return {
+    id: opts.id || (name.toLowerCase().replace(/[^a-z0-9]/g, '') + '_' + randInt(100, 999)),
+    name, role, originRegion: region,
+    age, pot: clamp(ovr + randInt(2, 10), ovr, 99),
+    adp: opts.adp || randInt(60, 95),
+    clutch: opts.clutch || randInt(65, 95),
+    rookieNerves: age <= 19 && !opts.isLegend,
+    sta: 100, tilt: 0,
+    stats, ovr,
+    primaryStyle, secondaryStyle,
+    pool,
+    salary: Math.round(ovr * ovr * 38),
+    contractYears: randInt(1, 3),
+    isLegend: !!opts.isLegend,
+    legendSeasonsLeft: opts.isLegend ? 3 : 0,
+    legacyTrait: opts.trait || '',
+    retrain: null // { type:'style'|'champ', target, weeksLeft, totalWeeks }
+  };
+}
+
+function calcPlayerOvr(p) {
+  return Math.round((p.stats.mec + p.stats.lan + p.stats.mac + p.stats.tf + p.stats.men) / 5);
+}
+
+function calcTeamOvr(team) {
+  const starters = team.roster.slice(0, 5);
+  if (!starters.length) return 70;
+  return Math.round(starters.reduce((s, p) => s + p.ovr, 0) / starters.length);
+}
+
+function getTeamResourceBalance(team) {
+  const starters = team.roster.slice(0, 5);
+  let greedy = 0, weakside = 0;
+  starters.forEach(p => {
+    const ps = getPlaystyleObj(p.role, p.primaryStyle);
+    if (ps.res === 'greedy') greedy++;
+    if (ps.res === 'weakside') weakside++;
+  });
+  if (greedy >= 4) return { status: 'starved', label: '⚠️ Đói Tài Nguyên (-10% Vàng, -8% Macro)', color: 'text-red', bonus: -5 };
+  if (greedy >= 1 && greedy <= 2 && weakside >= 1) return { status: 'perfect', label: '✨ Cấu Trúc Hoàn Hảo (+6% Synergy, +5% Vàng)', color: 'text-green', bonus: 4 };
+  return { status: 'normal', label: 'Cân Bằng Tiêu Chuẩn', color: 'text-cyan', bonus: 0 };
+}
+
+function countImports(team) {
+  return team.roster.slice(0, 5).filter(p => p.originRegion !== team.region).length;
+}
+
+function countLegends(team) {
+  return team.roster.slice(0, 5).filter(p => p.isLegend).length;
+}
+
+function createInitialPatch(seasonYear, subNum) {
+  const version = `${String(seasonYear).slice(-2)}.${subNum}`;
+  const mapMeta = MAP_METAS[randInt(0, MAP_METAS.length - 1)];
+  const itemStates = {};
+  const itemChanges = [];
+  const activeVaultIds = [];
+
+  // Rotate vault items at .1
+  const vaultItems = BASE_ITEMS.filter(i => i.vault);
+  const chosenVault = [...vaultItems].sort(() => Math.random() - 0.5).slice(0, 2);
+  chosenVault.forEach(vi => activeVaultIds.push(vi.id));
+
+  BASE_ITEMS.forEach(it => {
+    if (it.vault && !activeVaultIds.includes(it.id)) return;
+    const roll = Math.random();
+    let tier = 'A', status = 'same', costDelta = 0, note = '';
+    if (it.vault) {
+      tier = 'S'; status = 'new'; note = 'Hồi sinh theo mùa mới!';
+      itemChanges.push({ id: it.id, name: it.name, status: '★ Mới', detail: note });
+    } else if (it.reworkable && roll < 0.28) {
+      tier = 'S+'; status = 'rework'; costDelta = -100; note = 'LÀM LẠI TOÀN DIỆN: Đổi nội tại cực mạnh, xoay chuyển Meta!';
+      itemChanges.push({ id: it.id, name: it.name, status: '⚡ Làm lại', detail: note });
+    } else if (roll < 0.45) {
+      tier = 'S'; status = 'buff'; costDelta = -100; note = `Giảm giá 100G, tăng sức mạnh cơ bản.`;
+      itemChanges.push({ id: it.id, name: it.name, status: '▲ Buff', detail: note });
+    } else if (roll > 0.80) {
+      tier = 'C'; status = 'nerf'; costDelta = 150; note = `Tăng giá 150G, giảm nhẹ sát thương.`;
+      itemChanges.push({ id: it.id, name: it.name, status: '▼ Nerf', detail: note });
+    } else {
+      tier = Math.random() > 0.5 ? 'A' : 'B';
+    }
+    itemStates[it.id] = { tier, status, cost: it.cost + costDelta, note };
+  });
+
+  // Champion tiers with Ripple Effect from items & map meta
+  const champStates = {};
+  const champChanges = [];
+  BASE_CHAMPIONS.forEach(c => {
+    let score = 0;
+    if (mapMeta.favor.includes(c.style)) score += 2;
+    if (mapMeta.disfavor.includes(c.style)) score -= 2;
+    // Ripple effect from linked items
+    c.items.forEach(itId => {
+      const st = itemStates[itId];
+      if (!st) return;
+      if (st.status === 'rework') score += 3;
+      else if (st.status === 'buff') score += 1.5;
+      else if (st.status === 'nerf') score -= 1.5;
+    });
+    const r = Math.random();
+    let change = '—';
+    if (r < 0.16) { score += 2; change = '▲'; }
+    else if (r > 0.84) { score -= 2; change = '▼'; }
+
+    const tier = score >= 4 ? 'S+' : score >= 2 ? 'S' : score >= 0 ? 'A' : score >= -1.5 ? 'B' : 'C';
+    champStates[c.id] = { tier, change };
+    if (change !== '—' || tier === 'S+') {
+      champChanges.push({ id: c.id, name: c.name, role: c.role, tier, change: change === '—' ? '🔥 Hưởng lợi Trang bị' : change === '▲' ? '▲ Buff trực tiếp' : '▼ Nerf trực tiếp' });
+    }
+  });
+
+  // Spell buffs/nerfs
+  const spellStates = {};
+  const spellChanges = [];
+  BASE_SPELLS.forEach(sp => {
+    let status = 'same', bonus = 0, note = 'Ổn định';
+    if (sp.id !== 'flash' && sp.id !== 'smite') {
+      const r = Math.random();
+      if (r < 0.3) { status = 'buff'; bonus = 4; note = 'Tăng hiệu quả & giảm hồi chiêu.'; spellChanges.push({ id: sp.id, name: sp.name, status: '▲ Buff', note }); }
+      else if (r > 0.75) { status = 'nerf'; bonus = -3; note = 'Tăng thời gian hồi chiêu.'; spellChanges.push({ id: sp.id, name: sp.name, status: '▼ Nerf', note }); }
+    }
+    spellStates[sp.id] = { status, bonus, note };
+  });
+
+  return {
+    version, mapMeta, itemStates, champStates, spellStates,
+    itemChanges: itemChanges.slice(0, 8),
+    champChanges: champChanges.slice(0, 10),
+    spellChanges,
+    activeVaultIds
+  };
+}
+
+function calcMetaFit(team, patch) {
+  let score = 68;
+  team.roster.slice(0, 5).forEach(p => {
+    if (patch.mapMeta.favor.includes(p.primaryStyle)) score += 6;
+    else if (patch.mapMeta.disfavor.includes(p.primaryStyle)) score -= 5;
+    // Check if player has high-tier meta champs in pool
+    const hasMetaChamp = Object.keys(p.pool).some(cid => {
+      const t = patch.champStates[cid]?.tier;
+      return (t === 'S+' || t === 'S') && (p.pool[cid] === 'A' || p.pool[cid] === 'S' || p.pool[cid] === 'S+');
+    });
+    if (hasMetaChamp) score += 3;
+  });
+  // Meta Analyst coach mitigates Meta Shock
+  const metaCoach = team.coaches?.meta;
+  if (metaCoach && score < 85) score += Math.round((85 - score) * (metaCoach.bonus / 100));
+  return clamp(Math.round(score), 40, 100);
+}
+
+function initNewGame(teamId) {
+  const legendMode = $('legendModeSelect').value;
+  const allTeams = [];
+
+  REGIONS.forEach(reg => {
+    TEAM_DEFINITIONS[reg.id].forEach(td => {
+      const roster = ROLES.map((role, idx) => makePlayer(td.stars[idx], role, reg.id, td.ovr + (idx === 2 || idx === 3 ? 1 : 0)));
+      // Add 1 bench rookie
+      roster.push(makePlayer(`${td.short}_Sub`, ROLES[randInt(0, 4)], reg.id, td.ovr - 7, { age: 18 }));
+      allTeams.push({
+        id: td.id, name: td.name, short: td.short, region: reg.id, color: td.color,
+        budget: td.budget, ovr: td.ovr, synergy: 75, fame: Math.round(td.ovr * 15),
+        roster,
+        coaches: { draft: null, mech: null, meta: null, mental: null },
+        facilities: { house: 1, training: 1, analytics: 1, scouting: 1, academy: 1 },
+        powerPoints: td.ovr * 10
+      });
+    });
+  });
+
+  const playerTeam = allTeams.find(t => t.id === teamId);
+  const patch = createInitialPatch(2026, 1);
+
+  // Build free agents & legends pool
+  const freeAgents = [];
+  const faNames = ['TheShy','Nuguri','Tarzan_FA','Clid','Nemesis','Perkz','Jankos','Slayder','Artifact','Hasmed','Spica_FA','LIDER','Selfmade','Kramer','SwordArt'];
+  faNames.forEach((nm, i) => {
+    const reg = REGIONS[i % 5].id;
+    freeAgents.push(makePlayer(nm, ROLES[i % 5], reg, randInt(78, 88), { age: randInt(19, 27) }));
+  });
+
+  const legendsPool = PRIME_LEGENDS.map(l => makePlayer(l.name, l.role, l.region, l.ovr, {
+    id: l.id, style: l.style, isLegend: true, trait: l.trait, sig: l.sig, age: 22, adp: 95, clutch: 98
+  }));
+
+  // Build Split 1 Schedule (7 rounds RR for each region)
+  const regionSchedules = buildAllRegionSchedules(allTeams);
+  const standings = initRegionStandings(allTeams);
+
+  G = {
+    season: 2026,
+    week: 1, // 1..44
+    phase: 'SPLIT1', // SPLIT1, FIRST_STAND, SPLIT2, MSI, SPLIT3, WORLDS, OFFSEASON
+    playerTeamId: playerTeam.id,
+    playerRegion: playerTeam.region,
+    legendMode,
+    tp: 1200,
+    ap: 3,
+    maxAp: 3,
+    teams: allTeams,
+    freeAgents,
+    legendsPool,
+    legendInvites: 0,
+    availableCoaches: JSON.parse(JSON.stringify(BASE_COACHES)),
+    academyProspects: generateAcademyProspects(playerTeam.region, 1),
+    sponsors: [
+      { id:'sp1', name:'Hextech Gear (An toàn)', kpi:'Vào Playoffs Split', reward:300000, active:true },
+      { id:'sp2', name:'Rift Energy (Tham vọng)', kpi:'Vô địch Khu Vực hoặc Top 4 Quốc tế', reward:900000, active:false }
+    ],
+    patch,
+    patchHistory: [patch.version],
+    telemetry: initTelemetry(patch.version),
+    metaArchive: [],
+    regionSchedules,
+    standings,
+    playoffs: null,
+    international: null,
+    auctionLegends: [],
+    trophies: { regional: 0, firstStand: 0, msi: 0, worlds: 0, goldenRoad: false },
+    seasonTitles: { s1: false, fs: false, s2: false, msi: false, s3: false, worlds: false },
+    milestones: [],
+    hallOfFame: [],
+    history: []
+  };
+
+  saveGame();
+  $('startScreen').classList.add('hidden');
+  $('mainApp').classList.remove('hidden');
+  updateTopBar();
+  switchTab('dashboard');
+  openPatchNotesModal();
+  toast(`Chào mừng HLV đến với ${playerTeam.name}!`, '#C8AA6E');
+}
+
+function initTelemetry(patchVer) {
+  const obj = {};
+  obj[patchVer] = {
+    totalGames: 0,
+    champs: {}, // id -> { picks, bans, wins, k, d, a }
+    items: {},  // id -> { buys, wins }
+    spells: {}, // id -> { picks, wins }
+    comps: { engage:{g:0,w:0}, poke:{g:0,w:0}, split:{g:0,w:0}, protect:{g:0,w:0}, snowball:{g:0,w:0} },
+    regions: { LCK:{g:0,w:0}, LPL:{g:0,w:0}, LEC:{g:0,w:0}, LCS:{g:0,w:0}, LCP:{g:0,w:0} }
+  };
+  return obj;
+}
+
+function generateAcademyProspects(region, level) {
+  const list = [];
+  const base = 68 + level * 2;
+  const pref = ['Kira','Zed','Sora','Huy','Min','Jin','Leo','Kai','Rin','Tuan'];
+  for (let i = 0; i < 3; i++) {
+    list.push(makePlayer(`${pref[randInt(0, pref.length - 1)]}${randInt(10, 99)}`, ROLES[randInt(0, 4)], region, randInt(base, base + 5), { age: randInt(17, 18) }));
+  }
+  return list;
+}
+
+function buildRoundRobin(teamIds) {
+  // Circle method for 8 teams -> 7 rounds of 4 matches
+  const arr = [...teamIds];
+  const rounds = [];
+  for (let r = 0; r < 7; r++) {
+    const matches = [];
+    for (let i = 0; i < 4; i++) matches.push([arr[i], arr[7 - i]]);
+    rounds.push(matches);
+    arr.splice(1, 0, arr.pop());
+  }
+  return rounds;
+}
+
+function buildAllRegionSchedules(teams) {
+  const res = {};
+  REGIONS.forEach(r => {
+    const ids = teams.filter(t => t.region === r.id).map(t => t.id);
+    res[r.id] = buildRoundRobin(ids);
+  });
+  return res;
+}
+
+function initRegionStandings(teams) {
+  const res = {};
+  REGIONS.forEach(r => {
+    res[r.id] = teams.filter(t => t.region === r.id).map(t => ({ teamId: t.id, w: 0, l: 0, diff: 0 }));
+  });
+  return res;
+}
+
+function getPlayerTeam() { return G.teams.find(t => t.id === G.playerTeamId); }
+function getTeam(id) { return G.teams.find(t => t.id === id); }
+
+function saveGame(notify = false) {
+  if (!G) return;
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(G));
+    if (notify) toast('Đã lưu tiến trình vào bộ nhớ trình duyệt!', '#22C55E');
+  } catch (e) { toast('Lỗi lưu dữ liệu!', '#E84057'); }
+}
+
+function loadGame() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) { G = JSON.parse(raw); return true; }
+  } catch (e) {}
+  return false;
+}
+
+function confirmReset() {
+  openModal(`
+    <h3 class="font-title text-gold mb-2">Đặt Lại Mùa Giải?</h3>
+    <p class="text-muted mb-3">Toàn bộ tiến trình đội tuyển sẽ bị xóa để chọn đội mới (Kho Hình Ảnh trong IndexedDB vẫn được giữ nguyên).</p>
+    <div class="flex justify-center gap-2">
+      <button class="btn btn-ghost" onclick="closeModal()">Hủy</button>
+      <button class="btn btn-red" onclick="localStorage.removeItem('${SAVE_KEY}'); location.reload();">Xóa & Chơi Mới</button>
+    </div>
+  `);
+}
+
+/* ============================================================================
+   PHẦN 3: START SCREEN & TOPBAR
+============================================================================ */
+function renderStartScreen() {
+  $('startRegionTabs').innerHTML = REGIONS.map(r => `
+    <button class="btn btn-sm ${startRegionFilter === r.id ? 'btn-cyan' : 'btn-ghost'}" onclick="startRegionFilter='${r.id}'; renderStartScreen();">
+      ${r.id}
+    </button>
+  `).join('');
+
+  const reg = REGIONS.find(r => r.id === startRegionFilter);
+  $('startRegionInfo').innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div><strong class="text-cyan" style="font-size:14px;">${reg.name}</strong> — Nội tại: <b class="text-gold">${reg.traitName}</b> (${reg.traitDesc})</div>
+      <div class="text-muted">Mặt bằng OVR: <b class="text-gold-bright">${reg.baseOvr}</b> • Suất CKTG: <b class="text-cyan">${reg.worldsSeeds}</b></div>
+    </div>
+  `;
+
+  $('startTeamsGrid').innerHTML = TEAM_DEFINITIONS[startRegionFilter].map(t => `
+    <div class="panel flex-col justify-between gap-2">
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-2">
+            <div class="asset-box asset-md" style="background:${t.color};color:#050b14;">${t.short}</div>
+            <div>
+              <div class="font-title" style="font-size:15px;font-weight:700;">${t.name}</div>
+              <div class="text-muted" style="font-size:11px;">Ngân sách: <b class="text-gold">${fmtMoney(t.budget)}</b></div>
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="text-muted" style="font-size:10px;">OVR</div>
+            <div class="font-num text-gold" style="font-size:20px;">${t.ovr}</div>
+          </div>
+        </div>
+        <div class="text-muted mb-2" style="font-size:11px;">Đội hình: ${t.stars.join(' • ')}</div>
+      </div>
+      <button class="btn w-full" onclick="initNewGame('${t.id}')">🚩 Dẫn Dắt ${t.short}</button>
+    </div>
+  `).join('');
+}
+
+function getPhaseInfo(week) {
+  if (week <= 7) return { code: 'SPLIT1', label: `Split 1 (Vòng Bảng/Playoffs)` };
+  if (week <= 9) return { code: 'FIRST_STAND', label: `First Stand (Quốc Tế 1)` };
+  if (week <= 19) return { code: 'SPLIT2', label: `Split 2 (Mùa Xuân)` };
+  if (week <= 23) return { code: 'MSI', label: `MSI (Quốc Tế 2)` };
+  if (week <= 33) return { code: 'SPLIT3', label: `Split 3 (Mùa Hè)` };
+  if (week <= 39) return { code: 'WORLDS', label: `CKTG Worlds (Quốc Tế 3)` };
+  return { code: 'OFFSEASON', label: `Off-Season & Chuyển Nhượng` };
+}
+
+function updateTopBar() {
+  const team = getPlayerTeam();
+  $('topLogo').textContent = team.short;
+  $('topLogo').style.background = team.color;
+  $('topLogo').style.color = '#050b14';
+  $('topTeamName').textContent = team.name;
+  $('topRegionTag').textContent = team.region;
+  $('topPatchTag').textContent = 'Patch ' + G.patch.version;
+  const ph = getPhaseInfo(G.week);
+  $('topSeasonWeek').textContent = `Mùa ${G.season} • Tuần ${G.week}/44 • ${ph.label}`;
+  $('topOvr').textContent = calcTeamOvr(team);
+  $('topMetaFit').textContent = calcMetaFit(team, G.patch) + '%';
+
+  $('resBudget').textContent = fmtMoney(team.budget);
+  $('resTP').textContent = G.tp.toLocaleString();
+  $('resAP').textContent = `${G.ap}/${G.maxAp}`;
+  $('resSyn').textContent = team.synergy + '%';
+
+  const nextMatch = getPlayerScheduledMatch();
+  const btn = $('btnAdvanceWeek');
+  if (G.week >= 40) {
+    btn.textContent = G.week === 44 ? `🚀 Sang Mùa ${G.season + 1}` : `⏩ Qua Tuần ${G.week + 1} (Off-Season)`;
+  } else if (nextMatch) {
+    const opp = getTeam(nextMatch.oppId);
+    btn.textContent = `⚔️ Đấu ${nextMatch.format} vs ${opp.short}`;
+  } else {
+    btn.textContent = `🏕️ Bootcamp / Qua Tuần ${G.week + 1}`;
+  }
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  const v = $('mainView');
+  if (tab === 'dashboard') renderDashboard(v);
+  else if (tab === 'roster') renderRoster(v);
+  else if (tab === 'training') renderTraining(v);
+  else if (tab === 'transfers') renderTransfers(v);
+  else if (tab === 'staff') renderStaff(v);
+  else if (tab === 'league') renderLeague(v);
+  else if (tab === 'meta') renderMetaHub(v);
+  else if (tab === 'assets') renderAssetStudio(v);
+}
+
+/* ============================================================================
+   PHẦN 4: LOGIC LỊCH ĐẤU 44 TUẦN (3 SPLIT + FIRST STAND + MSI + WORLDS + OFFSEASON)
+============================================================================ */
+function getPlayerScheduledMatch() {
+  const w = G.week;
+  // Split 1: W1-7 (W1-6 RR, W7 Playoffs Final/Semi condensed for smooth pacing)
+  if (w <= 7) {
+    const rIdx = (w - 1) % 7;
+    const ms = G.regionSchedules[G.playerRegion][rIdx];
+    const m = ms.find(x => x[0] === G.playerTeamId || x[1] === G.playerTeamId);
+    if (m) return { oppId: m[0] === G.playerTeamId ? m[1] : m[0], format: w === 7 ? 'BO5' : 'BO3', fearless: true, stage: w === 7 ? 'Chung Kết Split 1' : `Split 1 - Tuần ${w}`, isIntl: false };
+  }
+  // First Stand: W8-9
+  if (w >= 8 && w <= 9 && G.international && G.international.type === 'FIRST_STAND' && G.international.playerIn) {
+    const oppId = G.international.opps[w - 8];
+    if (oppId) return { oppId, format: w === 9 ? 'BO5' : 'BO3', fearless: true, stage: w === 9 ? 'Chung Kết First Stand' : 'First Stand - Bán Kết', isIntl: true };
+  }
+  // Split 2: W10-19
+  if (w >= 10 && w <= 19) {
+    const rIdx = (w - 10) % 7;
+    const ms = G.regionSchedules[G.playerRegion][rIdx];
+    const m = ms.find(x => x[0] === G.playerTeamId || x[1] === G.playerTeamId);
+    if (m) return { oppId: m[0] === G.playerTeamId ? m[1] : m[0], format: w >= 18 ? 'BO5' : 'BO3', fearless: w >= 18, stage: w === 19 ? 'Chung Kết Split 2' : w === 18 ? 'Playoffs Split 2' : `Split 2 - Tuần ${w - 9}`, isIntl: false };
+  }
+  // MSI: W20-23
+  if (w >= 20 && w <= 23 && G.international && G.international.type === 'MSI' && G.international.playerIn) {
+    const oppId = G.international.opps[w - 20];
+    if (oppId) return { oppId, format: 'BO5', fearless: false, stage: w === 23 ? 'Chung Kết MSI' : `MSI - Vòng ${w - 19}`, isIntl: true };
+  }
+  // Split 3: W24-33
+  if (w >= 24 && w <= 33) {
+    const rIdx = (w - 24) % 7;
+    const ms = G.regionSchedules[G.playerRegion][rIdx];
+    const m = ms.find(x => x[0] === G.playerTeamId || x[1] === G.playerTeamId);
+    if (m) return { oppId: m[0] === G.playerTeamId ? m[1] : m[0], format: w >= 32 ? 'BO5' : 'BO3', fearless: w >= 32, stage: w === 33 ? 'Chung Kết Split 3' : w === 32 ? 'Playoffs Split 3' : `Split 3 - Tuần ${w - 23}`, isIntl: false };
+  }
+  // Worlds: W34-39 (W34-36 Swiss, W37 QF, W38 SF, W39 Final)
+  if (w >= 34 && w <= 39 && G.international && G.international.type === 'WORLDS' && G.international.playerIn) {
+    const oppId = G.international.opps[w - 34];
+    if (oppId) {
+      const isKnockout = w >= 37;
+      const fmt = isKnockout ? 'BO5' : (w === 36 ? 'BO3' : 'BO1');
+      const st = w === 39 ? 'CHUNG KẾT THẾ GIỚI (WORLDS)' : w === 38 ? 'Bán Kết CKTG' : w === 37 ? 'Tứ Kết CKTG' : `CKTG Swiss - Vòng ${w - 33}`;
+      return { oppId, format: fmt, fearless: false, stage: st, isIntl: true };
+    }
+  }
+  return null;
+}
+
+function handleAdvanceAction() {
+  const m = getPlayerScheduledMatch();
+  if (m) {
+    startMatchEngine(m);
+  } else {
+    // Bootcamp or Off-season week advance
+    if (G.week < 40) {
+      // Bootcamp bonus for non-qualified international weeks
+      const team = getPlayerTeam();
+      team.roster.slice(0, 5).forEach(p => {
+        p.stats.mec = clamp(p.stats.mec + 1, 1, 99);
+        p.stats.mac = clamp(p.stats.mac + 1, 1, 99);
+        p.ovr = calcPlayerOvr(p);
+      });
+      G.tp += 350;
+      toast('Hoàn thành tuần Bootcamp Quốc Tế! +1 MEC, +1 MAC toàn đội & +350 TP!', '#0AC8B9');
+    }
+    advanceWeek(true);
+  }
+}
+
+function simulateBackgroundMatchesAndTelemetry() {
+  const tel = G.telemetry[G.patch.version];
+  if (!tel) return;
+  // Simulate 10 background AI matches across all 5 regions to populate real Meta Hub telemetry
+  for (let i = 0; i < 10; i++) {
+    const reg = REGIONS[i % 5].id;
+    const regTeams = G.teams.filter(t => t.region === reg);
+    const tA = regTeams[randInt(0, regTeams.length - 1)];
+    const tB = regTeams.find(t => t.id !== tA.id) || regTeams[0];
+    const pA = calcTeamOvr(tA) + calcMetaFit(tA, G.patch) * 0.2 + randInt(-6, 6);
+    const pB = calcTeamOvr(tB) + calcMetaFit(tB, G.patch) * 0.2 + randInt(-6, 6);
+    const aWin = pA >= pB;
+
+    // Update standings if in Split
+    if (G.week <= 7 || (G.week >= 10 && G.week <= 17) || (G.week >= 24 && G.week <= 31)) {
+      const sA = G.standings[reg].find(s => s.teamId === tA.id);
+      const sB = G.standings[reg].find(s => s.teamId === tB.id);
+      if (sA && sB && tA.id !== G.playerTeamId && tB.id !== G.playerTeamId) {
+        if (aWin) { sA.w++; sA.diff++; sB.l++; sB.diff--; }
+        else { sB.w++; sB.diff++; sA.l++; sA.diff--; }
+      }
+    }
+
+    // Record telemetry
+    tel.totalGames++;
+    tel.regions[reg].g++;
+    if (aWin) tel.regions[reg].w++;
+
+    // Sample 10 picked champs, 4 bans, items, spells
+    const used = new Set();
+    for (let b = 0; b < 4; b++) {
+      const c = BASE_CHAMPIONS[randInt(0, BASE_CHAMPIONS.length - 1)];
+      if (!tel.champs[c.id]) tel.champs[c.id] = { picks: 0, bans: 0, wins: 0, k: 0, d: 0, a: 0 };
+      tel.champs[c.id].bans++;
+    }
+    ROLES.forEach(role => {
+      const pool = BASE_CHAMPIONS.filter(c => c.role === role);
+      const c1 = pool[randInt(0, pool.length - 1)];
+      const c2 = pool.find(x => x.id !== c1.id) || pool[0];
+      [ [c1, aWin], [c2, !aWin] ].forEach(([ch, win]) => {
+        if (!tel.champs[ch.id]) tel.champs[ch.id] = { picks: 0, bans: 0, wins: 0, k: 0, d: 0, a: 0 };
+        tel.champs[ch.id].picks++;
+        if (win) tel.champs[ch.id].wins++;
+        tel.champs[ch.id].k += randInt(1, 7);
+        tel.champs[ch.id].d += randInt(1, 5);
+        tel.champs[ch.id].a += randInt(3, 12);
+
+        const itId = ch.items[0];
+        if (!tel.items[itId]) tel.items[itId] = { buys: 0, wins: 0 };
+        tel.items[itId].buys++;
+        if (win) tel.items[itId].wins++;
+
+        tel.comps[ch.comp].g++;
+        if (win) tel.comps[ch.comp].w++;
+      });
+    });
+    const sp = BASE_SPELLS[randInt(1, BASE_SPELLS.length - 1)];
+    if (!tel.spells[sp.id]) tel.spells[sp.id] = { picks: 0, wins: 0 };
+    tel.spells[sp.id].picks++;
+    if (aWin) tel.spells[sp.id].wins++;
+  }
+}
+
+function advanceWeek(playerWonLast = true) {
+  const team = getPlayerTeam();
+  simulateBackgroundMatchesAndTelemetry();
+
+  // Process player retraining progress
+  team.roster.forEach(p => {
+    // Natural stamina recovery + Gaming House bonus
+    p.sta = clamp(p.sta + 10 + team.facilities.house * 4, 20, 100);
+    p.tilt = Math.max(0, p.tilt - 20);
+    if (p.retrain) {
+      p.retrain.weeksLeft--;
+      if (p.retrain.weeksLeft <= 0) {
+        if (p.retrain.type === 'style') {
+          p.secondaryStyle = p.primaryStyle;
+          p.primaryStyle = p.retrain.target;
+          toast(`✅ ${p.name} đã chuyển hóa thành công lối chơi: ${getPlaystyleObj(p.role, p.primaryStyle).name}!`, '#22C55E');
+        } else if (p.retrain.type === 'champ') {
+          const order = ['C', 'B', 'A', 'S', 'S+'];
+          const cur = p.pool[p.retrain.target] || 'C';
+          const nxt = order[Math.min(order.length - 1, order.indexOf(cur) + 1)];
+          p.pool[p.retrain.target] = nxt;
+          const chName = BASE_CHAMPIONS.find(c => c.id === p.retrain.target)?.name || p.retrain.target;
+          toast(`✅ ${p.name} nâng thông thạo ${chName} lên bậc ${nxt}!`, '#0AC8B9');
+        }
+        p.retrain = null;
+      }
+    }
+  });
+
+  // Reset AP
+  G.ap = G.maxAp;
+
+  // Check transitions at end of specific weeks
+  if (G.week === 7) {
+    // End Split 1 -> Setup First Stand
+    const sorted = [...G.standings[G.playerRegion]].sort((a, b) => b.w - a.w || b.diff - a.diff);
+    const playerWonSplit1 = sorted[0].teamId === G.playerTeamId || playerWonLast;
+    if (playerWonSplit1) {
+      G.trophies.regional++; G.seasonTitles.s1 = true;
+      team.budget += 500000; G.legendInvites++;
+      toast('🏆 VÔ ĐỊCH SPLIT 1! (+$500K & Vé dự First Stand!)', '#C8AA6E');
+    } else {
+      team.budget += 150000;
+    }
+    const foreignTop = REGIONS.filter(r => r.id !== G.playerRegion).map(r => G.teams.find(t => t.region === r.id));
+    G.international = { type: 'FIRST_STAND', playerIn: playerWonSplit1, opps: [foreignTop[0].id, foreignTop[1].id] };
+  } else if (G.week === 9) {
+    // End First Stand -> Release Patch .2 & Start Split 2
+    if (G.international?.playerIn && playerWonLast) {
+      G.trophies.firstStand++; G.seasonTitles.fs = true; team.budget += 900000;
+      toast('🏆 VÔ ĐỊCH FIRST STAND! (+$900K)', '#C8AA6E');
+    }
+    G.international = null;
+    G.standings = initRegionStandings(G.teams);
+    applyNewPatch(G.season, 2);
+  } else if (G.week === 19) {
+    // End Split 2 -> Setup MSI (Top 2)
+    const sorted = [...G.standings[G.playerRegion]].sort((a, b) => b.w - a.w || b.diff - a.diff);
+    const inTop2 = sorted.slice(0, 2).some(s => s.teamId === G.playerTeamId) || playerWonLast;
+    if (sorted[0].teamId === G.playerTeamId && playerWonLast) { G.trophies.regional++; G.seasonTitles.s2 = true; team.budget += 650000; }
+    else if (inTop2) team.budget += 350000;
+    const foreign = G.teams.filter(t => t.region !== G.playerRegion).sort((a, b) => calcTeamOvr(b) - calcTeamOvr(a));
+    G.international = { type: 'MSI', playerIn: inTop2, opps: foreign.slice(0, 4).map(t => t.id) };
+  } else if (G.week === 23) {
+    // End MSI -> Patch .3 & Start Split 3
+    if (G.international?.playerIn && playerWonLast) {
+      G.trophies.msi++; G.seasonTitles.msi = true; team.budget += 1500000; G.legendInvites++;
+      toast('🏆 VÔ ĐỊCH MSI! (+$1.50M & Vé Thẳng CKTG!)', '#C8AA6E');
+    }
+    G.international = null;
+    G.standings = initRegionStandings(G.teams);
+    applyNewPatch(G.season, 3);
+  } else if (G.week === 33) {
+    // End Split 3 -> Patch .4 (Worlds Patch) & Setup CKTG (16 teams)
+    const sorted = [...G.standings[G.playerRegion]].sort((a, b) => b.w - a.w || b.diff - a.diff);
+    const qualified = G.seasonTitles.msi || sorted.slice(0, 3).some(s => s.teamId === G.playerTeamId) || playerWonLast;
+    if (sorted[0].teamId === G.playerTeamId && playerWonLast) { G.trophies.regional++; G.seasonTitles.s3 = true; team.budget += 800000; }
+    applyNewPatch(G.season, 4);
+    const foreign = G.teams.filter(t => t.region !== G.playerRegion).sort((a, b) => calcTeamOvr(b) - calcTeamOvr(a));
+    G.international = { type: 'WORLDS', playerIn: qualified, opps: foreign.slice(0, 6).map(t => t.id) };
+  } else if (G.week === 39) {
+    // End Worlds -> Off-Season
+    if (G.international?.playerIn && playerWonLast) {
+      G.trophies.worlds++; G.seasonTitles.worlds = true; team.budget += 3500000; G.legendInvites++;
+      G.hallOfFame.push({ season: G.season, team: team.name, region: team.region, mvp: team.roster[2].name });
+      if (team.region === 'LCP' && !G.milestones.includes('LCP Vô Địch Thế Giới')) G.milestones.push('LCP Vô Địch Thế Giới');
+      if (G.seasonTitles.s1 && G.seasonTitles.fs && G.seasonTitles.s2 && G.seasonTitles.msi && G.seasonTitles.s3 && G.seasonTitles.worlds) {
+        G.trophies.goldenRoad = true;
+        if (!G.milestones.includes('GOLDEN ROAD')) G.milestones.push('GOLDEN ROAD');
+      }
+      toast('🏆👑 VÔ ĐỊCH CHUNG KẾT THẾ GIỚI (WORLDS)! (+$3.50M)', '#C8AA6E');
+    }
+    // Archive Meta
+    const topChampId = Object.entries(G.telemetry[G.patch.version].champs).sort((a, b) => (b[1].picks + b[1].bans) - (a[1].picks + a[1].bans))[0]?.[0] || 'azir';
+    G.metaArchive.push({ season: G.season, patch: G.patch.version, meta: G.patch.mapMeta.name, iconChamp: BASE_CHAMPIONS.find(c => c.id === topChampId)?.name || 'Azir' });
+    G.international = null;
+    // Sponsor payout & salary deduction
+    const totalSal = team.roster.reduce((s, p) => s + p.salary, 0);
+    team.budget = Math.max(100000, team.budget + 450000 - Math.round(totalSal * 0.5));
+    // Setup Legend Auction for Week 41
+    G.auctionLegends = [...G.legendsPool].sort(() => Math.random() - 0.5).slice(0, 3);
+    toast('Bắt đầu Kỳ Chuyển Nhượng Off-Season (Tuần 40-44)!', '#0AC8B9');
+  } else if (G.week === 44) {
+    // New Season!
+    G.season++;
+    G.week = 1;
+    G.seasonTitles = { s1: false, fs: false, s2: false, msi: false, s3: false, worlds: false };
+    G.standings = initRegionStandings(G.teams);
+    G.academyProspects = generateAcademyProspects(G.playerRegion, team.facilities.academy);
+    // Aging & Legend prime3 mode
+    team.roster.forEach(p => {
+      p.age++;
+      if (p.age >= 20) p.rookieNerves = false;
+      if (p.isLegend && G.legendMode === 'prime3') {
+        p.legendSeasonsLeft--;
+        if (p.legendSeasonsLeft <= 0) {
+          toast(`Huyền thoại ${p.name} đã giải nghệ sau 3 mùa đỉnh cao!`, '#C8AA6E');
+        }
+      }
+    });
+    applyNewPatch(G.season, 1);
+    saveGame();
+    updateTopBar();
+    switchTab(currentTab);
+    return;
+  }
+
+  G.week++;
+  saveGame();
+  updateTopBar();
+  switchTab(currentTab);
+}
+
+function applyNewPatch(season, sub) {
+  G.patch = createInitialPatch(season, sub);
+  G.patchHistory.push(G.patch.version);
+  G.telemetry[G.patch.version] = initTelemetry(G.patch.version)[G.patch.version];
+  openPatchNotesModal();
+}
+
+/* ============================================================================
+   PHẦN 5: PATCH NOTES MODAL (RIOT STYLE - 4 TABS)
+============================================================================ */
+function openPatchNotesModal(activeTab = 'champs') {
+  const P = G.patch;
+  const tabBtn = (id, label) => `<button class="subtab ${activeTab === id ? 'active' : ''}" onclick="openPatchNotesModal('${id}')">${label}</button>`;
+  let body = '';
+  if (activeTab === 'champs') {
+    body = `<div class="grid grid-2">${P.champChanges.map(c => `
+      <div class="card flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          ${renderAsset('champions', c.id, c.name, '#0AC8B9', 'asset-sm')}
+          <div><b>${c.name}</b> <span class="text-muted">(${c.role})</span><div style="font-size:11px;" class="text-cyan">${c.change}</div></div>
+        </div>
+        <span class="badge tier-${c.tier === 'S+' ? 'Sp' : c.tier}">${c.tier}</span>
+      </div>`).join('')}</div>`;
+  } else if (activeTab === 'items') {
+    body = `<div class="grid grid-2">${P.itemChanges.map(it => `
+      <div class="card flex items-center gap-2">
+        ${renderAsset('items', it.id, it.name, '#C8AA6E', 'asset-md')}
+        <div>
+          <div class="flex items-center gap-2"><b>${it.name}</b> <span class="badge tier-S">${it.status}</span></div>
+          <div class="text-muted" style="font-size:11px;">${it.detail}</div>
+        </div>
+      </div>`).join('')}</div>`;
+  } else if (activeTab === 'spells') {
+    body = P.spellChanges.length ? `<div class="grid grid-2">${P.spellChanges.map(sp => `
+      <div class="card flex items-center gap-2">
+        ${renderAsset('spells', sp.id, sp.name, '#A855F7', 'asset-sm')}
+        <div><b>${sp.name}</b> <span class="badge tier-A">${sp.status}</span><div class="text-muted" style="font-size:11px;">${sp.note}</div></div>
+      </div>`).join('')}</div>` : `<p class="text-muted">Các Phép bổ trợ giữ nguyên thông số ổn định trong bản vá này.</p>`;
+  } else {
+    body = `
+      <div class="panel-cyan">
+        <h4 class="font-title text-gold" style="font-size:16px;">🗺️ ${P.mapMeta.name}</h4>
+        <p class="mt-1">${P.mapMeta.desc}</p>
+        <div class="mt-2 text-green" style="font-size:12px;">✅ Độ tương thích Meta hiện tại của đội bạn: <b>${calcMetaFit(getPlayerTeam(), P)}%</b></div>
+      </div>`;
+  }
+
+  openModal(`
+    <div class="flex items-center justify-between mb-3">
+      <div>
+        <span class="badge tier-S">CẬP NHẬT PHIÊN BẢN CHÍNH THỨC</span>
+        <h2 class="font-title text-gold-bright mt-1">PATCH NOTES ${P.version} — ${P.mapMeta.name}</h2>
+      </div>
+      <button class="btn btn-sm btn-ghost" onclick="closeModal()">✖ Đóng</button>
+    </div>
+    <div class="subtabs">
+      ${tabBtn('champs', '⚔️ Tướng')}
+      ${tabBtn('items', '🛡️ Trang Bị (Buff/Nerf/Làm lại)')}
+      ${tabBtn('spells', '✨ Phép Bổ Trợ')}
+      ${tabBtn('map', '🗺️ Cơ Chế Bản Đồ')}
+    </div>
+    ${body}
+  `);
+}
+
+/* ============================================================================
+   PHẦN 6: DASHBOARD, ROSTER (10-MAN), TRAINING & PLAYSTYLE RETRAINING
+============================================================================ */
+function renderDashboard(el) {
+  const team = getPlayerTeam();
+  const nextM = getPlayerScheduledMatch();
+  const resBal = getTeamResourceBalance(team);
+  const standings = [...G.standings[G.playerRegion]].sort((a, b) => b.w - a.w || b.diff - a.diff);
+
+  el.innerHTML = `
+  <div class="grid grid-2 mb-3">
+    <div class="panel-cyan flex-col justify-between gap-3">
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <span class="badge tier-A">TRẬN ĐẤU TIẾP THEO</span>
+          <span class="${resBal.color}" style="font-size:11.5px;font-weight:600;">${resBal.label}</span>
+        </div>
+        ${nextM ? (() => {
+          const opp = getTeam(nextM.oppId);
+          return `
+          <div class="card flex items-center justify-between" style="padding:14px;">
+            <div class="text-center">
+              <div class="asset-box asset-lg" style="background:${team.color};color:#050b14;margin:0 auto;">${team.short}</div>
+              <div class="mt-1"><b>${team.name}</b></div>
+              <div class="text-cyan font-num">OVR ${calcTeamOvr(team)}</div>
+            </div>
+            <div class="text-center">
+              <div class="text-gold font-title" style="font-size:24px;font-weight:700;">VS</div>
+              <div class="badge tier-S mt-1">${nextM.format} ${nextM.fearless ? '• FEARLESS' : ''}</div>
+              <div class="text-muted mt-1" style="font-size:11px;">${nextM.stage}</div>
+            </div>
+            <div class="text-center">
+              <div class="asset-box asset-lg" style="background:${opp.color};color:#050b14;margin:0 auto;">${opp.short}</div>
+              <div class="mt-1"><b>${opp.name}</b></div>
+              <div class="text-red font-num">OVR ${calcTeamOvr(opp)}</div>
+            </div>
+          </div>`;
+        })() : `
+          <div class="card text-center" style="padding:20px;">
+            <div class="text-gold" style="font-size:20px;">🏕️ ${G.week >= 40 ? 'KỲ CHUYỂN NHƯỢNG OFF-SEASON' : 'TUẦN TẬP HUẤN BOOTCAMP'}</div>
+            <p class="text-muted mt-1">${G.week >= 40 ? 'Sắm tuyển thủ, đấu giá Huyền Thoại (Tuần 41) và chuẩn bị cho mùa giải mới!' : 'Đội bạn không tham dự giải quốc tế tuần này — bấm Qua Tuần để nhận thưởng Bootcamp (+1 MEC/MAC & +350 TP)!'}</p>
+          </div>`}
+      </div>
+      <div class="flex items-center justify-between">
+        <span class="text-muted" style="font-size:11.5px;">💡 Còn <b>${G.ap} AP</b> huấn luyện tuần này • Ngoại binh: <b>${countImports(team)}/2</b> • Huyền thoại: <b>${countLegends(team)}/2</b></span>
+        <button class="btn btn-cyan" onclick="handleAdvanceAction()">${nextM ? '⚔️ Vào Trận Ngay' : '⏩ Qua Tuần'}</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="font-title text-gold">Bảng Xếp Hạng ${G.playerRegion}</h3>
+        <span class="text-muted" style="font-size:11px;">Meta: ${G.patch.mapMeta.name}</span>
+      </div>
+      <table>
+        <thead><tr><th>#</th><th>Đội Tuyển</th><th class="text-center">W-L</th><th class="text-right">OVR</th></tr></thead>
+        <tbody>
+          ${standings.map((s, i) => {
+            const t = getTeam(s.teamId);
+            return `<tr style="${t.id === team.id ? 'background:rgba(10,200,185,0.12);font-weight:700;' : ''}">
+              <td class="font-num ${i < 3 ? 'text-gold' : 'text-muted'}">${i + 1}</td>
+              <td>${t.name}</td>
+              <td class="text-center font-num">${s.w} - ${s.l}</td>
+              <td class="text-right font-num text-cyan">${calcTeamOvr(t)}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Starting 5 quick view -->
+  <div class="panel">
+    <div class="flex items-center justify-between mb-2">
+      <h3 class="font-title text-gold">Đội Hình Chính (5/5) & Tình Trạng Tập Luyện</h3>
+      <button class="btn btn-sm btn-ghost" onclick="switchTab('roster')">Quản lý 10 người →</button>
+    </div>
+    <div class="grid grid-5">
+      ${team.roster.slice(0, 5).map(p => {
+        const ps = getPlaystyleObj(p.role, p.primaryStyle);
+        return `
+        <div class="card flex-col gap-1">
+          <div class="flex items-center justify-between">
+            <span class="badge tier-A">${p.role}</span>
+            ${p.isLegend ? '<span class="badge tag-legend">HUYỀN THOẠI</span>' : `<span class="text-muted" style="font-size:10px;">${p.originRegion} • ${p.age}t</span>`}
+          </div>
+          <div class="flex items-center gap-2 mt-1">
+            ${renderAsset('players', p.id, p.name, '#C8AA6E', 'asset-sm')}
+            <div>
+              <div style="font-weight:700;">${p.name}</div>
+              <div class="font-num text-gold" style="font-size:15px;">OVR ${p.ovr}</div>
+            </div>
+          </div>
+          <div class="badge tag-${ps.res}" style="margin-top:2px;">${ps.name}</div>
+          <div class="text-muted" style="font-size:10.5px;">STA: <b class="${p.sta < 40 ? 'text-red' : 'text-green'}">${p.sta}%</b> • ADP: ${p.adp}</div>
+          ${p.retrain ? `<div class="text-cyan" style="font-size:10px;">⏳ Đang luyện (${p.retrain.weeksLeft} tuần)</div>` : ''}
+        </div>`;
+      }).join('')}
+    </div>
+  </div>`;
+}
+
+function renderRoster(el) {
+  const team = getPlayerTeam();
+  const resBal = getTeamResourceBalance(team);
+  el.innerHTML = `
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+    <div>
+      <h2 class="font-title text-gold-bright">Đội Hình CLB (${team.roster.length} / 10 Tuyển Thủ)</h2>
+      <div class="text-muted" style="font-size:12px;">${resBal.label} • Ngoại binh ra sân: <b>${countImports(team)}/2</b> • Huyền thoại ra sân: <b>${countLegends(team)}/2</b></div>
+    </div>
+  </div>
+
+  <div class="grid grid-2 mb-3">
+    ${team.roster.slice(0, 5).map((p, idx) => renderPlayerDetailCard(p, idx, true)).join('')}
+  </div>
+
+  <div class="panel">
+    <h3 class="font-title text-gold mb-2">Đội Dự Bị / Xoay Tua (${team.roster.length - 5} / 5 suất)</h3>
+    ${team.roster.length <= 5 ? `<p class="text-muted">Chưa có tuyển thủ dự bị. Hãy chiêu mộ ở mục Chuyển Nhượng hoặc đôn từ Học viện!</p>` : `
+    <div class="grid grid-3">
+      ${team.roster.slice(5).map((p, bIdx) => renderPlayerDetailCard(p, bIdx + 5, false)).join('')}
+    </div>`}
+  </div>`;
+}
+
+function renderPlayerDetailCard(p, idx, isStarter) {
+  const ps = getPlaystyleObj(p.role, p.primaryStyle);
+  const poolHtml = Object.entries(p.pool).map(([cid, grade]) => {
+    const ch = BASE_CHAMPIONS.find(c => c.id === cid);
+    return `<span class="badge tier-${grade === 'S+' ? 'Sp' : grade}" style="margin:2px;">${ch ? ch.name : cid} (${grade})</span>`;
+  }).join('');
+
+  return `
+  <div class="panel flex-col gap-2">
+    <div class="flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        ${renderAsset('players', p.id, p.name, p.isLegend ? '#f59e0b' : '#0AC8B9', 'asset-md')}
+        <div>
+          <div class="flex items-center gap-1">
+            <span class="badge tier-A">${p.role}</span>
+            <strong style="font-size:14px;">${p.name}</strong>
+            ${p.isLegend ? '<span class="badge tag-legend">PRIME</span>' : ''}
+          </div>
+          <div class="text-muted" style="font-size:11px;">${p.originRegion} • ${p.age} tuổi • ADP: ${p.adp} • Lương: ${fmtMoney(p.salary)}</div>
+        </div>
+      </div>
+      <div class="text-right">
+        <div class="font-num text-gold" style="font-size:22px;">${p.ovr}</div>
+        <div class="text-muted" style="font-size:10px;">STA ${p.sta}%</div>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-1">
+      <span class="badge tag-${ps.res}">${ps.name}</span>
+      ${p.rookieNerves ? '<span class="badge tier-D">⚠️ Tân binh run tay</span>' : ''}
+    </div>
+    ${p.legacyTrait ? `<div class="text-gold" style="font-size:11px;">🌟 ${p.legacyTrait}</div>` : ''}
+
+    <div class="grid grid-5 text-center" style="gap:4px;">
+      ${['mec','lan','mac','tf','men'].map(k => `
+        <div class="card" style="padding:4px;">
+          <div class="text-muted" style="font-size:9px;">${k.toUpperCase()}</div>
+          <div class="font-num text-cyan">${p.stats[k]}</div>
+          <button class="btn btn-sm btn-ghost w-full mt-1" style="padding:1px 0;font-size:10px;" onclick="upgradeStatDirect(${idx},'${k}')">+1</button>
+        </div>
+      `).join('')}
+    </div>
+
+    <div style="font-size:11px;"><span class="text-muted">Bể tướng:</span> ${poolHtml}</div>
+
+    <div class="flex flex-wrap gap-1 mt-1">
+      ${!isStarter ? `<button class="btn btn-sm btn-cyan" onclick="swapStarter(${idx})">⬆️ Đưa Lên Chính (${p.role})</button>` : ''}
+      <button class="btn btn-sm btn-ghost" onclick="openRetrainModal(${idx})">🎯 Đổi Lối Chơi / Tập Tướng</button>
+      ${!isStarter ? `<button class="btn btn-sm btn-red" onclick="sellOrReleasePlayer(${idx})">💰 Bán / Thanh Lý</button>` : ''}
+    </div>
+  </div>`;
+}
+
+function upgradeStatDirect(idx, key) {
+  const team = getPlayerTeam();
+  const p = team.roster[idx];
+  const costTP = 80 + Math.max(0, p.stats[key] - 75) * 10;
+  if (p.stats[key] >= 99) return toast('Chỉ số đã đạt tối đa 99!');
+  if (G.tp < costTP) return toast(`Cần ${costTP} TP để nâng +1 ${key.toUpperCase()}!`, '#E84057');
+  G.tp -= costTP;
+  p.stats[key]++;
+  p.ovr = calcPlayerOvr(p);
+  saveGame(); updateTopBar(); switchTab('roster');
+  toast(`${p.name} tăng +1 ${key.toUpperCase()} (-${costTP} TP)!`, '#22C55E');
+}
+
+function swapStarter(benchIdx) {
+  const team = getPlayerTeam();
+  const sub = team.roster[benchIdx];
+  const mainIdx = ROLES.indexOf(sub.role);
+  // Check Import & Legend cap
+  const oldMain = team.roster[mainIdx];
+  team.roster[mainIdx] = sub;
+  team.roster[benchIdx] = oldMain;
+  if (countImports(team) > 2) {
+    team.roster[benchIdx] = sub; team.roster[mainIdx] = oldMain;
+    return toast('Vi phạm Luật Ngoại Binh: Tối đa 2 ngoại binh trong đội hình chính!', '#E84057');
+  }
+  if (countLegends(team) > 2) {
+    team.roster[benchIdx] = sub; team.roster[mainIdx] = oldMain;
+    return toast('Tối đa 2 Tuyển Thủ Huyền Thoại ra sân cùng lúc!', '#E84057');
+  }
+  team.synergy = Math.max(40, team.synergy - 4);
+  saveGame(); updateTopBar(); switchTab('roster');
+  toast(`Đã đưa ${sub.name} lên đội hình chính thay ${oldMain.name}!`, '#0AC8B9');
+}
+
+function sellOrReleasePlayer(idx) {
+  const team = getPlayerTeam();
+  const p = team.roster[idx];
+  const price = Math.round(p.ovr * p.ovr * 45);
+  openModal(`
+    <h3 class="font-title text-gold mb-2">Bán / Thanh Lý ${p.name}?</h3>
+    <p class="text-muted mb-3">CLB AI sẵn sàng mua lại ${p.name} (OVR ${p.ovr}) với giá <b class="text-gold">${fmtMoney(price)}</b>. Bán giúp trống 1 suất trong giới hạn 10 người.</p>
+    <div class="flex justify-center gap-2">
+      <button class="btn btn-ghost" onclick="closeModal()">Hủy</button>
+      <button class="btn btn-cyan" onclick="confirmSellPlayer(${idx}, ${price})">Xác Nhận Bán (+${fmtMoney(price)})</button>
+    </div>
+  `);
+}
+
+function confirmSellPlayer(idx, price) {
+  const team = getPlayerTeam();
+  const p = team.roster.splice(idx, 1)[0];
+  team.budget += price;
+  G.freeAgents.push(p);
+  closeModal(); saveGame(); updateTopBar(); switchTab('roster');
+  toast(`Đã bán ${p.name} thu về ${fmtMoney(price)}!`, '#22C55E');
+}
+
+function openRetrainModal(idx) {
+  const team = getPlayerTeam();
+  const p = team.roster[idx];
+  const mechCoach = team.coaches.mech;
+  const speedReduction = mechCoach ? (mechCoach.tier === 'SS' ? 2 : 1) : 0;
+  const styleWeeks = Math.max(2, (p.age <= 22 && p.adp >= 75 ? 4 : 7) - speedReduction);
+  const roleChamps = BASE_CHAMPIONS.filter(c => c.role === p.role);
+
+  openModal(`
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="font-title text-gold">Giáo Án Cá Nhân: ${p.name} (${p.role})</h3>
+      <button class="btn btn-sm btn-ghost" onclick="closeModal()">✖</button>
+    </div>
+    <div class="grid grid-2">
+      <div class="card">
+        <h4 class="text-cyan mb-2">1. Chuyển Hóa Lối Chơi (${styleWeeks} tuần)</h4>
+        <p class="text-muted mb-2" style="font-size:11px;">Tốc độ phụ thuộc Tuổi (${p.age}), ADP (${p.adp}) & HLV Kỹ Năng.</p>
+        <div class="flex-col gap-2">
+          ${PLAYSTYLES[p.role].map(st => `
+            <button class="btn btn-sm ${p.primaryStyle === st.id ? 'btn-ghost' : ''}" ${p.primaryStyle === st.id ? 'disabled' : ''} onclick="startRetrain(${idx},'style','${st.id}',${styleWeeks})">
+              ${st.name} ${p.primaryStyle === st.id ? '(Đang sở trường)' : `— Chuyển (${styleWeeks}w)`}
+            </button>
+          `).join('')}
+        </div>
+      </div>
+      <div class="card">
+        <h4 class="text-gold mb-2">2. Mở Rộng Bể Tướng (2 tuần / bậc)</h4>
+        <div class="flex flex-wrap gap-1">
+          ${roleChamps.map(c => {
+            const gr = p.pool[c.id] || 'Chưa biết';
+            return `<button class="btn btn-sm btn-ghost" onclick="startRetrain(${idx},'champ','${c.id}',${Math.max(1, 2 - (speedReduction > 0 ? 1 : 0))})">
+              ${c.icon} ${c.name} (${gr})
+            </button>`;
+          }).join('')}
+        </div>
+      </div>
+    </div>
+  `);
+}
+
+function startRetrain(idx, type, target, weeks) {
+  const p = getPlayerTeam().roster[idx];
+  p.retrain = { type, target, weeksLeft: weeks, totalWeeks: weeks };
+  closeModal(); saveGame(); switchTab(currentTab);
+  toast(`Đã giao giáo án luyện tập (${weeks} tuần) cho ${p.name}!`, '#0AC8B9');
+}
+
+function renderTraining(el) {
+  const sessions = [
+    { id:'soloq', name:'Leo Rank Đơn (SoloQ)', desc:'+1 MEC, +1 LAN toàn đội • +200 TP • -16% STA', icon:'🎮' },
+    { id:'scrim', name:'Đấu Tập Scrim Quốc Tế', desc:'+1 MAC, +1 TF • +6% Synergy • +280 TP • -20% STA', icon:'⚔️' },
+    { id:'vod', name:'Phân Tích VOD & Meta', desc:'+1 MAC, +1 MEN • +220 TP • Giảm Run tay • -8% STA', icon:'📼' },
+    { id:'rest', name:'Nghỉ Ngơi & Tâm Lý', desc:'+40% STA • Xóa Tilt • +4% Synergy', icon:'☕' }
+  ];
+  el.innerHTML = `
+    <div class="flex items-center justify-between mb-3">
+      <div><h2 class="font-title text-gold-bright">Trung Tâm Huấn Luyện Tuần ${G.week}</h2><p class="text-muted">Dùng AP hàng tuần để cày chỉ số, tăng Synergy hoặc mở giáo án chuyển hóa lối chơi từng cá nhân.</p></div>
+      <span class="badge tier-S" style="font-size:13px;">AP Còn Lại: ${G.ap} / ${G.maxAp}</span>
+    </div>
+    <div class="grid grid-2 mb-3">
+      ${sessions.map(s => `
+        <div class="panel flex-col justify-between gap-2">
+          <div>
+            <div style="font-size:16px;font-weight:700;">${s.icon} ${s.name}</div>
+            <div class="text-cyan mt-1" style="font-size:12px;">${s.desc}</div>
+          </div>
+          <button class="btn w-full" ${G.ap <= 0 ? 'disabled' : ''} onclick="runTraining('${s.id}')">Thực Hiện (-1 AP)</button>
+        </div>
+      `).join('')}
+    </div>
+    <div class="panel">
+      <h3 class="font-title text-gold mb-2">Giáo Án Chuyển Hóa Lối Chơi & Bể Tướng Đang Chạy</h3>
+      <div class="grid grid-5">
+        ${getPlayerTeam().roster.slice(0, 5).map((p, i) => `
+          <div class="card flex-col justify-between gap-2">
+            <div>
+              <b>${p.name}</b> <span class="text-muted">(${p.role})</span>
+              <div class="text-cyan mt-1" style="font-size:11px;">${p.retrain ? `Đang luyện (${p.retrain.weeksLeft}w còn lại)` : 'Chưa giao giáo án'}</div>
+            </div>
+            <button class="btn btn-sm w-full" onclick="openRetrainModal(${i})">🎯 Chọn Giáo Án</button>
+          </div>
+        `).join('')}
+      </div>
+    </div>`;
+}
+
+function runTraining(type) {
+  if (G.ap <= 0) return toast('Hết AP tuần này!', '#E84057');
+  const team = getPlayerTeam();
+  const trLv = team.facilities.training;
+  const mechBonus = team.coaches.mech ? 1 : 0;
+  G.ap--;
+  team.roster.slice(0, 5).forEach(p => {
+    if (type === 'soloq') { p.stats.mec = clamp(p.stats.mec + 1 + mechBonus, 1, 99); p.stats.lan = clamp(p.stats.lan + 1, 1, 99); p.sta = clamp(p.sta - 16, 15, 100); }
+    if (type === 'scrim') { p.stats.mac = clamp(p.stats.mac + 1, 1, 99); p.stats.tf = clamp(p.stats.tf + 1, 1, 99); p.sta = clamp(p.sta - 20, 15, 100); }
+    if (type === 'vod') { p.stats.mac = clamp(p.stats.mac + 1, 1, 99); p.stats.men = clamp(p.stats.men + 1, 1, 99); p.rookieNerves = false; p.sta = clamp(p.sta - 8, 15, 100); }
+    if (type === 'rest') { p.sta = clamp(p.sta + 40, 15, 100); p.tilt = 0; }
+    p.ovr = calcPlayerOvr(p);
+  });
+  if (type === 'soloq') G.tp += 200 + trLv * 25;
+  if (type === 'scrim') { G.tp += 280 + trLv * 30; team.synergy = clamp(team.synergy + 6 + (team.coaches.draft ? 3 : 0), 0, 100); }
+  if (type === 'vod') G.tp += 220 + trLv * 25;
+  if (type === 'rest') team.synergy = clamp(team.synergy + 4, 0, 100);
+  saveGame(); updateTopBar(); switchTab('training');
+  toast('Hoàn tất buổi huấn luyện!', '#22C55E');
+}
+
+/* ============================================================================
+   PHẦN 7: CHUYỂN NHƯỢNG (10-MAN CAP), MUA ĐỨT CLB & 21 HUYỀN THOẠI ĐỈNH CAO
+============================================================================ */
+function renderTransfers(el) {
+  const team = getPlayerTeam();
+  const capFull = team.roster.length >= 10;
+  el.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+      <div>
+        <h2 class="font-title text-gold-bright">Thị Trường Chuyển Nhượng & Huyền Thoại</h2>
+        <div class="text-muted" style="font-size:12px;">Quỹ CLB: <b class="text-gold">${fmtMoney(team.budget)}</b> • Quân số: <b class="${capFull ? 'text-red' : 'text-cyan'}">${team.roster.length}/10</b> ${capFull ? '(Đã đầy — Hãy bán bớt ở mục Đội Hình!)' : ''} • Thư Mời Huyền Thoại: <b class="text-gold">${G.legendInvites}</b></div>
+      </div>
+    </div>
+    <div class="subtabs">
+      <button class="subtab ${transferSubTab === 'free' ? 'active' : ''}" onclick="transferSubTab='free';switchTab('transfers')">🌐 Tự Do (${G.freeAgents.length})</button>
+      <button class="subtab ${transferSubTab === 'buyout' ? 'active' : ''}" onclick="transferSubTab='buyout';switchTab('transfers')">🤝 Mua Đứt CLB Khác</button>
+      <button class="subtab ${transferSubTab === 'legends' ? 'active' : ''}" onclick="transferSubTab='legends';switchTab('transfers')">👑 21 Huyền Thoại Đỉnh Cao</button>
+      <button class="subtab ${transferSubTab === 'academy' ? 'active' : ''}" onclick="transferSubTab='academy';switchTab('transfers')">🌱 Học Viện Trẻ (${G.academyProspects.length})</button>
+    </div>
+    <div id="transferBody"></div>`;
+
+  const body = $('transferBody');
+  if (transferSubTab === 'free') {
+    body.innerHTML = `<div class="grid grid-3">${G.freeAgents.map((p, i) => {
+      const fee = Math.round(p.ovr * p.ovr * 55);
+      return `<div class="panel flex-col justify-between gap-2">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">${renderAsset('players', p.id, p.name, '#0AC8B9', 'asset-sm')}<div><b>${p.name}</b> <span class="badge tier-A">${p.role}</span><div class="text-muted" style="font-size:11px;">${p.originRegion} • ${p.age}t • ${getPlaystyleObj(p.role, p.primaryStyle).name}</div></div></div>
+          <span class="font-num text-gold" style="font-size:18px;">${p.ovr}</span>
+        </div>
+        <button class="btn btn-sm w-full" ${capFull ? 'disabled' : ''} onclick="signFreeAgent(${i}, ${fee})">Ký Hợp Đồng (${fmtMoney(fee)})</button>
+      </div>`;
+    }).join('')}</div>`;
+  } else if (transferSubTab === 'buyout') {
+    const targets = [];
+    G.teams.filter(t => t.id !== team.id).slice(0, 12).forEach(t => {
+      targets.push({ team: t, player: t.roster[randInt(0, 4)] });
+    });
+    body.innerHTML = `<div class="grid grid-3">${targets.map(item => {
+      const p = item.player;
+      const buyout = Math.round(p.ovr * p.ovr * 110);
+      return `<div class="panel flex-col justify-between gap-2">
+        <div class="flex items-center justify-between">
+          <div><b>${p.name}</b> <span class="badge tier-S">${p.role}</span><div class="text-muted" style="font-size:11px;">CLB: ${item.team.name} (${item.team.region})</div></div>
+          <span class="font-num text-gold" style="font-size:18px;">${p.ovr}</span>
+        </div>
+        <button class="btn btn-sm w-full" ${capFull ? 'disabled' : ''} onclick="buyoutPlayer('${item.team.id}','${p.id}',${buyout})">Mua Đứt (${fmtMoney(buyout)})</button>
+      </div>`;
+    }).join('')}</div>`;
+  } else if (transferSubTab === 'legends') {
+    body.innerHTML = `
+      <div class="panel-cyan mb-3" style="font-size:12px;">
+        👑 <b>Huyền Thoại Đỉnh Cao (Prime Icons)</b>: Có thể mua trực tiếp bằng ngân sách lớn (hoặc giảm 50% khi dùng <b>Thư Mời Huyền Thoại</b> nhận được sau chức Vô địch). Tối đa 2 Huyền Thoại trong đội hình chính.
+      </div>
+      <div class="grid grid-3">${G.legendsPool.map((l, i) => {
+        const basePrice = Math.round(l.ovr * l.ovr * 190);
+        const price = G.legendInvites > 0 ? Math.round(basePrice * 0.5) : basePrice;
+        return `<div class="panel flex-col justify-between gap-2" style="border-color:#f59e0b;">
+          <div>
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">${renderAsset('players', l.id, l.name, '#f59e0b', 'asset-md')}<div><span class="badge tag-legend">${l.role} • ${l.originRegion}</span><div style="font-weight:700;">${l.name}</div></div></div>
+              <span class="font-num text-gold" style="font-size:20px;">${l.ovr}</span>
+            </div>
+            <div class="text-gold mt-1" style="font-size:11px;">🌟 ${l.legacyTrait}</div>
+          </div>
+          <button class="btn btn-sm btn-cyan w-full" ${capFull ? 'disabled' : ''} onclick="signLegend(${i}, ${price})">
+            ${G.legendInvites > 0 ? `🎟️ Dùng Thư Mời (${fmtMoney(price)})` : `Chiêu Mộ (${fmtMoney(price)})`}
+          </button>
+        </div>`;
+      }).join('')}</div>`;
+  } else {
+    body.innerHTML = `<div class="grid grid-3">${G.academyProspects.map((p, i) => `
+      <div class="panel flex-col justify-between gap-2">
+        <div class="flex items-center justify-between">
+          <div><b>${p.name}</b> <span class="badge tier-A">${p.role}</span><div class="text-muted" style="font-size:11px;">${p.age} tuổi • Tiềm năng: <b class="text-green">${p.pot}</b></div></div>
+          <span class="font-num text-cyan" style="font-size:18px;">${p.ovr}</span>
+        </div>
+        <button class="btn btn-sm w-full" ${capFull ? 'disabled' : ''} onclick="promoteAcademy(${i})">Đôn Lên Đội 1 (Miễn phí)</button>
+      </div>
+    `).join('')}</div>`;
+  }
+}
+
+function signFreeAgent(idx, fee) {
+  const team = getPlayerTeam();
+  if (team.roster.length >= 10) return toast('Đội đã đạt giới hạn 10 người!', '#E84057');
+  if (team.budget < fee) return toast('Không đủ ngân sách!', '#E84057');
+  const p = G.freeAgents.splice(idx, 1)[0];
+  team.budget -= fee; team.roster.push(p);
+  saveGame(); updateTopBar(); switchTab('transfers');
+  toast(`Đã ký hợp đồng với ${p.name}!`, '#22C55E');
+}
+
+function buyoutPlayer(fromTeamId, pId, fee) {
+  const team = getPlayerTeam();
+  if (team.roster.length >= 10) return toast('Đội đã đạt giới hạn 10 người!', '#E84057');
+  if (team.budget < fee) return toast('Không đủ ngân sách!', '#E84057');
+  const fromTeam = getTeam(fromTeamId);
+  const pIdx = fromTeam.roster.findIndex(x => x.id === pId);
+  if (pIdx === -1) return;
+  const p = fromTeam.roster.splice(pIdx, 1)[0];
+  fromTeam.roster.push(makePlayer(`${fromTeam.short}_New`, p.role, fromTeam.region, 78));
+  team.budget -= fee; fromTeam.budget += fee;
+  team.roster.push(p);
+  saveGame(); updateTopBar(); switchTab('transfers');
+  toast(`Đã mua đứt ${p.name} từ ${fromTeam.name}!`, '#C8AA6E');
+}
+
+function signLegend(idx, price) {
+  const team = getPlayerTeam();
+  if (team.roster.length >= 10) return toast('Đội đã đạt giới hạn 10 người!', '#E84057');
+  if (team.budget < price) return toast('Không đủ ngân sách!', '#E84057');
+  const l = G.legendsPool.splice(idx, 1)[0];
+  team.budget -= price;
+  if (G.legendInvites > 0) G.legendInvites--;
+  team.roster.push(l);
+  saveGame(); updateTopBar(); switchTab('transfers');
+  toast(`👑 HUYỀN THOẠI ${l.name} ĐÃ GIA NHẬP ${team.name}!`, '#C8AA6E');
+}
+
+function promoteAcademy(idx) {
+  const team = getPlayerTeam();
+  if (team.roster.length >= 10) return toast('Đội đã đạt giới hạn 10 người!', '#E84057');
+  const p = G.academyProspects.splice(idx, 1)[0];
+  team.roster.push(p);
+  saveGame(); updateTopBar(); switchTab('transfers');
+  toast(`Đã đôn tài năng trẻ ${p.name} lên đội 1!`, '#22C55E');
+}
+
+/* ============================================================================
+   PHẦN 8: BAN HUẤN LUYỆN (4 VỊ TRÍ) & 5 CƠ SỞ VẬT CHẤT
+============================================================================ */
+function renderStaff(el) {
+  const team = getPlayerTeam();
+  const facDefs = [
+    { id:'house', name:'Gaming House', desc:'Tăng hồi thể lực hàng tuần' },
+    { id:'training', name:'Trung Tâm Huấn Luyện', desc:'Tăng điểm TP & hiệu suất cày chỉ số' },
+    { id:'analytics', name:'Phòng Phân Tích Dữ Liệu', desc:'Tăng Điểm Chiến Thuật tối đa trong trận' },
+    { id:'scouting', name:'Mạng Lưới Tuyển Trạch', desc:'Tăng chất lượng tài năng trẻ & báo cáo đối thủ' },
+    { id:'academy', name:'Học Viện (Academy)', desc:'Sản sinh thần đồng OVR cao hơn mỗi mùa' }
+  ];
+
+  el.innerHTML = `
+    <h2 class="font-title text-gold-bright mb-2">Ban Huấn Luyện Hỗ Trợ (4 Vị Trí)</h2>
+    <div class="grid grid-4 mb-3">
+      ${COACH_ROLES.map(cr => {
+        const cur = team.coaches[cr.id];
+        return `<div class="panel flex-col justify-between gap-2">
+          <div>
+            <div class="text-cyan" style="font-size:11px;font-weight:700;">${cr.name}</div>
+            <div class="text-muted" style="font-size:10.5px;">${cr.desc}</div>
+            ${cur ? `
+              <div class="flex items-center gap-2 mt-2">
+                ${renderAsset('coaches', cur.id, cur.name, '#C8AA6E', 'asset-sm')}
+                <div><b>${cur.name}</b> <span class="badge tier-${cur.tier === 'SS' ? 'Sp' : cur.tier}">${cur.tier}</span><div class="text-gold" style="font-size:10.5px;">Triết lý: ${cur.phil} (+${cur.bonus}%)</div></div>
+              </div>` : `<div class="text-muted mt-2">Chưa bổ nhiệm</div>`}
+          </div>
+          <button class="btn btn-sm w-full" onclick="openHireCoachModal('${cr.id}')">${cur ? 'Đổi HLV' : 'Thuê HLV'}</button>
+        </div>`;
+      }).join('')}
+    </div>
+
+    <h2 class="font-title text-gold-bright mb-2">Cơ Sở Vật Chất CLB (Lv 1 → Lv 5)</h2>
+    <div class="grid grid-5">
+      ${facDefs.map(f => {
+        const lv = team.facilities[f.id];
+        const cost = lv * 350000;
+        return `<div class="panel flex-col justify-between gap-2">
+          <div>
+            <div class="flex items-center justify-between"><b>${f.name}</b><span class="badge tier-A">Lv ${lv}/5</span></div>
+            <div class="text-muted mt-1" style="font-size:11px;">${f.desc}</div>
+          </div>
+          <button class="btn btn-sm w-full" ${lv >= 5 ? 'disabled' : ''} onclick="upgradeFacility('${f.id}',${cost})">${lv >= 5 ? 'Tối Đa' : `Nâng Cấp (${fmtMoney(cost)})`}</button>
+        </div>`;
+      }).join('')}
+    </div>`;
+}
+
+function openHireCoachModal(roleId) {
+  const list = G.availableCoaches.filter(c => c.role === roleId);
+  openModal(`
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="font-title text-gold">Thị Trường HLV: ${COACH_ROLES.find(x => x.id === roleId).name}</h3>
+      <button class="btn btn-sm btn-ghost" onclick="closeModal()">✖</button>
+    </div>
+    <div class="grid grid-2">
+      ${list.map(c => `
+        <div class="card flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            ${renderAsset('coaches', c.id, c.name, '#C8AA6E', 'asset-md')}
+            <div><b>${c.name}</b> <span class="badge tier-${c.tier === 'SS' ? 'Sp' : c.tier}">${c.tier}</span><div class="text-muted" style="font-size:11px;">${c.phil} • Hiệu suất +${c.bonus}%</div></div>
+          </div>
+          <button class="btn btn-sm btn-cyan" onclick="hireCoach('${c.id}')">${fmtMoney(c.cost)}</button>
+        </div>
+      `).join('')}
+    </div>
+  `);
+}
+
+function hireCoach(coachId) {
+  const team = getPlayerTeam();
+  const c = G.availableCoaches.find(x => x.id === coachId);
+  if (!c) return;
+  if (team.budget < c.cost) return toast('Không đủ ngân sách thuê HLV!', '#E84057');
+  team.budget -= c.cost;
+  team.coaches[c.role] = c;
+  closeModal(); saveGame(); updateTopBar(); switchTab('staff');
+  toast(`Đã bổ nhiệm HLV ${c.name}!`, '#22C55E');
+}
+
+function upgradeFacility(id, cost) {
+  const team = getPlayerTeam();
+  if (team.budget < cost) return toast('Không đủ ngân sách!', '#E84057');
+  team.budget -= cost;
+  team.facilities[id]++;
+  saveGame(); updateTopBar(); switchTab('staff');
+  toast('Nâng cấp cơ sở vật chất thành công!', '#22C55E');
+}
+
+/* ============================================================================
+   PHẦN 9: GIẢI ĐẤU, GLOBAL POWER RANKINGS & HALL OF FAME
+============================================================================ */
+function renderLeague(el) {
+  const globalRank = [...G.teams].sort((a, b) => (calcTeamOvr(b) * 10 + b.fame * 0.1) - (calcTeamOvr(a) * 10 + a.fame * 0.1));
+  el.innerHTML = `
+    <div class="panel mb-3">
+      <h3 class="font-title text-gold mb-2">Lộ Trình Mùa Giải ${G.season} (Tuần ${G.week}/44)</h3>
+      <div class="grid grid-5 text-center" style="font-size:11px;">
+        <div class="card ${G.week <= 7 ? 'item-spike' : ''}"><b>W1-7: Split 1</b><div class="text-muted">Fearless BO3/BO5</div></div>
+        <div class="card ${G.week >= 8 && G.week <= 9 ? 'item-spike' : ''}"><b>W8-9: First Stand</b><div class="text-cyan">5 Nhà Vô Địch</div></div>
+        <div class="card ${G.week >= 10 && G.week <= 23 ? 'item-spike' : ''}"><b>W10-23: Split 2 & MSI</b><div class="text-cyan">Top 2 dự MSI</div></div>
+        <div class="card ${G.week >= 24 && G.week <= 39 ? 'item-spike' : ''}"><b>W24-39: Split 3 & CKTG</b><div class="text-gold">Swiss + Knockout BO5</div></div>
+        <div class="card ${G.week >= 40 ? 'item-spike' : ''}"><b>W40-44: Off-Season</b><div class="text-purple">Đấu giá & Patch Mới</div></div>
+      </div>
+    </div>
+
+    <div class="grid grid-2">
+      <div class="panel">
+        <h3 class="font-title text-gold mb-2">Global Power Rankings (Top 15 / 40 Đội)</h3>
+        <table>
+          <thead><tr><th>#</th><th>Đội</th><th>Khu Vực</th><th class="text-right">OVR</th></tr></thead>
+          <tbody>
+            ${globalRank.slice(0, 15).map((t, i) => `
+              <tr style="${t.id === G.playerTeamId ? 'background:rgba(10,200,185,0.15);font-weight:700;' : ''}">
+                <td class="font-num">${i + 1}</td>
+                <td>${t.name}</td>
+                <td><span class="badge tier-A">${t.region}</span></td>
+                <td class="text-right font-num text-gold">${calcTeamOvr(t)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div class="panel flex-col gap-3">
+        <div>
+          <h3 class="font-title text-gold mb-2">Phòng Truyền Thống & Thành Tựu Triều Đại</h3>
+          <div class="grid grid-4 text-center">
+            <div class="card"><div class="text-muted" style="font-size:10px;">Khu Vực</div><div class="font-num text-gold" style="font-size:20px;">${G.trophies.regional}</div></div>
+            <div class="card"><div class="text-muted" style="font-size:10px;">First Stand</div><div class="font-num text-cyan" style="font-size:20px;">${G.trophies.firstStand}</div></div>
+            <div class="card"><div class="text-muted" style="font-size:10px;">MSI</div><div class="font-num text-purple" style="font-size:20px;">${G.trophies.msi}</div></div>
+            <div class="card"><div class="text-muted" style="font-size:10px;">CKTG</div><div class="font-num text-orange" style="font-size:20px;">${G.trophies.worlds}</div></div>
+          </div>
+          <div class="mt-2">${G.milestones.length ? G.milestones.map(m => `<span class="badge tag-legend" style="margin:2px;">🏆 ${m}</span>`).join('') : '<span class="text-muted">Chưa mở khóa mốc Triều Đại đặc biệt.</span>'}</div>
+        </div>
+        <div>
+          <h3 class="font-title text-gold mb-2">Đại Sảnh Danh Vọng (Hall of Fame)</h3>
+          ${G.hallOfFame.length ? G.hallOfFame.map(h => `<div class="card mb-1">🏆 <b>CKTG ${h.season}</b>: ${h.team} (${h.region}) — FMVP: ${h.mvp}</div>`).join('') : '<p class="text-muted">Chưa có nhà vô địch CKTG nào được ghi danh.</p>'}
+        </div>
+      </div>
+    </div>`;
+}
+
+/* ============================================================================
+   PHẦN 10: TRUNG TÂM THỐNG KÊ META (META ANALYTICS HUB)
+============================================================================ */
+function renderMetaHub(el) {
+  const tel = G.telemetry[G.patch.version] || { totalGames: 0, champs: {}, items: {}, spells: {}, comps: {}, regions: {} };
+  const tg = Math.max(1, tel.totalGames);
+
+  el.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+      <div><h2 class="font-title text-gold-bright">Trung Tâm Thống Kê Meta — Patch ${G.patch.version}</h2><p class="text-muted">Dữ liệu thực tế từ ${tel.totalGames} trận đấu đã mô phỏng trên toàn cầu.</p></div>
+      <button class="btn btn-sm" onclick="openPatchNotesModal()">📜 Xem Patch Notes ${G.patch.version}</button>
+    </div>
+    <div class="subtabs">
+      <button class="subtab ${metaSubTab === 'champions' ? 'active' : ''}" onclick="metaSubTab='champions';switchTab('meta')">⚔️ Thống Kê Tướng</button>
+      <button class="subtab ${metaSubTab === 'items' ? 'active' : ''}" onclick="metaSubTab='items';switchTab('meta')">🛡️ Thống Kê Trang Bị</button>
+      <button class="subtab ${metaSubTab === 'comps' ? 'active' : ''}" onclick="metaSubTab='comps';switchTab('meta')">📊 Đội Hình & Phép</button>
+      <button class="subtab ${metaSubTab === 'archive' ? 'active' : ''}" onclick="metaSubTab='archive';switchTab('meta')">🏛️ Lịch Sử Meta</button>
+    </div>
+    <div id="metaBody"></div>`;
+
+  const body = $('metaBody');
+  if (metaSubTab === 'champions') {
+    const rows = BASE_CHAMPIONS.map(c => {
+      const st = tel.champs[c.id] || { picks: 0, bans: 0, wins: 0, k: 0, d: 1, a: 0 };
+      const pres = Math.round(((st.picks + st.bans) / tg) * 100);
+      const wr = st.picks ? Math.round((st.wins / st.picks) * 100) : 50;
+      const tier = G.patch.champStates[c.id]?.tier || 'A';
+      const chg = G.patch.champStates[c.id]?.change || '—';
+      let tag = '';
+      if (pres >= 40 && wr >= 54) tag = '<span class="badge tier-Sp">🔥 Trùm Meta</span>';
+      else if (pres >= 25 && wr <= 44) tag = '<span class="badge tier-D">⚠️ Bẫy Meta</span>';
+      else if (st.picks >= 2 && pres < 15 && wr >= 60) tag = '<span class="badge tier-A">💎 Át Chủ Bài Ẩn</span>';
+      return { c, tier, chg, pres, wr, picks: st.picks, bans: st.bans, tag };
+    }).sort((a, b) => b.pres - a.pres);
+
+    body.innerHTML = `<div class="panel" style="overflow-x:auto;"><table>
+      <thead><tr><th>Tướng</th><th>Đường</th><th>Tier</th><th>Presence%</th><th>Pick / Ban</th><th>Win Rate</th><th>Phân Tích AI</th></tr></thead>
+      <tbody>${rows.slice(0, 25).map(r => `<tr>
+        <td><div class="flex items-center gap-2">${renderAsset('champions', r.c.id, r.c.name, r.c.color, 'asset-sm')}<b>${r.c.name}</b></div></td>
+        <td>${r.c.role}</td>
+        <td><span class="badge tier-${r.tier === 'S+' ? 'Sp' : r.tier}">${r.tier}</span> ${r.chg}</td>
+        <td class="font-num text-cyan">${r.pres}%</td>
+        <td class="font-num">${r.picks} / ${r.bans}</td>
+        <td class="font-num ${r.wr >= 52 ? 'text-green' : r.wr <= 46 ? 'text-red' : ''}">${r.wr}%</td>
+        <td>${r.tag}</td>
+      </tr>`).join('')}</tbody>
+    </table></div>`;
+  } else if (metaSubTab === 'items') {
+    const items = BASE_ITEMS.filter(it => G.patch.itemStates[it.id]);
+    body.innerHTML = `<div class="panel" style="overflow-x:auto;"><table>
+      <thead><tr><th>Trang Bị</th><th>Giá</th><th>Trạng Thái Bản Vá</th><th>Mốc</th><th>Lượt Mua</th><th>Win Rate</th><th>Cơ Chế</th></tr></thead>
+      <tbody>${items.map(it => {
+        const pst = G.patch.itemStates[it.id];
+        const st = tel.items[it.id] || { buys: 0, wins: 0 };
+        const wr = st.buys ? Math.round((st.wins / st.buys) * 100) : 50;
+        const stLbl = pst.status === 'rework' ? '⚡ Làm lại' : pst.status === 'buff' ? '▲ Buff' : pst.status === 'nerf' ? '▼ Nerf' : pst.status === 'new' ? '★ Mới' : '—';
+        return `<tr>
+          <td><div class="flex items-center gap-2">${renderAsset('items', it.id, it.name, it.color, 'asset-sm')}<b>${it.name}</b></div></td>
+          <td class="font-num text-gold">${pst.cost}G</td>
+          <td><span class="badge tier-${pst.tier === 'S+' ? 'Sp' : pst.tier}">${pst.tier}</span> ${stLbl}</td>
+          <td>${it.spike}</td>
+          <td class="font-num">${st.buys}</td>
+          <td class="font-num ${wr >= 52 ? 'text-green' : ''}">${wr}%</td>
+          <td class="text-muted">${it.tag}</td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table></div>`;
+  } else if (metaSubTab === 'comps') {
+    body.innerHTML = `<div class="grid grid-2">
+      <div class="panel">
+        <h3 class="font-title text-gold mb-2">Tỉ Lệ Thắng Đội Hình (Comp WR)</h3>
+        ${Object.entries(tel.comps).map(([k, v]) => {
+          const wr = v.g ? Math.round((v.w / v.g) * 100) : 50;
+          return `<div class="mb-2"><div class="flex justify-between"><span>${k.toUpperCase()}</span><b class="text-cyan">${wr}% (${v.g} trận)</b></div><div class="bar-bg"><div class="bar-fill" style="width:${wr}%"></div></div></div>`;
+        }).join('')}
+      </div>
+      <div class="panel">
+        <h3 class="font-title text-gold mb-2">Phép Bổ Trợ Trong Bản Vá ${G.patch.version}</h3>
+        ${BASE_SPELLS.map(sp => {
+          const pst = G.patch.spellStates[sp.id];
+          return `<div class="card flex items-center justify-between mb-1">
+            <div class="flex items-center gap-2">${renderAsset('spells', sp.id, sp.name, sp.color, 'asset-sm')}<div><b>${sp.name}</b><div class="text-muted" style="font-size:10.5px;">${sp.desc}</div></div></div>
+            <span class="badge tier-${pst.status === 'buff' ? 'S' : pst.status === 'nerf' ? 'C' : 'B'}">${pst.status.toUpperCase()}</span>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+  } else {
+    body.innerHTML = `<div class="panel">${G.metaArchive.length ? G.metaArchive.map(a => `<div class="card mb-2">🏛️ <b>Mùa ${a.season} (Patch ${a.patch})</b> — ${a.meta} • Tướng biểu tượng: <b class="text-gold">${a.iconChamp}</b></div>`).join('') : '<p class="text-muted">Hoàn thành mùa giải đầu tiên để lưu vào Lịch Sử Meta.</p>'}</div>`;
+  }
+}
+
+/* ============================================================================
+   PHẦN 11: KHO HÌNH ẢNH (ASSET STUDIO + INDEXEDDB + EXPORT/IMPORT)
+============================================================================ */
+function getAssetListByCat(cat) {
+  if (cat === 'champions') return BASE_CHAMPIONS.map(c => ({ id: c.id, name: c.name, sub: c.role, color: c.color }));
+  if (cat === 'items') return BASE_ITEMS.map(i => ({ id: i.id, name: i.name, sub: i.cat, color: i.color }));
+  if (cat === 'spells') return BASE_SPELLS.map(s => ({ id: s.id, name: s.name, sub: 'Phép bổ trợ', color: s.color }));
+  if (cat === 'coaches') return BASE_COACHES.map(c => ({ id: c.id, name: c.name, sub: c.role, color: '#C8AA6E' }));
+  // Players (Player team + Legends + Free Agents)
+  const list = [];
+  const seen = new Set();
+  const addP = (p, sub) => { if (!seen.has(p.id)) { seen.add(p.id); list.push({ id: p.id, name: p.name, sub, color: p.isLegend ? '#f59e0b' : '#0AC8B9' }); } };
+  getPlayerTeam().roster.forEach(p => addP(p, `${p.role} • Đội bạn`));
+  G.legendsPool.forEach(p => addP(p, `${p.role} • Huyền Thoại`));
+  G.freeAgents.forEach(p => addP(p, `${p.role} • Tự do`));
+  return list;
+}
+
+function renderAssetStudio(el) {
+  const allItems = getAssetListByCat(assetSubTab);
+  const withImgCount = allItems.filter(x => !!AssetDB.get(assetSubTab, x.id)).length;
+  const filtered = allItems.filter(x => {
+    const matchText = x.name.toLowerCase().includes(assetSearch.toLowerCase()) || x.id.toLowerCase().includes(assetSearch.toLowerCase());
+    const hasImg = !!AssetDB.get(assetSubTab, x.id);
+    if (assetFilter === 'has' && !hasImg) return false;
+    if (assetFilter === 'missing' && hasImg) return false;
+    return matchText;
+  });
+
+  el.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <div>
+        <h2 class="font-title text-gold-bright">Kho Hình Ảnh (Asset Studio — Lưu IndexedDB)</h2>
+        <p class="text-muted" style="font-size:12px;">Tải ảnh từ máy (tự nén 160x160) hoặc dán Link URL. Đồng bộ lập tức lên Draft, Bản đồ 2D, Meta Hub & Đội hình!</p>
+      </div>
+      <div class="flex gap-2">
+        <button class="btn btn-sm" onclick="exportAssetPack()">⬇️ Xuất Gói Ảnh (JSON)</button>
+        <label class="btn btn-sm btn-cyan" style="cursor:pointer;">⬆️ Nhập Gói Ảnh<input type="file" accept=".json" style="display:none;" onchange="importAssetPack(event)"></label>
+      </div>
+    </div>
+
+    <div class="subtabs">
+      ${[
+        ['champions','⚔️ Tướng'], ['items','🛡️ Trang Bị'], ['players','👤 Tuyển Thủ & Huyền Thoại'],
+        ['spells','✨ Phép Bổ Trợ'], ['coaches','🎓 Huấn Luyện Viên']
+      ].map(([k, lbl]) => `<button class="subtab ${assetSubTab === k ? 'active' : ''}" onclick="assetSubTab='${k}';switchTab('assets')">${lbl}</button>`).join('')}
+    </div>
+
+    <div class="panel flex flex-wrap items-center justify-between gap-2 mb-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <input type="text" placeholder="Tìm theo tên hoặc ID..." value="${assetSearch}" oninput="assetSearch=this.value;switchTab('assets')">
+        <select onchange="assetFilter=this.value;switchTab('assets')">
+          <option value="all" ${assetFilter === 'all' ? 'selected' : ''}>Tất cả (${allItems.length})</option>
+          <option value="has" ${assetFilter === 'has' ? 'selected' : ''}>Đã có ảnh (${withImgCount})</option>
+          <option value="missing" ${assetFilter === 'missing' ? 'selected' : ''}>Chưa có ảnh (${allItems.length - withImgCount})</option>
+        </select>
+      </div>
+      <div class="text-cyan font-num">Tiến độ: ${withImgCount} / ${allItems.length} đã có ảnh</div>
+    </div>
+
+    <div class="grid grid-4">
+      ${filtered.map(item => {
+        const has = !!AssetDB.get(assetSubTab, item.id);
+        return `
+        <div class="panel flex-col justify-between gap-2">
+          <div class="flex items-center gap-2">
+            ${renderAsset(assetSubTab, item.id, item.name, item.color, 'asset-lg')}
+            <div style="min-width:0;">
+              <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${item.name}</div>
+              <div class="text-muted" style="font-size:10.5px;">ID: <code>${item.id}</code></div>
+              <div class="text-cyan" style="font-size:10.5px;">${item.sub}</div>
+            </div>
+          </div>
+          <div class="flex gap-1">
+            <label class="btn btn-sm btn-cyan" style="flex:1;cursor:pointer;">📁 Tải Ảnh<input type="file" accept="image/*" style="display:none;" onchange="uploadAssetFile('${assetSubTab}','${item.id}',event)"></label>
+            <button class="btn btn-sm" onclick="pasteAssetUrl('${assetSubTab}','${item.id}','${item.name}')">🔗 URL</button>
+            ${has ? `<button class="btn btn-sm btn-red" onclick="deleteAsset('${assetSubTab}','${item.id}')">✖</button>` : ''}
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+}
+
+function uploadAssetFile(cat, id, evt) {
+  const file = evt.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = 160; c.height = 160;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0, 160, 160);
+      const dataUrl = c.toDataURL('image/webp', 0.82);
+      AssetDB.set(cat, id, dataUrl).then(() => {
+        toast('Đã lưu ảnh vào IndexedDB!', '#22C55E');
+        switchTab('assets');
+      });
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function pasteAssetUrl(cat, id, name) {
+  openModal(`
+    <h3 class="font-title text-gold mb-2">Dán Link Ảnh (URL) cho ${name}</h3>
+    <input id="assetUrlInput" type="text" class="w-full mb-3" placeholder="https://...">
+    <div class="flex justify-end gap-2">
+      <button class="btn btn-ghost" onclick="closeModal()">Hủy</button>
+      <button class="btn btn-cyan" onclick="saveAssetUrl('${cat}','${id}')">Lưu Ảnh</button>
+    </div>
+  `);
+}
+
+function saveAssetUrl(cat, id) {
+  const url = $('assetUrlInput').value.trim();
+  if (!url) return;
+  AssetDB.set(cat, id, url).then(() => { closeModal(); switchTab('assets'); toast('Đã cập nhật ảnh!', '#22C55E'); });
+}
+
+function deleteAsset(cat, id) {
+  AssetDB.remove(cat, id).then(() => { switchTab('assets'); toast('Đã xóa ảnh.', '#94A3B8'); });
+}
+
+function exportAssetPack() {
+  const blob = new Blob([JSON.stringify(AssetDB.cache)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `lmht_assets_pack_${G.season}.json`;
+  a.click();
+  toast('Đã xuất gói hình ảnh JSON!', '#22C55E');
+}
+
+function importAssetPack(evt) {
+  const file = evt.target.files[0];
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = async (e) => {
+    try {
+      const obj = JSON.parse(e.target.result);
+      for (const [k, v] of Object.entries(obj)) {
+        const [cat, id] = k.split(':');
+        if (cat && id) await AssetDB.set(cat, id, v);
+      }
+      toast('Đã nhập thành công gói hình ảnh!', '#22C55E');
+      switchTab('assets');
+    } catch { toast('Tệp JSON không hợp lệ!', '#E84057'); }
+  };
+  r.readAsText(file);
+}
+
+/* ============================================================================
+   PHẦN 12: BỘ MÁY GIẢ LẬP TRẬN ĐẤU 2.0 (BO1/BO3/BO5 + FEARLESS DRAFT + 2D CANVAS + INTERMISSION)
+============================================================================ */
+let M = null; // Active Match Context
+let matchLoop = null;
+
+function startMatchEngine(metaMatch) {
+  const blue = getPlayerTeam();
+  const red = getTeam(metaMatch.oppId);
+  const winsNeeded = metaMatch.format === 'BO5' ? 3 : metaMatch.format === 'BO3' ? 2 : 1;
+
+  M = {
+    meta: metaMatch,
+    blue, red,
+    winsNeeded,
+    blueSeries: 0, redSeries: 0,
+    gameNum: 1,
+    fearlessLocked: [], // Champion IDs locked across series
+    draft: null,
+    live: null
+  };
+
+  $('matchOverlay').classList.remove('hidden');
+  startNewGameDraft();
+}
+
+function startNewGameDraft() {
+  M.draft = {
+    blueBans: [], redBans: [],
+    bluePicks: [null, null, null, null, null],
+    redPicks: [null, null, null, null, null],
+    blueSpells: ['teleport', 'smite', 'teleport', 'barrier', 'ignite'],
+    buildPlan: 'standard', // standard | early | counter_tank | counter_burst | counter_heal
+    roleFilter: 'ALL'
+  };
+  renderDraftScreen();
+}
+
+function isChampBlocked(cid) {
+  const d = M.draft;
+  return M.fearlessLocked.includes(cid) || d.blueBans.includes(cid) || d.redBans.includes(cid) ||
+         d.bluePicks.some(c => c && c.id === cid) || d.redPicks.some(c => c && c.id === cid);
+}
+
+function renderDraftScreen() {
+  const d = M.draft;
+  const picksDone = d.bluePicks.filter(Boolean).length === 5;
+  const list = d.roleFilter === 'ALL' ? BASE_CHAMPIONS : BASE_CHAMPIONS.filter(c => c.role === d.roleFilter);
+
+  $('matchOverlay').innerHTML = `
+  <div style="max-width:1440px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:10px;">
+    <div class="panel flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <span class="badge tier-A">${M.meta.stage} • ${M.meta.format} ${M.meta.fearless ? '• FEARLESS DRAFT' : ''}</span>
+        <h2 class="font-title text-gold-bright mt-1">${M.blue.name} (${M.blueSeries}) vs (${M.redSeries}) ${M.red.name} — Ván ${M.gameNum}</h2>
+      </div>
+      <div class="flex items-center gap-2">
+        <button class="btn btn-sm" onclick="autoDraft()">✨ Chọn Nhanh AI</button>
+        <button class="btn btn-cyan" ${!picksDone ? 'disabled' : ''} onclick="startLiveRiftGame()">▶ Bắt Đầu Ván ${M.gameNum}</button>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:280px 1fr 280px;gap:12px;">
+      <!-- Blue Side -->
+      <div class="panel-cyan flex-col gap-2">
+        <strong class="text-cyan">${M.blue.name} (BẠN)</strong>
+        <div class="text-muted" style="font-size:11px;">Cấm: ${d.blueBans.map(id => BASE_CHAMPIONS.find(c => c.id === id)?.name).join(', ') || 'Chưa cấm (2 lượt)'}</div>
+        ${ROLES.map((r, i) => {
+          const p = M.blue.roster[i]; const c = d.bluePicks[i];
+          const mast = c ? (p.pool[c.id] || 'C') : '';
+          return `<div class="card flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              ${c ? renderAsset('champions', c.id, c.name, c.color, 'asset-sm') : `<div class="asset-box asset-sm">${r}</div>`}
+              <div><div style="font-size:11px;" class="text-muted">${r} • ${p.name}</div><b>${c ? c.name : '...'}</b></div>
+            </div>
+            ${c ? `<span class="badge tier-${mast === 'S+' ? 'Sp' : mast}">${mast}</span>` : ''}
+          </div>`;
+        }).join('')}
+        <div class="card mt-1">
+          <div class="text-gold" style="font-size:11px;font-weight:700;">Giáo Án Lên Đồ:</div>
+          <select class="w-full mt-1" onchange="M.draft.buildPlan=this.value">
+            <option value="standard" ${d.buildPlan === 'standard' ? 'selected' : ''}>Meta Chuẩn (Tối ưu sát thương)</option>
+            <option value="early" ${d.buildPlan === 'early' ? 'selected' : ''}>Mạnh Sớm (Early Spike trước 12p)</option>
+            <option value="counter_tank" ${d.buildPlan === 'counter_tank' ? 'selected' : ''}>Khắc Chế Tank (Xuyên Giáp sớm)</option>
+            <option value="counter_burst" ${d.buildPlan === 'counter_burst' ? 'selected' : ''}>Khắc Chế Dồn ST (Zhonya/GA sớm)</option>
+            <option value="counter_heal" ${d.buildPlan === 'counter_heal' ? 'selected' : ''}>Khắc Chế Hồi Máu (Cắt Hồi Máu)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Champion Pool -->
+      <div class="panel flex-col gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex gap-1">${['ALL', ...ROLES].map(r => `<button class="btn btn-sm ${d.roleFilter === r ? 'btn-cyan' : 'btn-ghost'}" onclick="M.draft.roleFilter='${r}';renderDraftScreen()">${r}</button>`).join('')}</div>
+          <span class="text-gold" style="font-size:12px;font-weight:700;">${d.blueBans.length < 2 ? `Bấm chọn tướng để CẤM (${d.blueBans.length}/2)` : !picksDone ? 'Bấm chọn tướng để PICK' : 'Sẵn sàng vào trận!'}</span>
+        </div>
+        <div class="grid grid-5" style="max-height:420px;overflow-y:auto;">
+          ${list.map(c => {
+            const blk = isChampBlocked(c.id);
+            const tier = G.patch.champStates[c.id]?.tier || 'A';
+            return `<button class="card flex-col items-center gap-1" style="cursor:${blk ? 'not-allowed' : 'pointer'};opacity:${blk ? 0.25 : 1};" ${blk ? 'disabled' : ''} onclick="pickOrBanChamp('${c.id}')">
+              ${renderAsset('champions', c.id, c.name, c.color, 'asset-md')}
+              <b style="font-size:11px;">${c.name}</b>
+              <span class="badge tier-${tier === 'S+' ? 'Sp' : tier}">${c.role} • ${tier}</span>
+            </button>`;
+          }).join('')}
+        </div>
+      </div>
+
+      <!-- Red Side -->
+      <div class="panel flex-col gap-2" style="border-color:rgba(232,64,87,0.5);">
+        <strong class="text-red">${M.red.name} (ĐỐI THỦ)</strong>
+        <div class="text-muted" style="font-size:11px;">Cấm: ${d.redBans.map(id => BASE_CHAMPIONS.find(c => c.id === id)?.name).join(', ') || '...'}</div>
+        ${ROLES.map((r, i) => {
+          const p = M.red.roster[i]; const c = d.redPicks[i];
+          return `<div class="card flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              ${c ? renderAsset('champions', c.id, c.name, c.color, 'asset-sm') : `<div class="asset-box asset-sm">${r}</div>`}
+              <div><div style="font-size:11px;" class="text-muted">${r} • ${p.name}</div><b>${c ? c.name : '...'}</b></div>
+            </div>
+          </div>`;
+        }).join('')}
+        <div class="card mt-1" style="font-size:11px;">
+          <div class="text-gold">🔍 Báo cáo Trinh sát:</div>
+          <div class="text-muted mt-1">OVR: ${calcTeamOvr(M.red)} • Hợp Meta: ${calcMetaFit(M.red, G.patch)}%</div>
+          <div class="text-muted">Chủ lực: ${M.red.roster[2].name} (${M.red.roster[2].ovr}) & ${M.red.roster[3].name} (${M.red.roster[3].ovr})</div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function pickOrBanChamp(cid) {
+  const d = M.draft;
+  if (isChampBlocked(cid)) return;
+  const ch = BASE_CHAMPIONS.find(c => c.id === cid);
+  if (d.blueBans.length < 2) {
+    d.blueBans.push(cid);
+    const av = BASE_CHAMPIONS.filter(c => !isChampBlocked(c.id));
+    if (av.length && d.redBans.length < 2) d.redBans.push(av[randInt(0, av.length - 1)].id);
+  } else {
+    let slot = ROLES.indexOf(ch.role);
+    if (d.bluePicks[slot]) slot = d.bluePicks.findIndex(x => !x);
+    if (slot === -1) return;
+    d.bluePicks[slot] = ch;
+    const aiSlot = d.redPicks.findIndex(x => !x);
+    if (aiSlot !== -1) {
+      const av = BASE_CHAMPIONS.filter(c => !isChampBlocked(c.id) && c.role === ROLES[aiSlot]);
+      d.redPicks[aiSlot] = av[randInt(0, av.length - 1)] || BASE_CHAMPIONS.find(c => !isChampBlocked(c.id));
+    }
+  }
+  renderDraftScreen();
+}
+
+function autoDraft() {
+  const d = M.draft;
+  while (d.blueBans.length < 2) {
+    const av = BASE_CHAMPIONS.filter(c => !isChampBlocked(c.id));
+    d.blueBans.push(av[randInt(0, av.length - 1)].id);
+    const av2 = BASE_CHAMPIONS.filter(c => !isChampBlocked(c.id));
+    if (d.redBans.length < 2) d.redBans.push(av2[randInt(0, av2.length - 1)].id);
+  }
+  for (let i = 0; i < 5; i++) {
+    if (!d.bluePicks[i]) {
+      const av = BASE_CHAMPIONS.filter(c => !isChampBlocked(c.id) && c.role === ROLES[i]);
+      d.bluePicks[i] = av[randInt(0, av.length - 1)] || BASE_CHAMPIONS.find(c => !isChampBlocked(c.id));
+    }
+    if (!d.redPicks[i]) {
+      const av = BASE_CHAMPIONS.filter(c => !isChampBlocked(c.id) && c.role === ROLES[i]);
+      d.redPicks[i] = av[randInt(0, av.length - 1)] || BASE_CHAMPIONS.find(c => !isChampBlocked(c.id));
+    }
+  }
+  renderDraftScreen();
+}
+
+function startLiveRiftGame() {
+  const maxEnergy = 100 + M.blue.facilities.analytics * 10 + (M.blue.roster.slice(0, 5).some(p => p.id === 'mata') ? 20 : 0);
+  const posB = [{x:.16,y:.20},{x:.32,y:.46},{x:.45,y:.55},{x:.74,y:.84},{x:.69,y:.87}];
+  const posR = [{x:.22,y:.15},{x:.68,y:.52},{x:.55,y:.45},{x:.82,y:.76},{x:.86,y:.71}];
+
+  const units = [];
+  for (let i = 0; i < 5; i++) {
+    units.push({ side:'blue', idx:i, p:M.blue.roster[i], ch:M.draft.bluePicks[i], x:.1, y:.9, tx:posB[i].x, ty:posB[i].y, k:0, d:0, a:0, cs:0, gold:500, itemsBuilt:0, spikeTicks:0 });
+    units.push({ side:'red', idx:i, p:M.red.roster[i], ch:M.draft.redPicks[i], x:.9, y:.1, tx:posR[i].x, ty:posR[i].y, k:0, d:0, a:0, cs:0, gold:500, itemsBuilt:0, spikeTicks:0 });
+  }
+
+  M.live = {
+    sec: 0, speed: 1, paused: false, stance: 'balanced',
+    energy: 50, maxEnergy,
+    bKills: 0, rKills: 0, bGold: 2500, rGold: 2500,
+    bTow: 0, rTow: 0, bDrag: 0, rDrag: 0, bBaron: 0, rBaron: 0,
+    units, fx: [], logs: []
+  };
+
+  renderLiveMatchShell();
+  if (matchLoop) clearInterval(matchLoop);
+  matchLoop = setInterval(liveMatchTick, 220);
+}
+
+function renderLiveMatchShell() {
+  $('matchOverlay').innerHTML = `
+  <div style="max-width:1460px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:10px;">
+    <!-- Broadcast HUD -->
+    <div class="panel flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <strong class="text-cyan" style="font-size:16px;">${M.blue.name} (${M.blueSeries})</strong>
+        <span class="font-num text-gold" id="hudBG">2.5k</span>
+        <span class="font-num text-cyan" id="hudBK" style="font-size:24px;">0</span>
+        <span class="text-muted" style="font-size:11px;">🏰<b id="hudBT">0</b> 🐉<b id="hudBD">0</b> 👾<b id="hudBB">0</b></span>
+      </div>
+      <div class="text-center">
+        <div id="hudTime" class="font-num" style="font-size:20px;">00:00</div>
+        <div class="bar-bg" style="width:160px;margin:2px auto;"><div id="hudGoldBar" class="bar-fill" style="width:50%;"></div></div>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="text-muted" style="font-size:11px;">🏰<b id="hudRT">0</b> 🐉<b id="hudRD">0</b> 👾<b id="hudRB">0</b></span>
+        <span class="font-num text-red" id="hudRK" style="font-size:24px;">0</span>
+        <span class="font-num text-gold" id="hudRG">2.5k</span>
+        <strong class="text-red" style="font-size:16px;">${M.red.name} (${M.redSeries})</strong>
+      </div>
+      <div class="flex gap-1">
+        <button class="btn btn-sm" onclick="M.live.paused=!M.live.paused">⏯</button>
+        <button class="btn btn-sm" onclick="M.live.speed=1">1x</button>
+        <button class="btn btn-sm" onclick="M.live.speed=2">2x</button>
+        <button class="btn btn-sm" onclick="M.live.speed=4">4x</button>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:12px;">
+      <!-- Left: Canvas 2D + Tactical Cards -->
+      <div class="flex-col gap-2">
+        <div class="rift-wrap"><canvas id="riftCanvas"></canvas></div>
+        <div class="panel">
+          <div class="flex items-center justify-between mb-2">
+            <strong class="text-gold">🃏 Thẻ Chỉ Đạo Chiến Thuật Trực Tiếp</strong>
+            <span class="text-cyan font-num">Điểm Chiến Thuật: <b id="hudEnergy">50</b>/${M.live.maxEnergy}</span>
+          </div>
+          <div class="flex flex-wrap gap-1 mb-2">
+            <button class="btn btn-sm" onclick="useTacticalCard('laneswap',25)">🔄 Đổi Đường (25)</button>
+            <button class="btn btn-sm" onclick="useTacticalCard('camp',30)">🎯 Cắm Trại Đường (30)</button>
+            <button class="btn btn-sm" onclick="useTacticalCard('grubs',35)">🪲 Ép 6 Sâu (35)</button>
+            <button class="btn btn-sm" onclick="useTacticalCard('dragon',40)">🐉 Ép Giao Tranh Rồng (40)</button>
+            <button class="btn btn-sm" onclick="useTacticalCard('baron',50)">👾 Nhử Baron (50)</button>
+            <button class="btn btn-sm btn-red" onclick="useTacticalCard('backdoor',60)">⚡ Đẩy Lén Backdoor (60)</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-muted" style="font-size:11px;">Trạng thái Macro:</span>
+            <button class="btn btn-sm btn-ghost" onclick="M.live.stance='safe';toast('Macro: Chơi An Toàn')">🛡️ An Toàn</button>
+            <button class="btn btn-sm btn-ghost" onclick="M.live.stance='balanced';toast('Macro: Cân Bằng')">⚖️ Cân Bằng</button>
+            <button class="btn btn-sm btn-ghost" onclick="M.live.stance='aggro';toast('Macro: Ép Giao Tranh')">🔥 Ép Giao Tranh</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Live Scoreboard with 3 Items + Commentary -->
+      <div class="flex-col gap-2">
+        <div class="panel">
+          <strong class="text-gold" style="font-size:12px;">Bảng Điểm & Tiến Độ 3 Trang Bị Cốt Lõi (Phát sáng khi Chạm Ngưỡng!)</strong>
+          <div id="liveBoard" class="mt-2 flex-col gap-1"></div>
+        </div>
+        <div class="panel flex-col" style="flex:1;min-height:180px;max-height:240px;">
+          <strong class="text-cyan" style="font-size:12px;">🎙️ Bình Luận Trực Tiếp</strong>
+          <div id="liveLogs" style="overflow-y:auto;margin-top:6px;display:flex;flex-direction:column;gap:4px;font-size:11.5px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+  resizeLiveCanvas();
+}
+
+function resizeLiveCanvas() {
+  const c = $('riftCanvas');
+  if (!c || !c.parentElement) return;
+  c.width = c.parentElement.clientWidth;
+  c.height = c.parentElement.clientHeight;
+}
+
+function addLiveLog(txt, color = '#94A3B8') {
+  const m = Math.floor(M.live.sec / 60).toString().padStart(2, '0');
+  const s = Math.floor(M.live.sec % 60).toString().padStart(2, '0');
+  M.live.logs.unshift(`<div style="color:${color};">[${m}:${s}] ${txt}</div>`);
+  const box = $('liveLogs');
+  if (box) box.innerHTML = M.live.logs.slice(0, 30).join('');
+}
+
+function useTacticalCard(type, cost) {
+  const L = M.live;
+  if (L.energy < cost) return toast('Chưa đủ Điểm Chiến Thuật!', '#E84057');
+  L.energy -= cost;
+  const prob = clamp(55 + (calcTeamOvr(M.blue) - calcTeamOvr(M.red)) * 2 + (M.blue.coaches.draft ? 6 : 0), 30, 88);
+  const ok = Math.random() * 100 < prob;
+  if (ok) {
+    if (type === 'laneswap' || type === 'grubs') { L.bTow += 1; L.bGold += 900; addLiveLog('CHỈ ĐẠO XUẤT SẮC! Phá trụ & giành lợi thế vàng lớn!', '#0AC8B9'); }
+    else if (type === 'camp') { L.bKills += 2; L.bGold += 700; L.units[2].k++; L.units[3].k++; addLiveLog('Cắm trại thành công! +2 mạng hạ gục cho chủ lực!', '#0AC8B9'); }
+    else if (type === 'dragon') { L.bDrag++; L.bKills += 2; L.bGold += 1100; addLiveLog('Thắng giao tranh hang Rồng! Ăn gọn Rồng Nguyên Tố!', '#0AC8B9'); }
+    else if (type === 'baron') { L.bBaron++; L.bTow += 2; L.bGold += 1800; addLiveLog('NHỬ BARON THÀNH CÔNG! Bùa lợi Baron thuộc về đội bạn!', '#C8AA6E'); }
+    else if (type === 'backdoor') { L.bTow += 3; L.bGold += 2200; addLiveLog('⚡ BACKDOOR HUYỀN THOẠI! Đẩy thẳng vào nhà chính đối phương!', '#C8AA6E'); }
+    L.fx.push({ x: .5, y: .5, r: 8, color: '#0AC8B9', a: 1 });
+  } else {
+    L.rKills += 1; L.rGold += 600;
+    addLiveLog('Đối thủ đọc bài kịp thời và phản công!', '#E84057');
+    L.fx.push({ x: .5, y: .5, r: 8, color: '#E84057', a: 1 });
+  }
+}
+
+function liveMatchTick() {
+  if (!M || !M.live || M.live.paused) return;
+  const L = M.live;
+  const step = 5 * L.speed;
+  L.sec += step;
+  const min = L.sec / 60;
+  L.energy = Math.min(L.maxEnergy, L.energy + 1.2 * L.speed * (M.blue.coaches.draft ? 1.25 : 1));
+
+  // Passive farm, item spikes & movement
+  L.units.forEach(u => {
+    const gAdd = Math.round(step * (u.idx === 4 ? 3.5 : 6.2));
+    u.gold += gAdd;
+    u.cs += step * (u.idx === 4 ? 0.04 : 0.14);
+    const newItems = u.gold >= 9500 ? 3 : u.gold >= 6200 ? 2 : u.gold >= 3100 ? 1 : 0;
+    if (newItems > u.itemsBuilt) {
+      u.itemsBuilt = newItems;
+      u.spikeTicks = 18;
+      if (u.side === 'blue') addLiveLog(`✨ NGƯỠNG SỨC MẠNH: ${u.p.name} hoàn thành món đồ #${newItems}!`, '#facc15');
+    }
+    if (u.spikeTicks > 0) u.spikeTicks--;
+    u.x = clamp(u.x + (u.tx - u.x) * 0.16 + (Math.random() - 0.5) * 0.02, 0.06, 0.94);
+    u.y = clamp(u.y + (u.ty - u.y) * 0.16 + (Math.random() - 0.5) * 0.02, 0.06, 0.94);
+  });
+
+  L.bGold = L.units.filter(u => u.side === 'blue').reduce((s, u) => s + u.gold, 0);
+  L.rGold = L.units.filter(u => u.side === 'red').reduce((s, u) => s + u.gold, 0);
+
+  // Skirmishes
+  if (Math.random() < 0.08 * L.speed) {
+    const bPow = calcTeamOvr(M.blue) + (L.stance === 'aggro' ? 2 : 0) + (M.draft.buildPlan === 'early' && min < 15 ? 3 : 0);
+    const rPow = calcTeamOvr(M.red);
+    const bWin = Math.random() < clamp(0.5 + (bPow - rPow) * 0.02, 0.2, 0.8);
+    const lane = randInt(0, 4);
+    const killer = L.units.find(u => u.side === (bWin ? 'blue' : 'red') && u.idx === lane);
+    const vic = L.units.find(u => u.side === (bWin ? 'red' : 'blue') && u.idx === lane);
+    killer.k++; killer.gold += 300; vic.d++;
+    if (bWin) L.bKills++; else L.rKills++;
+    L.fx.push({ x: vic.x, y: vic.y, r: 5, color: bWin ? '#0AC8B9' : '#E84057', a: 1 });
+    addLiveLog(`${killer.p.name} (${killer.ch.name}) hạ gục ${vic.p.name}!`, bWin ? '#0AC8B9' : '#E84057');
+  }
+
+  // Update HUD
+  $('hudTime').textContent = `${Math.floor(min).toString().padStart(2, '0')}:${Math.floor(L.sec % 60).toString().padStart(2, '0')}`;
+  $('hudBK').textContent = L.bKills; $('hudRK').textContent = L.rKills;
+  $('hudBG').textContent = (L.bGold / 1000).toFixed(1) + 'k'; $('hudRG').textContent = (L.rGold / 1000).toFixed(1) + 'k';
+  $('hudBT').textContent = L.bTow; $('hudRT').textContent = L.rTow;
+  $('hudBD').textContent = L.bDrag; $('hudRD').textContent = L.rDrag;
+  $('hudBB').textContent = L.bBaron; $('hudRB').textContent = L.rBaron;
+  $('hudEnergy').textContent = Math.floor(L.energy);
+  const pct = clamp(Math.round((L.bGold / Math.max(1, L.bGold + L.rGold)) * 100), 15, 85);
+  $('hudGoldBar').style.width = pct + '%';
+
+  // Live Board with 3 Items
+  const blues = L.units.filter(u => u.side === 'blue');
+  $('liveBoard').innerHTML = blues.map(u => `
+    <div class="card flex items-center justify-between ${u.spikeTicks > 0 ? 'item-spike' : ''}" style="padding:5px 8px;">
+      <div class="flex items-center gap-2">
+        ${renderAsset('champions', u.ch.id, u.ch.name, u.ch.color, 'asset-sm')}
+        <div><b>${u.p.name}</b> <span class="text-muted font-num">${u.k}/${u.d}/${u.a}</span></div>
+      </div>
+      <div class="flex items-center gap-1">
+        ${[0, 1, 2].map(i => i < u.itemsBuilt ? renderAsset('items', u.ch.items[i], 'IT', '#C8AA6E', 'asset-sm') : `<div class="asset-box asset-sm" style="opacity:0.25;">-</div>`).join('')}
+      </div>
+    </div>
+  `).join('');
+
+  drawLiveRift();
+
+  if (min >= 30 || L.bTow >= 8 || L.rTow >= 8) {
+    clearInterval(matchLoop);
+    const blueWin = (L.bGold + L.bBaron * 2000 + L.bTow * 600) >= (L.rGold + L.rBaron * 2000 + L.rTow * 600);
+    finishSingleGame(blueWin);
+  }
+}
+
+function drawLiveRift() {
+  const c = $('riftCanvas');
+  if (!c) return;
+  const ctx = c.getContext('2d');
+  const w = c.width, h = c.height;
+  ctx.fillStyle = '#071422'; ctx.fillRect(0, 0, w, h);
+
+  // Lanes
+  ctx.strokeStyle = '#1d344e'; ctx.lineWidth = Math.max(12, w * 0.04); ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(w*.1, h*.88); ctx.lineTo(w*.1, h*.12); ctx.lineTo(w*.88, h*.12);
+  ctx.moveTo(w*.12, h*.9); ctx.lineTo(w*.9, h*.9); ctx.lineTo(w*.9, h*.12);
+  ctx.moveTo(w*.12, h*.88); ctx.lineTo(w*.88, h*.12);
+  ctx.stroke();
+
+  // River
+  ctx.strokeStyle = 'rgba(10,200,185,0.22)'; ctx.lineWidth = Math.max(14, w * 0.05);
+  ctx.beginPath(); ctx.moveTo(w*.22, h*.22); ctx.lineTo(w*.78, h*.78); ctx.stroke();
+
+  // Baron & Dragon
+  ctx.fillStyle = 'rgba(168,85,247,0.4)'; ctx.beginPath(); ctx.arc(w*.34, h*.34, 13, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = 'rgba(249,115,22,0.4)'; ctx.beginPath(); ctx.arc(w*.66, h*.66, 13, 0, Math.PI*2); ctx.fill();
+
+  // FX
+  M.live.fx = M.live.fx.filter(f => f.a > 0.05);
+  M.live.fx.forEach(f => {
+    ctx.strokeStyle = f.color; ctx.globalAlpha = f.a; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(f.x*w, f.y*h, f.r, 0, Math.PI*2); ctx.stroke();
+    f.r += 3; f.a -= 0.08;
+  });
+  ctx.globalAlpha = 1;
+
+  // 10 Units (use uploaded Champion Image from AssetDB if present!)
+  M.live.units.forEach(u => {
+    const px = u.x * w, py = u.y * h;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(px, py, 12, 0, Math.PI*2); ctx.closePath();
+    ctx.fillStyle = u.side === 'blue' ? '#091428' : '#2a0b12'; ctx.fill();
+    const img = AssetDB.imgCache[`champions:${u.ch.id}`];
+    if (img) {
+      ctx.clip(); ctx.drawImage(img, px - 12, py - 12, 24, 24);
+    } else {
+      ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(u.ch.icon, px, py);
+    }
+    ctx.restore();
+    ctx.strokeStyle = u.side === 'blue' ? '#0AC8B9' : '#E84057'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(px, py, 12, 0, Math.PI*2); ctx.stroke();
+  });
+}
+
+function finishSingleGame(blueWin) {
+  if (blueWin) M.blueSeries++; else M.redSeries++;
+  if (M.meta.fearless) {
+    M.draft.bluePicks.forEach(c => M.fearlessLocked.push(c.id));
+    M.draft.redPicks.forEach(c => M.fearlessLocked.push(c.id));
+  }
+  // Apply Tilt on loss
+  if (!blueWin) M.blue.roster.slice(0, 5).forEach(p => p.tilt = clamp(p.tilt + 25, 0, 100));
+
+  const seriesOver = M.blueSeries >= M.winsNeeded || M.redSeries >= M.winsNeeded;
+  if (seriesOver) {
+    const playerWon = M.blueSeries >= M.winsNeeded;
+    const reward = playerWon ? 180000 : 75000;
+    M.blue.budget += reward; G.tp += playerWon ? 450 : 200;
+    if (!M.meta.isIntl) {
+      const sB = G.standings[G.playerRegion].find(s => s.teamId === M.blue.id);
+      const sR = G.standings[G.playerRegion].find(s => s.teamId === M.red.id);
+      if (sB && sR) {
+        if (playerWon) { sB.w++; sB.diff += M.blueSeries - M.redSeries; sR.l++; sR.diff -= M.blueSeries - M.redSeries; }
+        else { sR.w++; sR.diff += M.redSeries - M.blueSeries; sB.l++; sB.diff -= M.redSeries - M.blueSeries; }
+      }
+    }
+    $('matchOverlay').innerHTML = `
+      <div class="overlay" style="position:static;background:transparent;">
+        <div class="modal-box text-center">
+          <h1 class="font-title ${playerWon ? 'text-cyan' : 'text-red'}" style="font-size:34px;">${playerWon ? 'CHIẾN THẮNG LOẠT TRẬN!' : 'THẤT BẠI!'}</h1>
+          <div class="font-num mt-1" style="font-size:22px;">${M.blue.name} ${M.blueSeries} - ${M.redSeries} ${M.red.name}</div>
+          <p class="text-gold mt-2">Thưởng: +${fmtMoney(reward)} • +${playerWon ? 450 : 200} TP</p>
+          <button class="btn btn-cyan mt-3" onclick="$('matchOverlay').classList.add('hidden'); advanceWeek(${playerWon});">Tiếp Tục Mùa Giải →</button>
+        </div>
+      </div>`;
+  } else {
+    // BO3/BO5 Intermission Room!
+    M.gameNum++;
+    $('matchOverlay').innerHTML = `
+      <div class="overlay" style="position:static;background:transparent;">
+        <div class="modal-box">
+          <div class="text-center mb-3">
+            <span class="badge tier-S">PHÒNG HỌP GIỮA VÁN (${M.meta.format})</span>
+            <h2 class="font-title text-gold-bright mt-1">${M.blue.name} ${M.blueSeries} - ${M.redSeries} ${M.red.name}</h2>
+            <p class="text-muted">${blueWin ? 'Bạn vừa thắng ván trước!' : 'Vừa để thua — Hãy trấn an giải Tilt hoặc thay dự bị!'}</p>
+          </div>
+          <div class="grid grid-5 mb-3">
+            ${M.blue.roster.slice(0, 5).map(p => `
+              <div class="card text-center">
+                <b>${p.name}</b><div class="text-muted" style="font-size:10px;">${p.role}</div>
+                <div class="${p.tilt > 20 ? 'text-red' : 'text-green'} mt-1" style="font-size:11px;">${p.tilt > 20 ? `⚠️ Tilt (${p.tilt}%)` : 'Ổn định'}</div>
+              </div>
+            `).join('')}
+          </div>
+          <div class="flex flex-wrap justify-center gap-2">
+            <button class="btn" onclick="M.blue.roster.forEach(p=>p.tilt=0); toast('Đã trấn an tinh thần, xóa toàn bộ Tilt!', '#22C55E');">💬 Trấn An / Giải Tilt Toàn Đội</button>
+            <button class="btn btn-cyan" onclick="startNewGameDraft()">⚔️ Sang Cấm/Chọn Ván ${M.gameNum} →</button>
+          </div>
+        </div>
+      </div>`;
+  }
+}
+
+/* ============================================================================
+   BOOTSTRAP
+============================================================================ */
+window.onload = async function () {
+  await AssetDB.init();
+  if (loadGame()) {
+    $('startScreen').classList.add('hidden');
+    $('mainApp').classList.remove('hidden');
+    updateTopBar();
+    switchTab('dashboard');
+  } else {
+    renderStartScreen();
+  }
+};
+</script>
+</body>
+</html>
