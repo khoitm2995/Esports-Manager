@@ -9272,6 +9272,9 @@ function startLiveRiftGame() {
     energy: 55, maxEnergy,
     analysis,
     structs: createMapStructures(),
+    jungleCamps: createJungleCamps(),
+    campClearTimer: 26,
+    supScoutTimer: 28,
     lanePush: { top: 0.50, mid: 0.50, bot: 0.50 },
     wards: [], // NO magic auto-spawned wards! Champions must physically walk to place wards!
     sweeps: [],
@@ -9410,6 +9413,37 @@ function changeLiveBuildPlan(plan) {
   updateControlButtons();
 }
 
+function createJungleCamps() {
+  const mk = (id, side, quad, name, x, y, isBuff = false, buffType = null) => ({
+    id, side, quad, name, x, y,
+    isBuff, buffType,
+    respawnDur: isBuff ? 300 : 135,
+    alive: true,
+    respawnAt: 0,
+    knownAlive: true,
+    knownRespawnAt: 0,
+    trackedByBlue: false
+  });
+  return [
+    // Blue Side (Bottom-Left) — Top Quadrant (Blue Buff side)
+    mk('b_gromp',   'blue', 'top', 'Cóc Gromp (Nhà)',   0.165, 0.435, false, null),
+    mk('b_blue',    'blue', 'top', 'Bùa Xanh (Nhà)',    0.255, 0.485, true,  'blue'),
+    mk('b_wolves',  'blue', 'top', 'Bãi Sói (Nhà)',     0.255, 0.575, false, null),
+    // Blue Side — Bot Quadrant (Red Buff side)
+    mk('b_raptors', 'blue', 'bot', 'Chim Biến Dị (Nhà)',0.455, 0.640, false, null),
+    mk('b_red',     'blue', 'bot', 'Bùa Đỏ (Nhà)',      0.520, 0.725, true,  'red'),
+    mk('b_krugs',   'blue', 'bot', 'Người Đá (Nhà)',    0.565, 0.835, false, null),
+    // Red Side (Top-Right) — Top Quadrant (Red Buff side)
+    mk('r_krugs',   'red',  'top', 'Người Đá (Địch)',   0.435, 0.165, false, null),
+    mk('r_red',     'red',  'top', 'Bùa Đỏ (Địch)',     0.480, 0.275, true,  'red'),
+    mk('r_raptors', 'red',  'top', 'Chim Biến Dị (Địch)',0.545, 0.360, false, null),
+    // Red Side — Bot Quadrant (Blue Buff side)
+    mk('r_wolves',  'red',  'bot', 'Bãi Sói (Địch)',    0.745, 0.425, false, null),
+    mk('r_blue',    'red',  'bot', 'Bùa Xanh (Địch)',   0.745, 0.515, true,  'blue'),
+    mk('r_gromp',   'red',  'bot', 'Cóc Gromp (Địch)',  0.835, 0.565, false, null)
+  ];
+}
+
 const LANE_ORDER_DEFS = {
   TOP: {
     idx: 0, ownLane: 'top', label: 'TOP',
@@ -9426,7 +9460,7 @@ const LANE_ORDER_DEFS = {
     modes: [
       { id: 'farm', icon: '⚡', label: 'Power Farm', tip: '+24% CS/XP/vàng Rừng, ít gank sớm' },
       { id: 'gank', icon: '🎯', label: 'Gank Đường', targets: ['top', 'mid', 'bot'], targetLabel: 'Ưu tiên gank đường:', tip: 'Tập trung vòng rừng & gank liên tục đường đã chọn' },
-      { id: 'invade', icon: '🗡️', label: 'Cướp Rừng', tip: 'Tràn sang rừng địch cướp bãi & ép solo Rừng' },
+      { id: 'invade', icon: '🗡️', label: 'Cướp Rừng', targets: ['top', 'bot'], targetLabels: { top: '⬆️ Bãi Trên (Bùa Đỏ)', bot: '⬇️ Bãi Dưới (Bùa Xanh)' }, targetLabel: 'Chọn cánh rừng địch để cướp:', tip: 'Xâm nhập cướp bãi trên/dưới của địch & tự ghi đồng hồ hồi quái để lần sau qua cướp tiếp!' },
       { id: 'counter', icon: '🛡️', label: 'Phản Gank', targets: ['top', 'mid', 'bot'], targetLabel: 'Canh phản gank đường:', tip: 'Áp sát bảo kê đường chỉ định, chặn gank & phản công lấy mạng địch' },
       { id: 'obj', icon: '🐉', label: 'Kiểm Soát Mục Tiêu', tip: 'Ưu tiên kiểm soát sông, +lực tranh chấp Rồng/Sâu/Baron' }
     ]
@@ -9456,7 +9490,8 @@ const LANE_ORDER_DEFS = {
       { id: 'protect', icon: '🛡️', label: 'Bảo Kê ADC', tip: 'Bám sát ADC (+8% farm ADC, giảm 45% nguy cơ ADC bị gank)' },
       { id: 'aggro', icon: '🔥', label: 'Mở Combat', tip: 'Chủ động mở giao tranh 2v2 ở BOT, tăng cơ hội hạ gục' },
       { id: 'roam', icon: '⚔️', label: 'Đảo Gank', targets: ['mid', 'top'], targetLabel: 'Chọn đường đảo gank:', tip: 'Đảo lên MID/TOP phối hợp Rừng bắt lẻ (⚠️ ADC đi lẻ ở BOT)' },
-      { id: 'vision', icon: '👁️', label: 'Kiểm Soát Mắt', tip: 'Tăng tốc độ đi cắm mắt & kiểm soát tầm nhìn vượt trội quanh mục tiêu' }
+      { id: 'vision', icon: '👁️', label: 'Kiểm Soát Mắt', tip: 'Tăng tốc độ đi cắm mắt & kiểm soát tầm nhìn vượt trội quanh mục tiêu' },
+      { id: 'scout', icon: '🕵️', label: 'Check Rừng Địch', targets: ['top', 'bot'], targetLabels: { top: '⬆️ Rừng Trên Địch', bot: '⬇️ Rừng Dưới Địch' }, targetLabel: 'Chọn cánh rừng địch để check:', tip: 'Xâm nhập check bãi quái & ghi giờ hồi rừng địch + cắm mắt sâu (⚠️ Nguy cơ cao bị bắt lẻ!)' }
     ]
   }
 };
@@ -9478,7 +9513,7 @@ function syncLaneOrdersToLegacy() {
   const nextRoam = [];
   if (lo.TOP.mode === 'gank' || lo.TOP.mode === 'tele') nextRoam.push('top');
   if (lo.MID.mode === 'roam' || lo.MID.mode === 'tele') nextRoam.push('mid');
-  if (lo.SUP.mode === 'roam') nextRoam.push('bot');
+  if (lo.SUP.mode === 'roam' || lo.SUP.mode === 'scout') nextRoam.push('bot');
   L.roamLanes = nextRoam;
 }
 
@@ -9497,11 +9532,16 @@ function setLaneOrder(role, mode) {
   if (role === 'JGL' && String(L.focusLane || '').startsWith('camp_')) {
     L.focusLane = 'AUTO';
   }
+  if (role === 'SUP' && mode === 'scout') {
+    L.supScoutTimer = Math.min(L.supScoutTimer || 14, 14);
+  }
   syncLaneOrdersToLegacy();
-  const targetTxt = mDef.targets ? ` → ${cur.target.toUpperCase()}` : '';
+  const targetLabel = mDef.targets ? (mDef.targetLabels?.[cur.target] || cur.target.toUpperCase()) : '';
+  const targetTxt = targetLabel ? ` → ${targetLabel}` : '';
   const unit = L.units.find(u => u.side === 'blue' && u.idx === def.idx);
   const tpNote = (mode === 'tele' && unit && unit.spells[1] !== 'teleport') ? ' (không mang TP → sẽ bọc hậu nhanh)' : '';
-  toast(`${role}: ${mDef.icon} ${mDef.label}${targetTxt}${tpNote}`, '#0AC8B9');
+  const scoutWarn = (role === 'SUP' && mode === 'scout') ? ' (⚠️ Nguy cơ bị bắt lẻ!)' : '';
+  toast(`${role}: ${mDef.icon} ${mDef.label}${targetTxt}${tpNote}${scoutWarn}`, role === 'SUP' && mode === 'scout' ? '#F97316' : '#0AC8B9');
   updateControlButtons();
 }
 
@@ -9517,7 +9557,8 @@ function setLaneOrderTarget(role, target) {
     L.focusLane = 'AUTO';
   }
   syncLaneOrdersToLegacy();
-  toast(`${role} (${mDef.label}) → mục tiêu đường ${target.toUpperCase()}`, '#FACC15');
+  const lbl = mDef.targetLabels?.[target] || target.toUpperCase();
+  toast(`${role} (${mDef.label}) → ${lbl}`, '#FACC15');
   updateControlButtons();
 }
 
@@ -9540,9 +9581,15 @@ function renderLaneOrdersPanel() {
     let targetBar = '';
     if (activeMode.targets) {
       const tBtns = activeMode.targets.map(tl =>
-        `<button class="lane-target-btn ${cur.target === tl ? 'active' : ''}" onclick="setLaneOrderTarget('${role}','${tl}')">${LANE_LABEL_MAP[tl]}</button>`
+        `<button class="lane-target-btn ${cur.target === tl ? 'active' : ''}" onclick="setLaneOrderTarget('${role}','${tl}')">${activeMode.targetLabels?.[tl] || LANE_LABEL_MAP[tl]}</button>`
       ).join('');
-      const extraWarn = (activeMode.id === 'tele' && !hasTp) ? '<span class="text-orange" style="margin-left:auto;font-size:9.5px;">Không có TP (đảo nhanh)</span>' : '';
+      const extraWarn = (activeMode.id === 'tele' && !hasTp)
+        ? '<span class="text-orange" style="margin-left:auto;font-size:9.5px;">Không có TP (đảo nhanh)</span>'
+        : (role === 'SUP' && activeMode.id === 'scout')
+          ? '<span class="text-red" style="margin-left:auto;font-size:9.5px;">⚠️ Nguy cơ bị bắt lẻ!</span>'
+          : (role === 'JGL' && activeMode.id === 'invade')
+            ? '<span class="text-gold" style="margin-left:auto;font-size:9.5px;">⏱️ Tự ghi giờ hồi quái địch</span>'
+            : '';
       targetBar = `<div class="lane-target-bar"><span class="text-cyan" style="font-weight:700;">↳ ${activeMode.targetLabel}</span>${tBtns}${extraWarn}</div>`;
     }
     return `
@@ -9556,7 +9603,7 @@ function renderLaneOrdersPanel() {
     <div class="lane-orders-box">
       <div class="flex items-center justify-between gap-2" style="font-size:11px;">
         <strong class="text-gold">📋 Chỉ Đạo Riêng Từng Đường (5 Vị Trí)</strong>
-        <span class="text-muted" style="font-size:10px;">Chọn lệnh riêng từng vị trí & đường gank/tele</span>
+        <span class="text-muted" style="font-size:10px;">Chọn lệnh riêng từng vị trí & đường gank/tele/cướp rừng</span>
       </div>
       ${rows}
     </div>`;
@@ -9711,7 +9758,21 @@ function updateControlButtons() {
       else if (lo.MID.mode === 'roam') notes.push(`<span class="text-cyan">⚔️ MID đảo gank ${lo.MID.target.toUpperCase()}</span>`);
       if (lo.ADC.mode === 'rotate') notes.push(`<span class="text-gold">🔄 ADC đảo đẩy trụ ${lo.ADC.target.toUpperCase()}</span>`);
       if (lo.SUP.mode === 'vision') notes.push(`<span class="text-cyan">👁️ SUP ưu tiên cắm mắt liên tục</span>`);
+      else if (lo.SUP.mode === 'scout') notes.push(`<span class="text-orange">🕵️ SUP check Rừng ${lo.SUP.target === 'bot' ? 'Dưới' : 'Trên'} địch</span> <span class="text-red">(⚠️ Nguy cơ bị bắt lẻ!)</span>`);
       else if (lo.SUP.mode === 'roam') notes.push(`<span class="text-orange">⚔️ SUP đảo ${lo.SUP.target.toUpperCase()} (ADC đi lẻ)</span>`);
+      if (lo.JGL.mode === 'invade') {
+        notes.push(`<span class="text-gold">🗡️ JGL cướp ${lo.JGL.target === 'bot' ? 'Rừng Dưới (Bùa Xanh)' : 'Rừng Trên (Bùa Đỏ)'} địch</span>`);
+      }
+    }
+    if (L.jungleCamps) {
+      const trackedBuffs = L.jungleCamps.filter(c => c.side === 'red' && c.isBuff && c.trackedByBlue && !c.knownAlive && c.knownRespawnAt > L.sec);
+      if (trackedBuffs.length) {
+        const bStr = trackedBuffs.map(c => {
+          const left = Math.max(0, Math.ceil(c.knownRespawnAt - L.sec));
+          return `${c.buffType === 'red' ? '🔴 Bùa Đỏ' : '🔵 Bùa Xanh'} địch: ${Math.floor(left / 60)}:${(left % 60).toString().padStart(2, '0')}`;
+        }).join(' • ');
+        notes.push(`<span class="text-cyan">⏱️ ${bStr}</span>`);
+      }
     }
     if (!notes.length) {
       notes.push(`<span class="text-muted">🛡️ Cân bằng • Chỉnh chiến thuật riêng cho từng vị trí ở bảng trên & theo dõi Chiêu Cuối R!</span>`);
@@ -10760,6 +10821,81 @@ function liveMatchTick() {
   L.wards = L.wards.filter(w => w.expiresAt > L.sec);
   L.sweeps = L.sweeps.filter(sw => sw.until > L.sec);
 
+  // 🌿 Jungle Camps Respawn, Natural Clearing & Real-Time Enemy Timer Tracking!
+  if (L.jungleCamps && L.jungleCamps.length) {
+    const bJglCamp = L.units.find(u => u.side === 'blue' && u.idx === 1 && u.alive);
+    const rJglCamp = L.units.find(u => u.side === 'red' && u.idx === 1 && u.alive);
+    const blueAliveUnits = L.units.filter(u => u.side === 'blue' && u.alive);
+    const activeBlueWards = L.wards.filter(w => w.side === 'blue' && w.expiresAt > L.sec);
+    const invOrd = L.laneOrders?.JGL;
+
+    L.jungleCamps.forEach(c => {
+      // Respawn completed camps
+      if (!c.alive && L.sec >= c.respawnAt) {
+        c.alive = true;
+        c.respawnAt = 0;
+        c.knownAlive = true;
+        c.knownRespawnAt = 0;
+        if (c.side === 'red' && c.trackedByBlue) {
+          c.trackedByBlue = false;
+          if (invOrd?.mode === 'invade' && invOrd.target === c.quad && bJglCamp) {
+            L.invadeTimer = Math.min(L.invadeTimer || 20, 4);
+            addLiveLog(`⏱️ ${c.name} vừa HỒI LẠI đúng giờ đã ghi! ${bJglCamp.p.name} đang di chuyển qua cướp tiếp!`, '#FACC15');
+          } else if (c.isBuff) {
+            addLiveLog(`⏱️ ${c.name} vừa hồi lại đúng theo đồng hồ theo dõi!`, '#38BDF8');
+          }
+        }
+      }
+      // Vision check: if Blue unit or Blue ward sees an enemy camp, sync true status & respawn timer!
+      if (c.side === 'red') {
+        const seen = blueAliveUnits.some(u => Math.hypot(u.x - c.x, u.y - c.y) <= 0.14)
+          || activeBlueWards.some(wd => Math.hypot(wd.x - c.x, wd.y - c.y) <= wd.r + 0.02);
+        if (seen) {
+          c.knownAlive = c.alive;
+          if (!c.alive) {
+            c.knownRespawnAt = c.respawnAt;
+            c.trackedByBlue = true;
+          }
+        }
+      } else {
+        c.knownAlive = c.alive;
+        c.knownRespawnAt = c.respawnAt;
+      }
+    });
+
+    // Natural Jungler camp clears on own side so camps genuinely disappear & respawn
+    L.campClearTimer = (L.campClearTimer ?? 24) - step;
+    if (L.campClearTimer <= 0 && min >= 1.5 && !L.activePlay) {
+      L.campClearTimer = randInt(24, 34);
+      if (bJglCamp && invOrd?.mode !== 'invade' && !String(L.focusLane || '').startsWith('camp_')) {
+        const bAliveCamps = L.jungleCamps.filter(c => c.side === 'blue' && c.alive);
+        if (bAliveCamps.length) {
+          const pick = bAliveCamps.find(c => c.isBuff) || bAliveCamps[randInt(0, bAliveCamps.length - 1)];
+          pick.alive = false;
+          pick.respawnAt = L.sec + pick.respawnDur;
+          pick.knownAlive = false;
+          pick.knownRespawnAt = pick.respawnAt;
+        }
+      }
+      if (rJglCamp && !L.redAI.campRiver) {
+        const rAliveCamps = L.jungleCamps.filter(c => c.side === 'red' && c.alive);
+        if (rAliveCamps.length) {
+          const pick = rAliveCamps.find(c => c.isBuff) || rAliveCamps[randInt(0, rAliveCamps.length - 1)];
+          pick.alive = false;
+          pick.respawnAt = L.sec + pick.respawnDur;
+          // Blue only knows if Blue currently has vision on this camp!
+          const seenNow = blueAliveUnits.some(u => Math.hypot(u.x - pick.x, u.y - pick.y) <= 0.14)
+            || activeBlueWards.some(wd => Math.hypot(wd.x - pick.x, wd.y - pick.y) <= wd.r + 0.02);
+          if (seenNow) {
+            pick.knownAlive = false;
+            pick.knownRespawnAt = pick.respawnAt;
+            pick.trackedByBlue = true;
+          }
+        }
+      }
+    }
+  }
+
   // Physical Walk-to-Ward Dispatch (Wards NEVER pop out of thin air — a champion must walk there!)
   const supVisionBoost = L.laneOrders?.SUP?.mode === 'vision' ? 1.55 : 1.0;
   const jglObjWardBoost = L.laneOrders?.JGL?.mode === 'obj' ? 1.20 : 1.0;
@@ -10996,8 +11132,18 @@ function liveMatchTick() {
     } else if (isJgl) {
       const phaseAngle = L.sec * 0.045 + (u.side === 'blue' ? 0 : Math.PI);
       if (u.side === 'blue' && (L.focusLane === 'invade' || uOrder?.mode === 'invade')) {
-        u.tx = clamp(0.64 + Math.cos(phaseAngle) * 0.14, 0.44, 0.82);
-        u.ty = clamp(0.38 + Math.sin(phaseAngle) * 0.16, 0.18, 0.62);
+        const invQuad = uOrder?.target === 'bot' ? 'bot' : 'top';
+        const quadCamps = (L.jungleCamps || []).filter(c => c.side === 'red' && c.quad === invQuad);
+        const readyCamp = quadCamps.find(c => c.isBuff && (c.knownAlive || (c.knownRespawnAt > 0 && c.knownRespawnAt - L.sec <= 16)))
+          || quadCamps.find(c => c.knownAlive || (c.knownRespawnAt > 0 && c.knownRespawnAt - L.sec <= 16));
+        if (readyCamp) {
+          u.tx = clamp(readyCamp.x + Math.cos(phaseAngle) * 0.03, 0.36, 0.88);
+          u.ty = clamp(readyCamp.y + Math.sin(phaseAngle) * 0.03, 0.14, 0.64);
+        } else {
+          // Waiting for tracked enemy camps in this quadrant to respawn -> farm own side safely!
+          u.tx = clamp(0.32 + Math.cos(phaseAngle * 1.2) * 0.14, 0.16, 0.50);
+          u.ty = clamp(0.66 + Math.sin(phaseAngle * 1.2) * 0.14, 0.48, 0.82);
+        }
       } else if (u.side === 'blue' && (L.focusLane === 'farm' || uOrder?.mode === 'farm')) {
         u.tx = clamp(0.32 + Math.cos(phaseAngle * 1.3) * 0.15, 0.16, 0.50);
         u.ty = clamp(0.66 + Math.sin(phaseAngle * 1.3) * 0.15, 0.48, 0.82);
@@ -11021,6 +11167,14 @@ function liveMatchTick() {
           u.ty = u.ty * 0.50 + fp.y * 0.50;
         }
       }
+    } else if (u.side === 'blue' && isSup && uOrder?.mode === 'scout' && Math.sin(L.sec * 0.075) > -0.15) {
+      // 🕵️ SUP physically walks deep into chosen enemy jungle quadrant to check camps!
+      const sQuad = uOrder.target === 'bot' ? 'bot' : 'top';
+      const sx = sQuad === 'top' ? 0.49 : 0.74;
+      const sy = sQuad === 'top' ? 0.28 : 0.51;
+      u.tx = clamp(sx + Math.cos(L.sec * 0.09) * 0.055, 0.36, 0.86);
+      u.ty = clamp(sy + Math.sin(L.sec * 0.09) * 0.055, 0.16, 0.64);
+      moveLerp = 0.14;
     } else {
       let myLane = (min >= 18 && u.idx >= 3) ? 'mid' : (min >= 18 && u.idx === 2) ? 'bot' : u.lane;
       if (u.side === 'blue' && uOrder) {
@@ -11131,43 +11285,156 @@ function liveMatchTick() {
     addLiveLog(`🔥 PHÚT 24:00 — GIAI ĐOẠN CUỐI TRẬN! Thời gian hồi sinh kéo dài — một pha Quét Sạch có thể kết thúc ván đấu!`, '#E84057');
   }
 
-  // Dedicated Jungle Invade Duel (HIGH RISK if solo & blind without Red-jungle vision!)
-  if (L.focusLane === 'invade' && min >= 2.2 && !L.activePlay && !L.keyMoment) {
+  // 🗡️ Dedicated Jungle Invade (Top/Bot Quadrant + Auto-Calculated Enemy Camp Respawn Timer!)
+  if ((L.focusLane === 'invade' || L.laneOrders?.JGL?.mode === 'invade') && min >= 1.8 && !L.activePlay && !L.keyMoment) {
     L.invadeTimer -= step;
     if (L.invadeTimer <= 0) {
-      L.invadeTimer = randInt(85, 130);
+      const invQuad = L.laneOrders?.JGL?.target === 'bot' ? 'bot' : 'top';
+      const quadLbl = invQuad === 'top' ? 'Rừng Trên (Bùa Đỏ)' : 'Rừng Dưới (Bùa Xanh)';
+      const quadCamps = (L.jungleCamps || []).filter(c => c.side === 'red' && c.quad === invQuad);
+      const targetCamp = quadCamps.find(c => c.isBuff && c.alive) || quadCamps.find(c => c.alive);
       const bJgl = L.units.find(u => u.side === 'blue' && u.idx === 1 && u.alive);
       const rJgl = L.units.find(u => u.side === 'red' && u.idx === 1 && u.alive);
-      if (bJgl) {
-        const roamHelpers = L.units.filter(u => u.side === 'blue' && u.alive && u.idx !== 1 && u.idx !== 3 && L.roamLanes.includes(u.lane));
+      const fmtClock = (sec) => `${Math.floor(sec / 60).toString().padStart(2, '0')}:${Math.floor(sec % 60).toString().padStart(2, '0')}`;
+
+      if (!targetCamp) {
+        // Enemy quadrant is currently empty — record exact respawn timers for all cleared camps and wait!
+        let nextSpawn = Infinity;
+        quadCamps.forEach(c => {
+          c.knownAlive = false;
+          c.knownRespawnAt = c.respawnAt;
+          c.trackedByBlue = true;
+          if (c.respawnAt > L.sec && c.respawnAt < nextSpawn) nextSpawn = c.respawnAt;
+        });
+        L.invadeTimer = nextSpawn < Infinity ? clamp(nextSpawn - L.sec + 2, 18, 70) : 45;
+        if (bJgl && nextSpawn < Infinity) {
+          addLiveLog(`⏱️ ${bJgl.p.name} kiểm tra ${quadLbl} địch đã trống — đã chốt đồng hồ quái hồi lúc ${fmtClock(nextSpawn)} để quay lại cướp tiếp!`, '#38BDF8');
+        }
+      } else if (bJgl) {
+        L.invadeTimer = randInt(55, 85);
+        const roamHelpers = L.units.filter(u => u.side === 'blue' && u.alive && u.idx !== 1 && u.idx !== 3 && (L.roamLanes.includes(u.lane) || (u.idx === 4 && L.laneOrders?.SUP?.mode === 'scout' && L.laneOrders.SUP.target === invQuad)));
         const hasInvWard = hasWardInZone('blue', 'invade');
         const redHasDefWard = hasWardInZone('red', 'defense');
-        const redCollapse = L.units.filter(u => u.side === 'red' && u.alive && (u.idx === 2 || u.idx === 4)).slice(0, roamHelpers.length === 0 ? 2 : 1);
-        const invX = 0.63, invY = 0.37;
-        if (!rJgl) {
-          bJgl.gold += 200; bJgl.cs += 7;
-          addLiveLog(`🗡️ ${bJgl.p.name} tràn sang cướp sạch bãi rừng ${M.red.short} không gặp kháng cự (+200G, +7 CS)!`, '#0AC8B9');
+        const redCollapse = L.units.filter(u => u.side === 'red' && u.alive && (u.idx === 2 || (invQuad === 'top' ? u.idx === 0 : u.idx === 4))).slice(0, roamHelpers.length === 0 ? 2 : 1);
+        const invX = targetCamp.x, invY = targetCamp.y;
+        bJgl.x = invX; bJgl.y = invY;
+
+        const stealCamp = (camp) => {
+          camp.alive = false;
+          camp.respawnAt = L.sec + camp.respawnDur;
+          camp.knownAlive = false;
+          camp.knownRespawnAt = camp.respawnAt;
+          camp.trackedByBlue = true;
+          const gGain = camp.isBuff ? 185 : 115;
+          const csGain = camp.isBuff ? 5 : 4;
+          bJgl.gold += gGain;
+          bJgl.cs += csGain;
+          L.fx.push({ type: 'ring', x: camp.x, y: camp.y, r: 5, maxR: 28, color: camp.isBuff ? '#FACC15' : '#0AC8B9', a: 1 });
+          return { gGain, csGain, nextTime: fmtClock(camp.respawnAt) };
+        };
+
+        const rJglNearby = rJgl && Math.hypot(rJgl.x - invX, rJgl.y - invY) <= 0.30;
+        if (!rJgl || (!rJglNearby && Math.random() < 0.62)) {
+          const st = stealCamp(targetCamp);
+          addLiveLog(`🗡️ ${bJgl.p.name} cướp gọn ${targetCamp.name} (+${st.gGain}G, +${st.csGain} CS)! ⏱️ Tự tính giờ hồi: ${st.nextTime} — lần sau tự động qua cướp tiếp!`, '#0AC8B9');
         } else {
           const roamAdv = roamHelpers.length * 13;
           const wardAdv = (hasInvWard ? 10 : -10) - (redHasDefWard ? 10 : 0);
-          const soloCollapsePen = roamHelpers.length === 0 ? -24 : 0;
-          const invadeProb = clamp(48 + roamAdv + wardAdv + soloCollapsePen + (bJgl.p.stats.mec + bJgl.p.stats.mac - rJgl.p.stats.mec - rJgl.p.stats.mac) * 0.85, 12, 88);
+          const soloCollapsePen = roamHelpers.length === 0 ? -20 : 0;
+          const invadeProb = clamp(50 + roamAdv + wardAdv + soloCollapsePen + (bJgl.p.stats.mec + bJgl.p.stats.mac - rJgl.p.stats.mec - rJgl.p.stats.mac) * 0.85, 15, 88);
           L.fx.push({ type: 'ring', x: invX, y: invY, r: 6, maxR: 26, color: '#F97316', a: 1 });
           if (Math.random() * 100 < invadeProb) {
             const grp = [bJgl, ...roamHelpers];
             const fb = killUnit(rJgl, bJgl, grp, invX, invY);
-            bJgl.gold += 140; bJgl.cs += 6; bJgl.dmg += 680;
+            const st = stealCamp(targetCamp);
+            bJgl.dmg += 680;
             roamHelpers.forEach(u => { u.dmg += 380; });
             spendCombatCooldowns(grp, [rJgl], 0.45);
             const helperTxt = roamHelpers.length ? ` cùng ${roamHelpers.map(u => u.p.name).join(', ')} hỗ trợ` : ' nhờ tầm nhìn mắt sâu';
-            addLiveLog(`${fb ? '🩸 CHIẾN CÔNG ĐẦU! ' : ''}🗡️ CƯỚP RỪNG THÀNH CÔNG! ${bJgl.p.name}${helperTxt} hạ gục ${rJgl.p.name} ngay tại bùa đỏ & cướp sạch bãi quái!`, '#0AC8B9');
+            addLiveLog(`${fb ? '🩸 CHIẾN CÔNG ĐẦU! ' : ''}🗡️ CƯỚP ${targetCamp.name.toUpperCase()} THÀNH CÔNG! ${bJgl.p.name}${helperTxt} hạ gục ${rJgl.p.name}! ⏱️ Giờ hồi: ${st.nextTime}.`, '#0AC8B9');
           } else {
             const redGrp = [rJgl, ...redCollapse];
             const fb = killUnit(bJgl, rJgl, redGrp, invX, invY);
             rJgl.dmg += 680; rJgl.gold += 120;
             spendCombatCooldowns(redGrp, [bJgl], 0.45);
-            addLiveLog(`${fb ? '🩸 CHIẾN CÔNG ĐẦU! ' : ''}⚠️ CƯỚP RỪNG BỊ VÂY BẮT! ${M.red.short} (${redGrp.length} người) bao vây hạ gục ${bJgl.p.name} sâu trong rừng địch!`, '#E84057');
+            addLiveLog(`${fb ? '🩸 CHIẾN CÔNG ĐẦU! ' : ''}⚠️ CƯỚP ${quadLbl.toUpperCase()} BỊ VÂY BẮT! ${M.red.short} (${redGrp.length} người) bao vây hạ gục ${bJgl.p.name}!`, '#E84057');
           }
+        }
+      }
+    }
+  }
+
+  // 🕵️ Support Enemy Jungle Check (Reveals Enemy Camps & Timers + Deep Ward • REAL RISK of Getting Picked Off!)
+  if (L.laneOrders?.SUP?.mode === 'scout' && min >= 1.6 && !L.activePlay && !L.keyMoment) {
+    L.supScoutTimer = (L.supScoutTimer ?? 30) - step;
+    if (L.supScoutTimer <= 0) {
+      L.supScoutTimer = randInt(44, 62);
+      const bSup = L.units.find(u => u.side === 'blue' && u.idx === 4 && u.alive);
+      if (bSup) {
+        const sQuad = L.laneOrders.SUP.target === 'bot' ? 'bot' : 'top';
+        const quadLbl = sQuad === 'top' ? 'Rừng Trên' : 'Rừng Dưới';
+        const sx = sQuad === 'top' ? 0.49 : 0.74;
+        const sy = sQuad === 'top' ? 0.28 : 0.51;
+        const quadCamps = (L.jungleCamps || []).filter(c => c.side === 'red' && c.quad === sQuad);
+        const fmtClock = (sec) => `${Math.floor(sec / 60).toString().padStart(2, '0')}:${Math.floor(sec % 60).toString().padStart(2, '0')}`;
+
+        // 1. Reveal all camps in that enemy quadrant & lock in respawn timers
+        const aliveNames = [];
+        const timerNotes = [];
+        quadCamps.forEach(c => {
+          c.knownAlive = c.alive;
+          if (c.alive) {
+            aliveNames.push(c.isBuff ? (c.buffType === 'red' ? 'Bùa Đỏ còn' : 'Bùa Xanh còn') : c.name.replace(' (Địch)', ''));
+          } else {
+            c.knownRespawnAt = c.respawnAt;
+            c.trackedByBlue = true;
+            timerNotes.push(`${c.isBuff ? (c.buffType === 'red' ? 'Bùa Đỏ' : 'Bùa Xanh') : c.name.replace(' (Địch)', '')} hồi ${fmtClock(c.respawnAt)}`);
+          }
+        });
+        // Reveal Red Jungler if inside/near this quadrant
+        const rJgl = L.units.find(u => u.side === 'red' && u.idx === 1 && u.alive);
+        const spottedJgl = rJgl && Math.hypot(rJgl.x - sx, rJgl.y - sy) <= 0.28;
+        if (spottedJgl) {
+          rJgl.lastSeenX = rJgl.x; rJgl.lastSeenY = rJgl.y; rJgl.lastSeenSec = L.sec;
+        }
+        // Drop a deep Stealth Ward if Blue has room
+        const bStealthCnt = L.wards.filter(w => w.side === 'blue' && !w.control && w.expiresAt > L.sec).length;
+        if (bStealthCnt < 3) {
+          placeWardAtPoint('blue', 'invade', sx, sy, false, bSup);
+        } else {
+          L.bVision += 4;
+        }
+
+        // 2. Pick-Off Risk Evaluation (Dangerous when checking deep without Blue JGL / Sweep!)
+        const bJglBacking = L.units.some(u => u.side === 'blue' && u.idx === 1 && u.alive && L.laneOrders?.JGL?.mode === 'invade' && L.laneOrders.JGL.target === sQuad);
+        const hasSweep = L.blueSweepBuffUntil > L.sec;
+        const redNearby = L.units.filter(u => u.side === 'red' && u.alive && (u.idx === 1 || u.idx === 2 || (sQuad === 'top' ? u.idx === 0 : u.idx >= 3)));
+        let catchRisk = 0.34;
+        if (spottedJgl) catchRisk += 0.16;
+        if (hasWardInZone('red', 'defense')) catchRisk += 0.10;
+        if (bJglBacking) catchRisk -= 0.18;
+        if (hasSweep) catchRisk -= 0.14;
+        catchRisk = clamp(catchRisk, 0.12, 0.65);
+
+        if (redNearby.length && Math.random() < catchRisk) {
+          const killer = (spottedJgl ? rJgl : redNearby[0]);
+          const collapse = redNearby.slice(0, 2);
+          L.fx.push({ type: 'ring', x: sx, y: sy, r: 5, maxR: 26, color: '#E84057', a: 1 });
+          if (bSup.spellCd[0] <= 0 && Math.random() < 0.34) {
+            bSup.spellCd[0] = 240;
+            addLiveLog(`⚠️ ${bSup.p.name} check ${quadLbl} địch bị ${killer.p.name} phát hiện — phải Tốc Biến thoát chết (đã kịp lộ thông tin bãi quái)!`, '#F97316');
+          } else {
+            const fb = killUnit(bSup, killer, collapse, sx, sy);
+            killer.dmg += 620;
+            spendCombatCooldowns(collapse, [bSup], 0.35);
+            addLiveLog(`${fb ? '🩸 CHIẾN CÔNG ĐẦU! ' : ''}⚠️ BỊ BẮT LẺ KHI CHECK RỪNG! ${bSup.p.name} xâm nhập ${quadLbl} địch bị ${killer.p.name} (${M.red.short}) phục kích hạ gục!`, '#E84057');
+          }
+        } else {
+          const intelParts = [];
+          if (aliveNames.length) intelParts.push(`Còn: ${aliveNames.slice(0, 2).join(', ')}`);
+          if (timerNotes.length) intelParts.push(`⏱️ ${timerNotes.slice(0, 2).join(', ')}`);
+          if (spottedJgl) intelParts.push(`lộ Rừng địch ${rJgl.p.name}!`);
+          addLiveLog(`🕵️ ${bSup.p.name} check sâu ${quadLbl} địch an toàn — ${intelParts.join(' • ') || 'đã cập nhật tầm nhìn rừng địch'}!`, '#38BDF8');
         }
       }
     }
@@ -11860,6 +12127,63 @@ function drawLiveRift() {
       fctx.globalCompositeOperation = 'source-over';
       ctx.drawImage(_fogCanvas, 0, 0);
     }
+  }
+
+  // 3.6 Jungle Camp Dots (12 Camps — Larger Red & Blue Buff Dots + Tracked Enemy Respawn Timers!)
+  if (L.jungleCamps && L.jungleCamps.length) {
+    const smallR = Math.max(3.6, w * 0.0085);
+    const buffR = Math.max(6.2, w * 0.0145);
+    L.jungleCamps.forEach(camp => {
+      const cx = camp.x * w, cy = camp.y * h;
+      const inSpec = !L.fogOfWar || camp.side === 'blue';
+      const showAlive = inSpec ? camp.alive : camp.knownAlive;
+      const showRespawnAt = inSpec ? camp.respawnAt : camp.knownRespawnAt;
+      const isVisibleNow = camp.side === 'blue' || !L.fogOfWar || isPointVisibleToBlue(camp.x, camp.y, visSources);
+
+      if (showAlive) {
+        const r = camp.isBuff ? buffR : smallR;
+        ctx.save();
+        ctx.globalAlpha = isVisibleNow ? 0.96 : 0.62;
+        if (camp.isBuff) {
+          // Larger glowing dot for Red Buff & Blue Buff
+          const outerCol = camp.buffType === 'red' ? 'rgba(239, 68, 68, 0.38)' : 'rgba(59, 130, 246, 0.40)';
+          const fillCol = camp.buffType === 'red' ? '#EF4444' : '#3B82F6';
+          const coreCol = camp.buffType === 'red' ? '#FDBA74' : '#BAE6FD';
+          ctx.fillStyle = outerCol;
+          ctx.beginPath(); ctx.arc(cx, cy, r + 3.2, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = fillCol;
+          ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#050b14'; ctx.lineWidth = 1.6;
+          ctx.stroke();
+          ctx.fillStyle = coreCol;
+          ctx.beginPath(); ctx.arc(cx - r * 0.22, cy - r * 0.22, r * 0.34, 0, Math.PI * 2); ctx.fill();
+        } else {
+          // Standard golden-amber dot for small jungle camps
+          ctx.fillStyle = '#FBBF24';
+          ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#050b14'; ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else if (showRespawnAt > L.sec) {
+        // Tracked respawn countdown pill (especially useful for stolen/scouted enemy camps!)
+        const leftSec = Math.max(0, Math.ceil(showRespawnAt - L.sec));
+        const soon = leftSec <= 20;
+        const tTxt = fmtTimer(leftSec);
+        ctx.save();
+        ctx.font = camp.isBuff ? 'bold 9.5px Consolas, monospace' : 'bold 8.5px Consolas, monospace';
+        const tw = Math.max(24, ctx.measureText(tTxt).width + 6);
+        const th = camp.isBuff ? 13 : 11;
+        ctx.fillStyle = soon ? 'rgba(120, 53, 15, 0.92)' : 'rgba(5, 11, 20, 0.85)';
+        ctx.strokeStyle = soon ? '#FACC15' : (camp.isBuff ? (camp.buffType === 'red' ? '#F87171' : '#60A5FA') : 'rgba(251, 191, 36, 0.55)');
+        ctx.lineWidth = soon ? 1.4 : 1;
+        ctx.beginPath(); ctx.roundRect(cx - tw / 2, cy - th / 2, tw, th, 3); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = soon ? '#FEF08A' : (camp.isBuff ? '#F8FAFC' : '#FDE68A');
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(tTxt, cx, cy + 0.5);
+        ctx.restore();
+      }
+    });
   }
 
   // 3.8 Draw Ward Beacons + Active Oracle Sweeper Radar Pulses!
