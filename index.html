@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>LMHT ESPORTS MANAGER: GLOBAL DYNASTY PRO</title>
 <meta name="description" content="Manage your League of Legends esports team, draft rosters, run scrims, and compete for global championships.">
 <meta property="og:title" content="LMHT Esports Manager: Global Dynasty Pro">
@@ -30,6 +30,10 @@
     --radius: 10px;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    max-width: 100%;
+    overflow-x: clip;
+  }
   body {
     background: var(--bg-main);
     color: var(--text-main);
@@ -37,7 +41,6 @@
     font-size: 13px;
     line-height: 1.45;
     min-height: 100vh;
-    overflow-x: hidden;
   }
   ::-webkit-scrollbar { width: 6px; height: 6px; }
   ::-webkit-scrollbar-track { background: var(--bg-deep); }
@@ -140,10 +143,16 @@
 
   /* Grid helpers */
   .grid { display: grid; gap: 12px; }
-  .grid-2 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
-  .grid-3 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-  .grid-4 { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
-  .grid-5 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .grid > * { min-width: 0; }
+  .panel, .panel-cyan, .card { min-width: 0; max-width: 100%; }
+  .table-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .grid-2 { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+  .grid-3 { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
+  .grid-4 { grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); }
+  .grid-5 { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
+  .split-grid-wide { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  .split-grid-intl { grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr); gap: 14px; align-items: start; }
+  .split-grid-worlds { grid-template-columns: 320px minmax(0, 1fr); gap: 14px; align-items: start; }
 
   /* Layout */
   .topbar {
@@ -197,7 +206,7 @@
   /* Inputs & Selects */
   input[type="text"], input[type="number"], select {
     background: #060e1c; color: var(--text-main); border: 1px solid var(--border-gold);
-    border-radius: 6px; padding: 6px 10px; font-size: 12px; outline: none;
+    border-radius: 6px; padding: 6px 10px; font-size: 12px; outline: none; max-width: 100%;
   }
   input:focus, select:focus { border-color: var(--cyan); }
 
@@ -493,15 +502,49 @@
     .draft-layout-grid { grid-template-columns: minmax(0, 1fr); }
   }
 
+  @media (max-width: 960px) {
+    .split-grid-wide, .split-grid-intl, .split-grid-worlds { grid-template-columns: minmax(0, 1fr); }
+  }
+
   @media (max-width: 900px) {
-    .app-body { flex-direction: column; padding: 10px; }
-    .sidebar { width: 100%; flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
-    .nav-item { white-space: nowrap; }
+    .app-body { flex-direction: column; padding: 10px 10px calc(22px + env(safe-area-inset-bottom)); gap: 10px; }
+    .sidebar {
+      width: 100%; flex-direction: row; overflow-x: auto; -webkit-overflow-scrolling: touch;
+      gap: 6px; padding: 2px 0 6px; scrollbar-width: none;
+    }
+    .sidebar::-webkit-scrollbar { display: none; }
+    .nav-item {
+      white-space: nowrap; flex-shrink: 0; padding: 8px 11px; font-size: 11.5px;
+      background: rgba(12, 24, 46, 0.82); border-color: rgba(200, 170, 110, 0.22);
+    }
+    .nav-item.active { box-shadow: inset 0 -2px 0 var(--gold); }
   }
 
   @media (max-width: 768px) {
-    .match-fullscreen { padding: 8px; }
-    .modal-box { padding: 12px; max-height: 94vh; }
+    body { font-size: 12.5px; }
+    .topbar {
+      position: static; padding: 9px 10px; gap: 7px;
+      flex-direction: column; align-items: stretch;
+    }
+    .topbar-brand { width: 100%; min-width: 0; gap: 8px !important; }
+    .topbar-brand > div:last-child { min-width: 0; flex: 1; }
+    .topbar-resources {
+      display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 5px !important; width: 100%;
+    }
+    .topbar-resources .card { padding: 4px 5px !important; justify-content: center; gap: 3px !important; font-size: 11px; }
+    .topbar-actions { width: 100%; justify-content: space-between; gap: 6px !important; }
+    .topbar-actions #btnAdvanceWeek { flex: 1; min-width: 0; font-size: 11.5px; padding: 7px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .panel, .panel-cyan { padding: 10px; }
+    .card { padding: 8px; }
+    th { padding: 6px 5px; font-size: 10px; }
+    td { padding: 6px 5px; font-size: 11px; }
+    .matchup-vs-card { flex-direction: column; gap: 10px; text-align: center; }
+
+    .match-fullscreen { padding: 8px 8px calc(22px + env(safe-area-inset-bottom)); }
+    .overlay { padding: 8px 8px calc(16px + env(safe-area-inset-bottom)); align-items: flex-start; }
+    .modal-box { padding: 12px; max-height: 92vh; }
     .rift-wrap { max-width: 100% !important; width: 100%; }
     .bc-hud-main { min-height: 44px; }
     .bc-side { padding: 4px 6px; gap: 5px; min-height: 44px; }
@@ -549,8 +592,12 @@
     .bc-spell-box { width: 18px; height: 18px; }
     .bc-ult-pill { height: 18px; width: 20px; }
 
+    .grid-2, .grid-3 { grid-template-columns: minmax(0, 1fr); }
+    .grid-4, .grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     #draftChampGrid.grid-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .grid-2 { grid-template-columns: minmax(0, 1fr); }
+    .cc-step-btn { flex: 1 1 100%; font-size: 11.5px; padding: 8px 10px; }
+    #startScreen { padding: 14px 10px calc(22px + env(safe-area-inset-bottom)) !important; }
+    #startScreen h1 { font-size: 24px !important; }
   }
 </style>
 </head>
@@ -594,10 +641,10 @@
 <!-- ==================== 2. MAIN APP ==================== -->
 <div id="mainApp" class="hidden flex-col" style="min-height:100vh;">
   <header class="topbar">
-    <div class="flex items-center gap-3">
+    <div class="flex items-center gap-3 topbar-brand">
       <div id="topLogo" class="asset-box asset-md">T1</div>
       <div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <strong id="topTeamName" class="font-title" style="font-size:16px;">T1</strong>
           <span id="topRegionTag" class="badge tier-A">LCK</span>
           <span id="topPatchTag" class="badge tier-S" style="cursor:pointer;" onclick="openPatchNotesModal()">Patch 26.1</span>
@@ -610,7 +657,7 @@
       </div>
     </div>
 
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2 topbar-resources">
       <div class="card flex items-center gap-2" style="padding:5px 10px;">
         <span class="text-gold">💰</span><span id="resBudget" class="font-num text-gold-bright">$2.50M</span>
       </div>
@@ -625,7 +672,7 @@
       </div>
     </div>
 
-    <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2 topbar-actions">
       <button class="btn btn-sm btn-ghost" onclick="openPatchNotesModal()" title="Xem Ghi chú Bản vá">📜 Patch</button>
       <button class="btn btn-sm btn-ghost" onclick="saveGame(true)" title="Lưu tiến trình">💾</button>
       <button class="btn btn-sm btn-ghost" onclick="confirmReset()" title="Chơi mới">🔄</button>
@@ -5526,7 +5573,7 @@ function renderCalendar(el) {
       </div>
     </div>
 
-    <div class="grid" style="grid-template-columns:1.45fr 1fr;gap:14px;align-items:start;">
+    <div class="grid split-grid-wide">
       <div class="panel">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <h3 class="font-title text-gold">Lịch Thi Đấu & Mốc Sự Kiện Chi Tiết</h3>
@@ -5541,7 +5588,7 @@ function renderCalendar(el) {
             ].map(([k, lbl]) => `<button class="btn btn-sm ${calendarPhaseFilter === k ? 'btn-cyan' : 'btn-ghost'}" onclick="calendarPhaseFilter='${k}';switchTab('calendar')">${lbl}</button>`).join('')}
           </div>
         </div>
-        <div style="max-height:540px;overflow-y:auto;">
+        <div class="table-scroll" style="max-height:540px;overflow-y:auto;">
           <table>
             <thead>
               <tr>
@@ -5568,7 +5615,7 @@ function renderCalendar(el) {
                 if (item.isTransfer) {
                   oppHtml = '<span style="color:#4ADE80;font-weight:600;font-size:11px;">🟢 Thị Trường Mở Cửa</span>';
                 } else if (item.opp) {
-                  oppHtml = `<div class="flex items-center gap-1" style="white-space:nowrap;">${renderAsset('teams', item.opp.id, item.opp.short, item.opp.color, 'asset-xs')}<span style="font-size:11.5px;">vs <b>${item.opp.short}</b></span> <span class="badge tier-B" style="font-size:9.5px;padding:1px 5px;">${item.format}</span></div>`;
+                  oppHtml = `<div class="flex items-center gap-1 scout-link" style="white-space:nowrap;" onclick="openTeamScoutModal('${item.opp.id}')" title="Do thám đội hình & tướng tủ ${escHtml(item.opp.name)}">${renderAsset('teams', item.opp.id, item.opp.short, item.opp.color, 'asset-xs')}<span style="font-size:11.5px;">vs <b>${item.opp.short}</b></span> <span class="badge tier-B" style="font-size:9.5px;padding:1px 5px;">${item.format}</span></div>`;
                 } else if (item.isIntl) {
                   oppHtml = `<span class="text-cyan" style="font-size:11px;">Hạt giống Quốc Tế (${item.format})</span>`;
                 }
@@ -5603,26 +5650,28 @@ function renderCalendar(el) {
 
       <div class="flex-col gap-3">
         <div class="panel">
-          <div class="flex items-center justify-between mb-2">
+          <div class="flex flex-wrap items-center justify-between gap-1 mb-2">
             <h3 class="font-title text-gold">🏆 Cuộc Đua MVP Mùa Giải ${G.season}</h3>
             <span class="text-muted" style="font-size:10.5px;">Trao đầu Tháng 12 (W45)</span>
           </div>
-          <table>
-            <thead><tr><th>#</th><th>Tuyển Thủ</th><th>CLB</th><th class="text-center">MVP</th><th class="text-right">Điểm</th></tr></thead>
-            <tbody>
-              ${mvpRace.map((x, i) => {
-                const isMine = x.team.id === team.id;
-                const aw = x.p.awards || {};
-                return `<tr style="${isMine ? 'background:rgba(10,200,185,0.14);font-weight:700;' : ''}">
-                  <td class="font-num ${i === 0 ? 'text-gold' : 'text-muted'}">${i === 0 ? '👑' : i + 1}</td>
-                  <td><b>${x.p.name}</b> <span class="text-muted" style="font-size:10px;">(${x.p.role} • ${x.p.ovr})</span></td>
-                  <td><span class="badge tier-B">${x.team.short}</span></td>
-                  <td class="text-center font-num text-cyan" style="font-size:11px;">${aw.gameMvp || 0}G/${aw.seriesMvp || 0}S</td>
-                  <td class="text-right font-num text-gold">${Math.round(x.pts)}</td>
-                </tr>`;
-              }).join('')}
-            </tbody>
-          </table>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>#</th><th>Tuyển Thủ</th><th>CLB</th><th class="text-center">MVP</th><th class="text-right">Điểm</th></tr></thead>
+              <tbody>
+                ${mvpRace.map((x, i) => {
+                  const isMine = x.team.id === team.id;
+                  const aw = x.p.awards || {};
+                  return `<tr style="${isMine ? 'background:rgba(10,200,185,0.14);font-weight:700;' : ''}cursor:pointer;" onclick="openTeamScoutModal('${x.team.id}')" title="Do thám đội hình ${escHtml(x.team.name)}">
+                    <td class="font-num ${i === 0 ? 'text-gold' : 'text-muted'}">${i === 0 ? '👑' : i + 1}</td>
+                    <td><b>${x.p.name}</b> <span class="text-muted" style="font-size:10px;">(${x.p.role} • ${x.p.ovr})</span></td>
+                    <td><span class="badge tier-B">${x.team.short}</span></td>
+                    <td class="text-center font-num text-cyan" style="font-size:11px;">${aw.gameMvp || 0}G/${aw.seriesMvp || 0}S</td>
+                    <td class="text-right font-num text-gold">${Math.round(x.pts)}</td>
+                  </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
           ${(G.splitMvps || []).length ? `
             <div class="mt-2 pt-2" style="border-top:1px solid rgba(200,170,110,0.18);font-size:11px;">
               <b class="text-gold">⚡ Split MVP Đã Trao:</b>
@@ -5717,7 +5766,7 @@ function renderDashboard(el) {
         ${nextM ? (() => {
           const opp = getTeam(nextM.oppId);
           return `
-          <div class="card flex items-center justify-between" style="padding:14px;">
+          <div class="card flex items-center justify-between matchup-vs-card" style="padding:14px;">
             <div class="text-center">
               <div class="flex justify-center">${renderAsset('teams', team.id, team.short, team.color, 'asset-lg')}</div>
               <div class="mt-1"><b>${escHtml(team.name)}</b></div>
@@ -5742,14 +5791,14 @@ function renderDashboard(el) {
             <p class="text-muted mt-1">${winOpen ? tw.desc : 'Đội bạn không tham dự giải quốc tế tuần này — bấm Qua Tuần để nhận thưởng Bootcamp (+1 MEC/MAC & +350 TP)!'}</p>
           </div>`}
       </div>
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <span class="text-muted" style="font-size:11.5px;">💡 Còn <b>${G.ap} AP</b> huấn luyện tuần này • Ngoại binh: <b>${countImports(team)}/2</b> • Huyền thoại: <b>${countLegends(team)}/2</b></span>
         <button class="btn btn-cyan" onclick="handleAdvanceAction()">${nextM ? (isPromo ? '🔥 Đấu Thăng Hạng BO5' : '⚔️ Vào Trận Ngay') : '⏩ Qua Tuần'}</button>
       </div>
     </div>
 
     <div class="panel">
-      <div class="flex items-center justify-between mb-2">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
         <div>
           <h3 class="font-title text-gold">BXH ${G.playerRegion} — ${getRegionSplitMeta(G.playerRegion, curSplit).name} (${standings.length} Đội)</h3>
           <div class="text-muted" style="font-size:10px;">${regFmt.totalRounds} vòng • ${getRegionWorldsSeeds(G.playerRegion)} suất CKTG • Bấm tên đội để do thám</div>
@@ -5759,7 +5808,7 @@ function renderDashboard(el) {
           <button class="btn btn-sm btn-ghost" onclick="leagueSubTab='standings';leagueViewTarget=G.playerRegion;switchTab('league')">🏆 Bảng & PO →</button>
         </div>
       </div>
-      <div style="max-height:305px;overflow-y:auto;">
+      <div class="table-scroll" style="max-height:305px;overflow-y:auto;">
         <table>
           <thead><tr><th>#</th><th>Đội Tuyển</th><th class="text-center">W-L</th><th class="text-center">+/-</th><th class="text-right">OVR</th></tr></thead>
           <tbody>
@@ -7012,25 +7061,27 @@ function renderInternationalLeagueView(type) {
           </div>
           <span class="badge ${br ? (br.status === 'finished' ? 'tag-legend' : 'tier-S') : 'tier-B'}">${br ? (br.status === 'finished' ? '✅ Đã kết thúc' : '🔥 Đang diễn ra') : '📊 Dự kiến (Chốt sau Tuần 9)'}</span>
         </div>
-        <div class="grid" style="grid-template-columns:1fr 1.55fr;gap:14px;align-items:start;">
+        <div class="grid split-grid-intl">
           <div class="card">
             <h4 class="font-title text-gold mb-2">BXH Vòng Bảng (${data.teams.length} Đội — Top 4 vào Bán Kết)</h4>
-            <table>
-              <thead><tr><th>#</th><th>Đội</th><th>KV</th><th class="text-center">W-L</th><th class="text-right">+/-</th></tr></thead>
-              <tbody>
-                ${data.teams.map((x, i) => {
-                  const t = getTeam(x.teamId);
-                  if (!t) return '';
-                  return `<tr class="${i === 3 ? 'standings-cutline-po' : ''}" style="${t.id === G.playerTeamId ? 'background:rgba(10,200,185,0.14);font-weight:700;' : ''}">
-                    <td class="font-num ${i < 4 ? 'text-cyan' : 'text-red'}">${i + 1}</td>
-                    <td><div class="flex items-center gap-1">${renderAsset('teams', t.id, t.short, t.color, 'asset-xs')}<span>${t.short}</span></div></td>
-                    <td><span class="badge tier-B" style="font-size:9.5px;">${x.region}${x.seed ? ' #' + x.seed : ''}</span></td>
-                    <td class="text-center font-num">${x.w}-${x.l}</td>
-                    <td class="text-right font-num">${x.diff > 0 ? '+' + x.diff : x.diff}</td>
-                  </tr>`;
-                }).join('')}
-              </tbody>
-            </table>
+            <div class="table-scroll">
+              <table>
+                <thead><tr><th>#</th><th>Đội</th><th>KV</th><th class="text-center">W-L</th><th class="text-right">+/-</th></tr></thead>
+                <tbody>
+                  ${data.teams.map((x, i) => {
+                    const t = getTeam(x.teamId);
+                    if (!t) return '';
+                    return `<tr class="${i === 3 ? 'standings-cutline-po' : ''}" style="${t.id === G.playerTeamId ? 'background:rgba(10,200,185,0.14);font-weight:700;' : ''}cursor:pointer;" onclick="openTeamScoutModal('${t.id}')" title="Do thám đội hình ${escHtml(t.name)}">
+                      <td class="font-num ${i < 4 ? 'text-cyan' : 'text-red'}">${i + 1}</td>
+                      <td><div class="flex items-center gap-1">${renderAsset('teams', t.id, t.short, t.color, 'asset-xs')}<span class="scout-link">${t.short}</span></div></td>
+                      <td><span class="badge tier-B" style="font-size:9.5px;">${x.region}${x.seed ? ' #' + x.seed : ''}</span></td>
+                      <td class="text-center font-num">${x.w}-${x.l}</td>
+                      <td class="text-right font-num">${x.diff > 0 ? '+' + x.diff : x.diff}</td>
+                    </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
           </div>
           <div class="card" style="background:rgba(5,11,22,0.75);">
             <h4 class="font-title text-gold mb-2">Nhánh Knockout Top 4 (BO5 Full Hard Fearless)</h4>
@@ -7183,7 +7234,7 @@ function renderInternationalLeagueView(type) {
       </div>
 
       <!-- 1. Play-In (5 Teams -> 2 Swiss Slots) + 16-Team Swiss Table -->
-      <div class="grid mb-3" style="grid-template-columns:320px 1fr;gap:14px;align-items:start;">
+      <div class="grid mb-3 split-grid-worlds">
         <div class="card flex-col gap-2">
           <div>
             <div class="text-gold mb-1" style="font-weight:700;font-size:12px;">🔥 Vòng Khởi Động Play-In (5 Đội → 2 Vé Swiss)</div>
@@ -7501,7 +7552,7 @@ function renderLeagueScoutingView() {
           <h3 class="font-title text-gold-bright">🔍 Trung Tâm Do Thám Đội Hình & Tướng Tủ (${list.length}/${G.teams.length} Đội)</h3>
           <div class="text-muted" style="font-size:11.5px;">Xem đội hình chính, dự bị, HLV, lối chơi và danh sách tướng tủ cần cấm của mọi đội tuyển trên toàn thế giới.</div>
         </div>
-        <input type="text" style="min-width:240px;" placeholder="Tìm tên đội, tuyển thủ hoặc tướng tủ..." value="${escHtml(scoutSearchQuery)}" oninput="scoutSearchQuery=this.value;const b=$('scoutTeamsGrid');if(b){b.innerHTML=renderScoutCardsHtml();}">
+        <input type="text" style="flex:1;min-width:180px;max-width:340px;" placeholder="Tìm tên đội, tuyển thủ hoặc tướng tủ..." value="${escHtml(scoutSearchQuery)}" oninput="scoutSearchQuery=this.value;const b=$('scoutTeamsGrid');if(b){b.innerHTML=renderScoutCardsHtml();}">
       </div>
       <div class="flex flex-wrap gap-1">
         <button class="btn btn-sm ${scoutRegionFilter === 'ALL' ? 'btn-cyan' : 'btn-ghost'}" onclick="scoutRegionFilter='ALL';switchTab('league')">🌍 Tất Cả (${G.teams.length})</button>
@@ -7745,19 +7796,21 @@ function renderLeague(el) {
     <div class="grid grid-2">
       <div class="panel">
         <h3 class="font-title text-gold mb-2">Global Power Rankings (Top 20 / ${G.teams.length} Đội)</h3>
-        <table>
-          <thead><tr><th>#</th><th>Đội</th><th>Khu Vực</th><th class="text-right">OVR</th></tr></thead>
-          <tbody>
-            ${globalRank.slice(0, 20).map((t, i) => `
-              <tr style="${t.id === G.playerTeamId ? 'background:rgba(10,200,185,0.15);font-weight:700;' : ''}cursor:pointer;" onclick="openTeamScoutModal('${t.id}')" title="Do thám đội hình & tướng tủ ${escHtml(t.name)}">
-                <td class="font-num">${i + 1}</td>
-                <td><div class="flex items-center gap-2">${renderAsset('teams', t.id, t.short, t.color, 'asset-sm')}<span class="scout-link">${escHtml(t.name)}</span></div></td>
-                <td><span class="badge tier-A">${t.region}</span></td>
-                <td class="text-right font-num text-gold">${calcTeamOvr(t)}</td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>#</th><th>Đội</th><th>Khu Vực</th><th class="text-right">OVR</th></tr></thead>
+            <tbody>
+              ${globalRank.slice(0, 20).map((t, i) => `
+                <tr style="${t.id === G.playerTeamId ? 'background:rgba(10,200,185,0.15);font-weight:700;' : ''}cursor:pointer;" onclick="openTeamScoutModal('${t.id}')" title="Do thám đội hình & tướng tủ ${escHtml(t.name)}">
+                  <td class="font-num">${i + 1}</td>
+                  <td><div class="flex items-center gap-2">${renderAsset('teams', t.id, t.short, t.color, 'asset-sm')}<span class="scout-link">${escHtml(t.name)}</span></div></td>
+                  <td><span class="badge tier-A">${t.region}</span></td>
+                  <td class="text-right font-num text-gold">${calcTeamOvr(t)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
       </div>
       <div class="panel flex-col gap-3">
         <div>
