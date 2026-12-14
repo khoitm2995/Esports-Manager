@@ -496,6 +496,59 @@
   .scout-champ-chip.is-ban { opacity: 0.48; text-decoration: line-through; border-color: rgba(232,64,87,0.5); }
   .scout-champ-chip img { width: 16px; height: 16px; border-radius: 3px; object-fit: cover; flex-shrink: 0; }
 
+  /* Per-Lane Tactical Directives & Key Moment Sub-Selector */
+  .lane-orders-box {
+    display: flex; flex-direction: column; gap: 5px;
+    background: rgba(6, 13, 25, 0.72); border: 1px solid rgba(200,170,110,0.22);
+    border-radius: 6px; padding: 7px 8px; margin: 6px 0;
+  }
+  .lane-order-row {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+    padding: 4px 5px; border-radius: 5px;
+    background: rgba(15, 25, 45, 0.62); border: 1px solid rgba(148,163,184,0.12);
+    font-size: 10.5px;
+  }
+  .lane-order-role {
+    display: inline-flex; align-items: center; gap: 4px;
+    min-width: 78px; font-weight: 800; color: #F0E6D2; font-size: 10.5px;
+    flex-shrink: 0;
+  }
+  .lane-order-role .role-tag {
+    display: inline-block; min-width: 28px; text-align: center;
+    padding: 1px 4px; border-radius: 3px; font-size: 9.5px; font-weight: 900;
+    background: rgba(200,170,110,0.16); color: var(--gold-bright); border: 1px solid rgba(200,170,110,0.35);
+  }
+  .lane-order-btns { display: flex; flex-wrap: wrap; gap: 3px; flex: 1; min-width: 0; }
+  .lane-order-btn {
+    padding: 2px 6px; font-size: 10px; font-weight: 700; border-radius: 4px;
+    border: 1px solid rgba(148,163,184,0.24); background: rgba(11, 22, 42, 0.85);
+    color: #CBD5E1; cursor: pointer; transition: 0.12s; line-height: 1.3;
+  }
+  .lane-order-btn:hover { border-color: rgba(10,200,185,0.6); color: #fff; }
+  .lane-order-btn.active {
+    background: linear-gradient(180deg, rgba(10,200,185,0.28), rgba(8,56,74,0.9));
+    border-color: var(--cyan); color: #fff; box-shadow: 0 0 8px rgba(10,200,185,0.28);
+  }
+  .lane-target-bar {
+    width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+    margin-top: 2px; padding: 3px 6px; border-radius: 4px;
+    background: rgba(10, 200, 185, 0.09); border: 1px dashed rgba(10,200,185,0.4);
+    font-size: 10px;
+  }
+  .lane-target-btn {
+    padding: 1px 7px; font-size: 10px; font-weight: 800; border-radius: 4px;
+    border: 1px solid rgba(200,170,110,0.35); background: rgba(9,20,40,0.9);
+    color: #E2E8F0; cursor: pointer; transition: 0.12s;
+  }
+  .lane-target-btn.active {
+    background: rgba(245,158,11,0.28); border-color: #F59E0B; color: #FEF08A;
+  }
+  .km-actions-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 6px; }
+  .km-sub-box {
+    background: rgba(6, 16, 34, 0.88); border: 1px solid rgba(245,158,11,0.5);
+    border-radius: 6px; padding: 7px 8px;
+  }
+
   @media (max-width: 1120px) {
     .bc-hud { min-width: 0; width: 100%; }
     .live-match-grid { grid-template-columns: minmax(0, 1fr); }
@@ -596,6 +649,9 @@
     .grid-4, .grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     #draftChampGrid.grid-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .cc-step-btn { flex: 1 1 100%; font-size: 11.5px; padding: 8px 10px; }
+    .lane-order-role { min-width: 100%; margin-bottom: 2px; }
+    .lane-order-btn { font-size: 10px; padding: 3px 6px; }
+    .km-actions-grid { grid-template-columns: minmax(0, 1fr); }
     #startScreen { padding: 14px 10px calc(22px + env(safe-area-inset-bottom)) !important; }
     #startScreen h1 { font-size: 24px !important; }
   }
@@ -9204,6 +9260,14 @@ function startLiveRiftGame() {
     visionZone: 'dragon',
     focusLane: 'AUTO', // AUTO | top | mid | bot | invade | farm | camp_top_river | camp_bot_river
     roamLanes: [], // subset of ['top', 'mid', 'bot'] — cross-map gank assist & TP ganks
+    laneOrders: {
+      TOP: { mode: 'farm', target: 'mid' },
+      JGL: { mode: 'gank', target: 'mid' },
+      MID: { mode: 'farm', target: 'bot' },
+      ADC: { mode: 'farm', target: 'mid' },
+      SUP: { mode: 'protect', target: 'mid' }
+    },
+    laneTpPlayCd: { TOP: 0, MID: 0 },
     buildCdUntil: 0,
     energy: 55, maxEnergy,
     analysis,
@@ -9346,9 +9410,170 @@ function changeLiveBuildPlan(plan) {
   updateControlButtons();
 }
 
+const LANE_ORDER_DEFS = {
+  TOP: {
+    idx: 0, ownLane: 'top', label: 'TOP',
+    modes: [
+      { id: 'farm', icon: '🛡️', label: 'Farm Hòa', tip: '+12% CS/vàng TOP, giảm nguy cơ bị gank' },
+      { id: 'aggro', icon: '🔥', label: 'Hổ Báo', tip: 'Ép solo 1v1 TOP (+tỉ lệ Solo Kill, dễ bị Rừng địch gank)' },
+      { id: 'push', icon: '🏰', label: 'Đẩy Đường', tip: 'Đẩy cao sóng lính & tăng +35% sát thương trụ TOP' },
+      { id: 'gank', icon: '⚔️', label: 'Gank Lane', targets: ['mid', 'bot'], targetLabel: 'Chọn đường đảo gank:', tip: 'Rời TOP đi bộ đảo gank đường chỉ định (mất bớt CS/thế lính TOP)' },
+      { id: 'tele', icon: '🌀', label: 'Tele Lane', targets: ['mid', 'bot'], targetLabel: 'Chọn đường Dịch Chuyển:', tip: 'Dùng Dịch Chuyển (hoặc bọc hậu nhanh) xuống đường chỉ định tạo pha hơn người!' }
+    ]
+  },
+  JGL: {
+    idx: 1, ownLane: 'jgl', label: 'JGL',
+    modes: [
+      { id: 'farm', icon: '⚡', label: 'Power Farm', tip: '+24% CS/XP/vàng Rừng, ít gank sớm' },
+      { id: 'gank', icon: '🎯', label: 'Gank Đường', targets: ['top', 'mid', 'bot'], targetLabel: 'Ưu tiên gank đường:', tip: 'Tập trung vòng rừng & gank liên tục đường đã chọn' },
+      { id: 'invade', icon: '🗡️', label: 'Cướp Rừng', tip: 'Tràn sang rừng địch cướp bãi & ép solo Rừng' },
+      { id: 'counter', icon: '🛡️', label: 'Phản Gank', targets: ['top', 'mid', 'bot'], targetLabel: 'Canh phản gank đường:', tip: 'Áp sát bảo kê đường chỉ định, chặn gank & phản công lấy mạng địch' },
+      { id: 'obj', icon: '🐉', label: 'Kiểm Soát Mục Tiêu', tip: 'Ưu tiên kiểm soát sông, +lực tranh chấp Rồng/Sâu/Baron' }
+    ]
+  },
+  MID: {
+    idx: 2, ownLane: 'mid', label: 'MID',
+    modes: [
+      { id: 'farm', icon: '🛡️', label: 'Farm Hòa', tip: 'Giữ đường giữa an toàn, tối ưu CS & ngưỡng đồ' },
+      { id: 'aggro', icon: '🔥', label: 'Hổ Báo', tip: 'Ép trao đổi 1v1 đường giữa, tăng tỉ lệ Solo Kill' },
+      { id: 'push', icon: '🏰', label: 'Đẩy Đường', tip: 'Dọn lính nhanh ép trụ MID & mở khoảng trống kiểm soát sông' },
+      { id: 'roam', icon: '⚔️', label: 'Đảo Gank', targets: ['top', 'bot'], targetLabel: 'Chọn cánh đảo gank:', tip: 'Đảo lên TOP hoặc xuống BOT phối hợp cùng Rừng bắt lẻ' },
+      { id: 'tele', icon: '🌀', label: 'Tele Lane', targets: ['top', 'bot'], targetLabel: 'Chọn cánh Dịch Chuyển:', tip: 'Dùng Dịch Chuyển hỗ trợ cánh chỉ định áp đảo quân số!' }
+    ]
+  },
+  ADC: {
+    idx: 3, ownLane: 'bot', label: 'ADC',
+    modes: [
+      { id: 'farm', icon: '🛡️', label: 'Farm Scale', tip: '+14% CS/vàng BOT, ưu tiên giữ mạng & lên đồ gánh đội' },
+      { id: 'aggro', icon: '🔥', label: 'Hổ Báo', tip: 'Chơi áp đảo 2v2 đường dưới, tăng tỉ lệ ăn mạng BOT' },
+      { id: 'push', icon: '🏰', label: 'Đẩy Trụ Bot', tip: 'Đẩy lính liên tục cấu giáp trụ & ép trụ đường dưới (+32% ST trụ)' },
+      { id: 'rotate', icon: '🔄', label: 'Đảo Đẩy Trụ', targets: ['mid', 'top'], targetLabel: 'Chọn đường đảo ép trụ:', tip: 'Đảo sang MID hoặc TOP cùng đồng đội dồn sát thương phá trụ!' }
+    ]
+  },
+  SUP: {
+    idx: 4, ownLane: 'bot', label: 'SUP',
+    modes: [
+      { id: 'protect', icon: '🛡️', label: 'Bảo Kê ADC', tip: 'Bám sát ADC (+8% farm ADC, giảm 45% nguy cơ ADC bị gank)' },
+      { id: 'aggro', icon: '🔥', label: 'Mở Combat', tip: 'Chủ động mở giao tranh 2v2 ở BOT, tăng cơ hội hạ gục' },
+      { id: 'roam', icon: '⚔️', label: 'Đảo Gank', targets: ['mid', 'top'], targetLabel: 'Chọn đường đảo gank:', tip: 'Đảo lên MID/TOP phối hợp Rừng bắt lẻ (⚠️ ADC đi lẻ ở BOT)' },
+      { id: 'vision', icon: '👁️', label: 'Kiểm Soát Mắt', tip: 'Tăng tốc độ đi cắm mắt & kiểm soát tầm nhìn vượt trội quanh mục tiêu' }
+    ]
+  }
+};
+
+const LANE_LABEL_MAP = { top: '⬆️ TOP', mid: '🎯 MID', bot: '⬇️ BOT' };
+
+function syncLaneOrdersToLegacy() {
+  const L = M?.live;
+  if (!L || !L.laneOrders) return;
+  const lo = L.laneOrders;
+  // Sync JGL order -> focusLane (preserve camp_top_river / camp_bot_river if manually toggled)
+  if (!String(L.focusLane || '').startsWith('camp_')) {
+    if (lo.JGL.mode === 'gank') L.focusLane = lo.JGL.target || 'mid';
+    else if (lo.JGL.mode === 'invade') L.focusLane = 'invade';
+    else if (lo.JGL.mode === 'farm') L.focusLane = 'farm';
+    else L.focusLane = 'AUTO';
+  }
+  // Sync roaming/TP laners -> roamLanes for synergy with tactical cards & AI
+  const nextRoam = [];
+  if (lo.TOP.mode === 'gank' || lo.TOP.mode === 'tele') nextRoam.push('top');
+  if (lo.MID.mode === 'roam' || lo.MID.mode === 'tele') nextRoam.push('mid');
+  if (lo.SUP.mode === 'roam') nextRoam.push('bot');
+  L.roamLanes = nextRoam;
+}
+
+function setLaneOrder(role, mode) {
+  const L = M?.live;
+  if (!L || !L.laneOrders || !LANE_ORDER_DEFS[role]) return;
+  const def = LANE_ORDER_DEFS[role];
+  const mDef = def.modes.find(x => x.id === mode);
+  if (!mDef) return;
+  const cur = L.laneOrders[role];
+  cur.mode = mode;
+  if (mDef.targets && (!cur.target || !mDef.targets.includes(cur.target))) {
+    cur.target = mDef.targets[0];
+  }
+  // If user switches JGL order directly, clear river camp override
+  if (role === 'JGL' && String(L.focusLane || '').startsWith('camp_')) {
+    L.focusLane = 'AUTO';
+  }
+  syncLaneOrdersToLegacy();
+  const targetTxt = mDef.targets ? ` → ${cur.target.toUpperCase()}` : '';
+  const unit = L.units.find(u => u.side === 'blue' && u.idx === def.idx);
+  const tpNote = (mode === 'tele' && unit && unit.spells[1] !== 'teleport') ? ' (không mang TP → sẽ bọc hậu nhanh)' : '';
+  toast(`${role}: ${mDef.icon} ${mDef.label}${targetTxt}${tpNote}`, '#0AC8B9');
+  updateControlButtons();
+}
+
+function setLaneOrderTarget(role, target) {
+  const L = M?.live;
+  if (!L || !L.laneOrders || !LANE_ORDER_DEFS[role]) return;
+  const def = LANE_ORDER_DEFS[role];
+  const cur = L.laneOrders[role];
+  const mDef = def.modes.find(x => x.id === cur.mode);
+  if (!mDef || !mDef.targets || !mDef.targets.includes(target)) return;
+  cur.target = target;
+  if (role === 'JGL' && String(L.focusLane || '').startsWith('camp_')) {
+    L.focusLane = 'AUTO';
+  }
+  syncLaneOrdersToLegacy();
+  toast(`${role} (${mDef.label}) → mục tiêu đường ${target.toUpperCase()}`, '#FACC15');
+  updateControlButtons();
+}
+
+function renderLaneOrdersPanel() {
+  const mount = $('laneOrdersMount');
+  const L = M?.live;
+  if (!mount || !L || !L.laneOrders) return;
+  const rows = ['TOP', 'JGL', 'MID', 'ADC', 'SUP'].map(role => {
+    const def = LANE_ORDER_DEFS[role];
+    const cur = L.laneOrders[role];
+    const unit = L.units.find(u => u.side === 'blue' && u.idx === def.idx);
+    const activeMode = def.modes.find(x => x.id === cur.mode) || def.modes[0];
+    const hasTp = unit && unit.spells && unit.spells[1] === 'teleport';
+    const tpCd = hasTp ? Math.ceil(unit.spellCd[1] || 0) : -1;
+    const btns = def.modes.map(m => {
+      const isAct = cur.mode === m.id;
+      const tpBadge = (m.id === 'tele' && hasTp) ? (tpCd <= 0 ? ' ✓' : ` (${tpCd}s)`) : '';
+      return `<button class="lane-order-btn ${isAct ? 'active' : ''}" onclick="setLaneOrder('${role}','${m.id}')" title="${m.tip}">${m.icon} ${m.label}${tpBadge}</button>`;
+    }).join('');
+    let targetBar = '';
+    if (activeMode.targets) {
+      const tBtns = activeMode.targets.map(tl =>
+        `<button class="lane-target-btn ${cur.target === tl ? 'active' : ''}" onclick="setLaneOrderTarget('${role}','${tl}')">${LANE_LABEL_MAP[tl]}</button>`
+      ).join('');
+      const extraWarn = (activeMode.id === 'tele' && !hasTp) ? '<span class="text-orange" style="margin-left:auto;font-size:9.5px;">Không có TP (đảo nhanh)</span>' : '';
+      targetBar = `<div class="lane-target-bar"><span class="text-cyan" style="font-weight:700;">↳ ${activeMode.targetLabel}</span>${tBtns}${extraWarn}</div>`;
+    }
+    return `
+      <div class="lane-order-row">
+        <span class="lane-order-role"><span class="role-tag">${role}</span><span class="truncate" style="max-width:52px;" title="${unit ? unit.p.name : role}">${unit ? unit.p.name : role}</span></span>
+        <div class="lane-order-btns">${btns}</div>
+        ${targetBar}
+      </div>`;
+  }).join('');
+  mount.innerHTML = `
+    <div class="lane-orders-box">
+      <div class="flex items-center justify-between gap-2" style="font-size:11px;">
+        <strong class="text-gold">📋 Chỉ Đạo Riêng Từng Đường (5 Vị Trí)</strong>
+        <span class="text-muted" style="font-size:10px;">Chọn lệnh riêng từng vị trí & đường gank/tele</span>
+      </div>
+      ${rows}
+    </div>`;
+}
+
 function setLiveFocus(lane) {
   if (!M || !M.live) return;
   M.live.focusLane = lane;
+  if (M.live.laneOrders) {
+    if (['top', 'mid', 'bot'].includes(lane)) {
+      M.live.laneOrders.JGL = { mode: 'gank', target: lane };
+    } else if (lane === 'invade') {
+      M.live.laneOrders.JGL.mode = 'invade';
+    } else if (lane === 'farm') {
+      M.live.laneOrders.JGL.mode = 'farm';
+    }
+  }
   const lblMap = {
     AUTO: 'Tự động đọc cánh cân bằng',
     top: 'Ưu tiên gank cánh TOP',
@@ -9369,9 +9594,19 @@ function toggleRoamLane(lane) {
   const idx = arr.indexOf(lane);
   if (idx >= 0) {
     arr.splice(idx, 1);
+    if (M.live.laneOrders) {
+      if (lane === 'top') M.live.laneOrders.TOP.mode = 'farm';
+      if (lane === 'mid') M.live.laneOrders.MID.mode = 'farm';
+      if (lane === 'bot') M.live.laneOrders.SUP.mode = 'protect';
+    }
     toast(`🛡️ Đường ${lane.toUpperCase()} quay lại giữ đường & farm chuẩn`, '#94A3B8');
   } else {
     arr.push(lane);
+    if (M.live.laneOrders) {
+      if (lane === 'top') M.live.laneOrders.TOP = { mode: 'gank', target: 'bot' };
+      if (lane === 'mid') M.live.laneOrders.MID = { mode: 'roam', target: 'bot' };
+      if (lane === 'bot') M.live.laneOrders.SUP = { mode: 'roam', target: 'mid' };
+    }
     const desc = lane === 'top'
       ? '⬆️ TOP sẵn sàng Dịch Chuyển/đi bộ xuống BOT/MID gank 4v2-5v2 (⚠️ -CS & hở trụ TOP)'
       : lane === 'mid'
@@ -9385,6 +9620,11 @@ function toggleRoamLane(lane) {
 function clearRoamLanes() {
   if (!M || !M.live) return;
   M.live.roamLanes = [];
+  if (M.live.laneOrders) {
+    if (['gank', 'tele'].includes(M.live.laneOrders.TOP.mode)) M.live.laneOrders.TOP.mode = 'farm';
+    if (['roam', 'tele'].includes(M.live.laneOrders.MID.mode)) M.live.laneOrders.MID.mode = 'farm';
+    if (M.live.laneOrders.SUP.mode === 'roam') M.live.laneOrders.SUP.mode = 'protect';
+  }
   toast('🛡️ Cả 3 đường tập trung giữ lính, tối ưu farm & bảo vệ trụ', '#0AC8B9');
   updateControlButtons();
 }
@@ -9425,6 +9665,7 @@ function updateControlButtons() {
     const b = $(`btnRoam_${rl}`);
     if (b) b.classList.toggle('btn-active-ctrl', L.roamLanes.includes(rl));
   });
+  renderLaneOrdersPanel();
 
   // Live tactical trade-off & mismatch warning bar
   const hint = $('tacticTradeoffHint');
@@ -9459,12 +9700,21 @@ function updateControlButtons() {
     } else if (L.focusLane === 'farm') {
       notes.push('<span class="text-gold">⚡ Powerfarm: +24% CS/Vàng Rừng • ⚠️ Ít gank sớm.</span>');
     }
-    if (L.roamLanes.length) {
-      const lanesTxt = L.roamLanes.map(x => x.toUpperCase()).join('+');
-      notes.push(`<span class="text-cyan">⚡ ${lanesTxt} đảo phụ gank chéo đường</span> <span class="text-red">(⚠️ -CS & hở trụ ${lanesTxt})</span>`);
+    if (L.laneOrders) {
+      const lo = L.laneOrders;
+      if (lo.TOP.mode === 'tele') notes.push(`<span class="text-cyan">🌀 TOP canh Tele xuống ${lo.TOP.target.toUpperCase()}</span>`);
+      else if (lo.TOP.mode === 'gank') notes.push(`<span class="text-cyan">⚔️ TOP đảo gank ${lo.TOP.target.toUpperCase()}</span>`);
+      else if (lo.TOP.mode === 'push') notes.push(`<span class="text-gold">🏰 TOP đẩy trụ áp lực</span>`);
+      if (lo.JGL.mode === 'counter') notes.push(`<span class="text-green">🛡️ JGL phản gank ${lo.JGL.target.toUpperCase()}</span>`);
+      else if (lo.JGL.mode === 'obj') notes.push(`<span class="text-gold">🐉 JGL kiểm soát mục tiêu</span>`);
+      if (lo.MID.mode === 'tele') notes.push(`<span class="text-cyan">🌀 MID canh Tele xuống ${lo.MID.target.toUpperCase()}</span>`);
+      else if (lo.MID.mode === 'roam') notes.push(`<span class="text-cyan">⚔️ MID đảo gank ${lo.MID.target.toUpperCase()}</span>`);
+      if (lo.ADC.mode === 'rotate') notes.push(`<span class="text-gold">🔄 ADC đảo đẩy trụ ${lo.ADC.target.toUpperCase()}</span>`);
+      if (lo.SUP.mode === 'vision') notes.push(`<span class="text-cyan">👁️ SUP ưu tiên cắm mắt liên tục</span>`);
+      else if (lo.SUP.mode === 'roam') notes.push(`<span class="text-orange">⚔️ SUP đảo ${lo.SUP.target.toUpperCase()} (ADC đi lẻ)</span>`);
     }
     if (!notes.length) {
-      notes.push(`<span class="text-muted">🛡️ Cân bằng • Theo dõi chấm xanh <b>Chiêu Cuối R</b> & <b>Dịch Chuyển</b> bên phải để ép giao tranh!</span>`);
+      notes.push(`<span class="text-muted">🛡️ Cân bằng • Chỉnh chiến thuật riêng cho từng vị trí ở bảng trên & theo dõi Chiêu Cuối R!</span>`);
     }
     hint.innerHTML = notes.join(' &nbsp;|&nbsp; ');
   }
@@ -9647,24 +9897,13 @@ function renderLiveMatchShell() {
           </div>
 
           <div class="flex flex-wrap items-center gap-1 mb-1" style="font-size:11px;">
-            <span class="text-muted" style="min-width:72px;">Hướng Rừng:</span>
-            <button id="btnFl_AUTO" class="btn btn-sm btn-ghost btn-active-ctrl" onclick="setLiveFocus('AUTO')">🤖 Auto</button>
-            <button id="btnFl_top" class="btn btn-sm btn-ghost" onclick="setLiveFocus('top')">⬆️ TOP</button>
-            <button id="btnFl_mid" class="btn btn-sm btn-ghost" onclick="setLiveFocus('mid')">🎯 MID</button>
-            <button id="btnFl_bot" class="btn btn-sm btn-ghost" onclick="setLiveFocus('bot')">⬇️ BOT</button>
-            <button id="btnFl_invade" class="btn btn-sm btn-ghost" onclick="setLiveFocus('invade')">🗡️ Cướp</button>
-            <button id="btnFl_farm" class="btn btn-sm btn-ghost" onclick="setLiveFocus('farm')">⚡ Farm</button>
+            <span class="text-muted" style="min-width:72px;">Rình Sông:</span>
+            <button id="btnFl_AUTO" class="btn btn-sm btn-ghost btn-active-ctrl" onclick="setLiveFocus('AUTO')">🤖 Theo Lệnh JGL</button>
             <button id="btnFl_camp_top_river" class="btn btn-sm btn-ghost" onclick="setLiveFocus('camp_top_river')" title="Rừng núp bụi Sông Trên rình bắt lẻ tướng địch đi cắm mắt">🌊 Canh Sông Trên</button>
             <button id="btnFl_camp_bot_river" class="btn btn-sm btn-ghost" onclick="setLiveFocus('camp_bot_river')" title="Rừng núp bụi Sông Dưới rình bắt lẻ Hỗ Trợ/Rừng địch đi cắm mắt">🌊 Canh Sông Dưới</button>
           </div>
 
-          <div class="flex flex-wrap items-center gap-1 mb-2" style="font-size:11px;">
-            <span class="text-muted" style="min-width:72px;">Phụ Gank:</span>
-            <button id="btnRoam_none" class="btn btn-sm btn-ghost btn-active-ctrl" onclick="clearRoamLanes()">🛡️ Giữ Đường</button>
-            <button id="btnRoam_top" class="btn btn-sm btn-ghost" onclick="toggleRoamLane('top')" title="TOP sẵn sàng TP xuống BOT hoặc đảo phụ MID tạo thế 4v2/5v2">⬆️ TOP (TP/Đảo)</button>
-            <button id="btnRoam_mid" class="btn btn-sm btn-ghost" onclick="toggleRoamLane('mid')" title="MID đảo xuống BOT hoặc lên TOP gank chéo cánh cùng Rừng">🎯 MID Đảo Cánh</button>
-            <button id="btnRoam_bot" class="btn btn-sm btn-ghost" onclick="toggleRoamLane('bot')" title="Hỗ Trợ đảo lên Sông/MID cùng Rừng bắt lẻ">⬇️ SUP Đảo Sông</button>
-          </div>
+          <div id="laneOrdersMount"></div>
 
           <div id="tacticTradeoffHint" class="card mb-2" style="padding:5px 8px;font-size:10.5px;line-height:1.35;"></div>
 
@@ -9911,6 +10150,21 @@ function triggerKeyMoment(kind, title, desc, x, y, extra = {}) {
   renderKeyMomentBar();
 }
 
+function selectKeyMomentSub(subMode) {
+  const km = M?.live?.keyMoment;
+  if (!km) return;
+  km.pendingSub = subMode || null;
+  renderKeyMomentBar();
+}
+
+function getEnemyLaneStructTag(lane) {
+  const f = getFrontlineTarget('red', lane);
+  if (!f) return 'Nhà Chính';
+  if (f.kind === 'tower') return `Trụ T${f.obj.tier} (${Math.round((f.obj.hp / f.obj.maxHp) * 100)}%)`;
+  if (f.kind === 'inhib') return `Nhà Lính (${Math.round((f.obj.hp / f.obj.maxHp) * 100)}%)`;
+  return 'Nhà Chính';
+}
+
 function renderKeyMomentBar() {
   const mount = $('keyMomentMount');
   if (!mount) return;
@@ -9920,6 +10174,45 @@ function renderKeyMomentBar() {
     : km.kind === 'grubs' ? 'grubs'
     : km.kind === 'herald' ? 'herald'
     : (M.live.obj.dragon.isElder ? 'dragon_elder' : `dragon_${M.live.obj.dragon.type.id}`);
+
+  let bodyHtml = '';
+  if (km.pendingSub === 'push_group') {
+    bodyHtml = `
+      <div class="km-sub-box">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <strong class="text-gold" style="font-size:11.5px;">🏰 NHƯỜNG ${km.title.toUpperCase()} — CHỌN 1 ĐƯỜNG TẬP TRUNG 5 NGƯỜI ĐẨY TRỤ:</strong>
+          <button class="btn btn-sm btn-ghost" onclick="selectKeyMomentSub(null)">← Quay lại</button>
+        </div>
+        <div class="km-actions-grid">
+          <button class="btn btn-sm btn-cyan" onclick="resolveKeyMoment('push_group',['top'])">⬆️ Tập Trung Đẩy TOP<br><span style="font-size:9.5px;opacity:0.85;">${getEnemyLaneStructTag('top')}</span></button>
+          <button class="btn btn-sm btn-cyan" onclick="resolveKeyMoment('push_group',['mid'])">🎯 Tập Trung Đẩy MID<br><span style="font-size:9.5px;opacity:0.85;">${getEnemyLaneStructTag('mid')}</span></button>
+          <button class="btn btn-sm btn-cyan" onclick="resolveKeyMoment('push_group',['bot'])">⬇️ Tập Trung Đẩy BOT<br><span style="font-size:9.5px;opacity:0.85;">${getEnemyLaneStructTag('bot')}</span></button>
+        </div>
+      </div>`;
+  } else if (km.pendingSub === 'push_split') {
+    bodyHtml = `
+      <div class="km-sub-box">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <strong class="text-gold" style="font-size:11.5px;">🔱 NHƯỜNG ${km.title.toUpperCase()} — CHỌN 2 ĐƯỜNG CHIA ĐỘI HÌNH ĐẨY TRỤ:</strong>
+          <button class="btn btn-sm btn-ghost" onclick="selectKeyMomentSub(null)">← Quay lại</button>
+        </div>
+        <div class="km-actions-grid">
+          <button class="btn btn-sm" onclick="resolveKeyMoment('push_split',['top','mid'])">⬆️ Chia TOP + MID<br><span style="font-size:9.5px;opacity:0.85;">${getEnemyLaneStructTag('top')} • ${getEnemyLaneStructTag('mid')}</span></button>
+          <button class="btn btn-sm" onclick="resolveKeyMoment('push_split',['bot','mid'])">⬇️ Chia BOT + MID<br><span style="font-size:9.5px;opacity:0.85;">${getEnemyLaneStructTag('bot')} • ${getEnemyLaneStructTag('mid')}</span></button>
+          <button class="btn btn-sm" onclick="resolveKeyMoment('push_split',['top','bot'])">⚔️ Chia 2 Cánh TOP + BOT<br><span style="font-size:9.5px;opacity:0.85;">${getEnemyLaneStructTag('top')} • ${getEnemyLaneStructTag('bot')}</span></button>
+        </div>
+      </div>`;
+  } else {
+    bodyHtml = `
+      <div class="km-actions-grid">
+        <button class="btn btn-sm btn-cyan" onclick="resolveKeyMoment('contest')">⚔️ Tranh Chấp 5v5 (~${km.fightProb}%)</button>
+        <button class="btn btn-sm" onclick="resolveKeyMoment('ambush')">🕵️ Phục Kích Bắt Lẻ (~${km.ambushProb}%)</button>
+        <button class="btn btn-sm" onclick="selectKeyMomentSub('push_group')" title="Nhường mục tiêu cho địch, cả 5 người tập trung đẩy trụ 1 đường tự chọn">🏰 Nhường & Tập Trung Đẩy Trụ ▸</button>
+        <button class="btn btn-sm" onclick="selectKeyMomentSub('push_split')" title="Nhường mục tiêu cho địch, chia đội hình đẩy trụ cùng lúc 2 đường tự chọn">🔱 Nhường & Chia Đội Hình Đẩy Trụ ▸</button>
+        <button class="btn btn-sm btn-ghost" onclick="resolveKeyMoment('yield')">🛡️ Nhường & Farm An Toàn</button>
+      </div>`;
+  }
+
   mount.innerHTML = `
     <div class="key-moment-bar">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -9932,16 +10225,11 @@ function renderKeyMomentBar() {
         </div>
         <span class="text-muted" style="font-size:11px;">${km.desc}</span>
       </div>
-      <div class="grid grid-4" style="gap:6px;">
-        <button class="btn btn-sm btn-cyan" onclick="resolveKeyMoment('contest')">⚔️ Tranh Chấp 5v5 (~${km.fightProb}%)</button>
-        <button class="btn btn-sm" onclick="resolveKeyMoment('ambush')">🕵️ Phục Kích Bắt Lẻ (~${km.ambushProb}%)</button>
-        <button class="btn btn-sm" onclick="resolveKeyMoment('trade')">⚡ Đánh Đổi Đẩy Trụ Cánh</button>
-        <button class="btn btn-sm btn-ghost" onclick="resolveKeyMoment('yield')">🛡️ Nhường & Farm An Toàn</button>
-      </div>
+      ${bodyHtml}
     </div>`;
 }
 
-function resolveKeyMoment(choice) {
+function resolveKeyMoment(choice, pushLanes = null) {
   const L = M?.live;
   if (!L || !L.keyMoment) return;
   const km = L.keyMoment;
@@ -9951,21 +10239,28 @@ function resolveKeyMoment(choice) {
   updateControlButtons();
 
   const crossLane = km.kind === 'dragon' ? 'top' : 'bot';
+  const resolvedPushLanes = Array.isArray(pushLanes) && pushLanes.length
+    ? pushLanes
+    : (choice === 'push_split' ? [crossLane, 'mid'] : [crossLane]);
   L.activePlay = {
     kind: km.kind,
     choice,
     title: km.title,
     x: km.x, y: km.y,
-    crossLane,
+    crossLane: resolvedPushLanes[0],
+    pushLanes: resolvedPushLanes,
     resolveAt: L.sec + 14,
     until: L.sec + 22,
     resolved: false,
     extra: km.extra
   };
+  const lanesLabel = resolvedPushLanes.map(l => l.toUpperCase()).join(' + ');
   const callTxt = {
     contest: `📣 HLV gọi TRANH CHẤP 5v5 tại ${km.title}! Cả 2 đội đang tập hợp!`,
     ambush: `📣 HLV gọi PHỤC KÍCH BẮT LẺ ven sông trước ${km.title}!`,
     trade: `📣 HLV gọi ĐÁNH ĐỔI CHÉO BẢN ĐỒ — dồn quân đẩy trụ cánh ${crossLane.toUpperCase()}!`,
+    push_group: `📣 HLV gọi NHƯỜNG ${km.title.toUpperCase()} — TẬP TRUNG 5 NGƯỜI ĐẨY TRỤ ĐƯỜNG ${lanesLabel}!`,
+    push_split: `📣 HLV gọi NHƯỜNG ${km.title.toUpperCase()} — CHIA ĐỘI HÌNH ĐẨY TRỤ 2 ĐƯỜNG ${lanesLabel}!`,
     yield: `📣 HLV gọi NHƯỜNG ${km.title}, toàn đội giữ thế lính và farm bù an toàn.`
   }[choice];
   addLiveLog(callTxt, '#FACC15');
@@ -9982,6 +10277,38 @@ function executeResolvedPlay(play) {
     awardTeamGold('blue', 450);
     ['top', 'mid', 'bot'].forEach(l => { L.lanePush[l] = clamp(L.lanePush[l] + 0.03, 0.12, 0.88); });
     addLiveLog(`${M.blue.short} chủ động nhường mục tiêu, ăn trọn 3 đợt lính bù (+450G).`, '#94A3B8');
+  } else if (play.choice === 'push_group') {
+    winner = 'red';
+    const targetLane = (play.pushLanes && play.pushLanes[0]) || play.crossLane || 'mid';
+    const bAlive = bUnits.filter(u => u.alive);
+    const earlyScale = (L.sec / 60) < 14 ? 0.68 : 1.08;
+    const aliveScale = clamp(0.45 + bAlive.length * 0.14, 0.45, 1.15);
+    const grubsBonus = L.grubsBuff === 'blue' ? 480 : 0;
+    const siegeDmg = Math.round((1850 + grubsBonus) * earlyScale * aliveScale);
+    L.lanePush[targetLane] = clamp(L.lanePush[targetLane] + 0.16, 0.12, 0.91);
+    awardTeamGold('blue', 320);
+    addLiveLog(`🏰 ${M.blue.short} nhường ${play.title}, dồn ${bAlive.length} người TẬP TRUNG ĐẨY MẠNH đường ${targetLane.toUpperCase()} (+320G lính)!`, '#0AC8B9');
+    damageStructure('red', targetLane, siegeDmg, bAlive, '(Tập trung đẩy trụ đổi mục tiêu)');
+    if (L.ended) return;
+  } else if (play.choice === 'push_split') {
+    winner = 'red';
+    const lanes = (play.pushLanes && play.pushLanes.length >= 2) ? play.pushLanes.slice(0, 2) : [play.crossLane || 'top', 'mid'];
+    const bAlive = bUnits.filter(u => u.alive);
+    const squadA = bAlive.filter(u => u.idx === 0 || u.idx === 2);
+    const squadB = bAlive.filter(u => u.idx !== 0 && u.idx !== 2);
+    const earlyScale = (L.sec / 60) < 14 ? 0.64 : 1.04;
+    const splitFitBonus = (L.analysis.blue.comp.id === 'split' || L.winCond === 'split') ? 1.18 : 1.0;
+    const grubsBonus = L.grubsBuff === 'blue' ? 280 : 0;
+    awardTeamGold('blue', 440);
+    addLiveLog(`🔱 ${M.blue.short} nhường ${play.title}, CHIA ĐỘI HÌNH đẩy song song 2 đường ${lanes[0].toUpperCase()} & ${lanes[1].toUpperCase()} (+440G lính 2 cánh)!`, '#0AC8B9');
+    lanes.forEach((ln, li) => {
+      const sq = li === 0 ? (squadA.length ? squadA : bAlive.slice(0, 2)) : (squadB.length ? squadB : bAlive.slice(2));
+      const sqScale = clamp(0.55 + sq.length * 0.16, 0.55, 1.05);
+      const dmg = Math.round((1120 + grubsBonus) * earlyScale * sqScale * splitFitBonus);
+      L.lanePush[ln] = clamp(L.lanePush[ln] + 0.11, 0.12, 0.90);
+      damageStructure('red', ln, dmg, sq, `(Chia đội hình đẩy ${ln.toUpperCase()})`);
+    });
+    if (L.ended) return;
   } else if (play.choice === 'trade') {
     winner = 'red';
     const earlyScale = (L.sec / 60) < 14 ? 0.58 : 1.0;
@@ -9991,7 +10318,8 @@ function executeResolvedPlay(play) {
   } else if (play.choice === 'ambush') {
     const bAlive = bUnits.filter(u => u.alive);
     const rAlive = rUnits.filter(u => u.alive);
-    const ambushOk = Math.random() * 100 < clamp(48 + (M.blue.roster[1].stats.mac + M.blue.roster[4].stats.mac - M.red.roster[1].stats.mac - M.red.roster[4].stats.mac) * 0.9, 22, 82);
+    const objJglBonus = (L.laneOrders?.JGL?.mode === 'obj') ? 7 : 0;
+    const ambushOk = Math.random() * 100 < clamp(48 + objJglBonus + (M.blue.roster[1].stats.mac + M.blue.roster[4].stats.mac - M.red.roster[1].stats.mac - M.red.roster[4].stats.mac) * 0.9, 22, 86);
     if (ambushOk && rAlive.length && bAlive.length) {
       const target = rAlive.find(u => u.idx === 2 || u.idx === 3) || rAlive[0];
       killUnit(target, bAlive[1] || bAlive[0], bAlive, play.x, play.y);
@@ -10000,11 +10328,12 @@ function executeResolvedPlay(play) {
       winner = 'blue';
     } else {
       addLiveLog(`⚠️ Phục kích bị ${M.red.short} phát hiện mắt kiểm soát! Giao tranh nổ ra bất lợi!`, '#F97316');
-      const tf = simulateTeamfight(play.x, play.y, bUnits, rUnits, play.title, -3.5);
+      const tf = simulateTeamfight(play.x, play.y, bUnits, rUnits, play.title, -3.5 + (L.laneOrders?.JGL?.mode === 'obj' ? 2.2 : 0));
       winner = tf.winner;
     }
   } else {
-    const tf = simulateTeamfight(play.x, play.y, bUnits, rUnits, play.title, L.analysis.blue.comp.id === 'engage' ? 2.0 : 0);
+    const objJglBonus = (L.laneOrders?.JGL?.mode === 'obj') ? 2.8 : 0;
+    const tf = simulateTeamfight(play.x, play.y, bUnits, rUnits, play.title, (L.analysis.blue.comp.id === 'engage' ? 2.0 : 0) + objJglBonus);
     const loser = tf.winner === 'blue' ? 'red' : 'blue';
     const loserJgl = L.units.find(u => u.side === loser && u.idx === 1 && u.alive);
     if (loserJgl && Math.random() < 0.14) {
@@ -10418,21 +10747,27 @@ function liveMatchTick() {
   L.tickCount++;
   const min = L.sec / 60;
 
-  // Tactical energy regen & river ambush cooldowns
+  // Tactical energy regen & river ambush / TP play cooldowns
   L.energy = Math.min(L.maxEnergy, L.energy + 0.25 * L.speed * (M.blue.coaches.draft ? 1.2 : 1));
   L.riverAmbushCd = Math.max(0, (L.riverAmbushCd || 0) - step);
   L.redRiverAmbushCd = Math.max(0, (L.redRiverAmbushCd || 0) - step);
+  if (L.laneTpPlayCd) {
+    L.laneTpPlayCd.TOP = Math.max(0, (L.laneTpPlayCd.TOP || 0) - step);
+    L.laneTpPlayCd.MID = Math.max(0, (L.laneTpPlayCd.MID || 0) - step);
+  }
 
   // Expire finished wards & radar sweeps
   L.wards = L.wards.filter(w => w.expiresAt > L.sec);
   L.sweeps = L.sweeps.filter(sw => sw.until > L.sec);
 
   // Physical Walk-to-Ward Dispatch (Wards NEVER pop out of thin air — a champion must walk there!)
-  L.blueWardTimer -= step;
+  const supVisionBoost = L.laneOrders?.SUP?.mode === 'vision' ? 1.55 : 1.0;
+  const jglObjWardBoost = L.laneOrders?.JGL?.mode === 'obj' ? 1.20 : 1.0;
+  L.blueWardTimer -= step * supVisionBoost * jglObjWardBoost;
   if (L.blueWardTimer <= 0) {
-    L.blueWardTimer = randInt(34, 48);
+    L.blueWardTimer = L.laneOrders?.SUP?.mode === 'vision' ? randInt(22, 32) : randInt(34, 48);
     if (!L.activePlay) {
-      const isCtrl = L.wards.filter(w => w.side === 'blue' && w.control).length < 1 && Math.random() < 0.45;
+      const isCtrl = L.wards.filter(w => w.side === 'blue' && w.control).length < 1 && Math.random() < (L.laneOrders?.SUP?.mode === 'vision' ? 0.65 : 0.45);
       orderUnitToWard('blue', L.visionZone || 'dragon', isCtrl);
     }
   }
@@ -10522,21 +10857,38 @@ function liveMatchTick() {
     const isSup = u.idx === 4;
     const isJgl = u.idx === 1;
     const isAdc = u.idx === 3;
+    const roleKey = ['TOP', 'JGL', 'MID', 'ADC', 'SUP'][u.idx];
+    const uOrder = (u.side === 'blue' && L.laneOrders) ? L.laneOrders[roleKey] : null;
     const isCampingBlue = isJgl && u.side === 'blue' && (L.focusLane === 'camp_top_river' || L.focusLane === 'camp_bot_river');
     const isCampingRed = isJgl && u.side === 'red' && !!L.redAI.campRiver;
-    const isRoamingBlue = u.side === 'blue' && !isJgl && L.roamLanes.includes(u.lane);
+    const isRoamingBlue = u.side === 'blue' && !isJgl && (
+      L.roamLanes.includes(u.lane)
+      || (uOrder && ['gank', 'roam', 'tele', 'rotate'].includes(uOrder.mode))
+    );
     const stanceFarmMod = (u.side === 'blue' && L.stance === 'safe') ? 1.12 : 1.0;
     const protectCarryMod = (u.side === 'blue' && isAdc && L.winCond === 'protect' && wcFit.status === 'match') ? 1.12 : 1.0;
-    const roamFarmMod = isRoamingBlue ? (isAdc ? 0.86 : 0.78) : 1.0;
+    const supProtectAdcMod = (u.side === 'blue' && isAdc && L.laneOrders?.SUP?.mode === 'protect') ? 1.08 : 1.0;
+    let laneOrderFarmMod = 1.0;
+    if (uOrder && !isJgl) {
+      if (uOrder.mode === 'farm') laneOrderFarmMod = isAdc ? 1.14 : 1.12;
+      else if (uOrder.mode === 'push') laneOrderFarmMod = 1.05;
+      else if (uOrder.mode === 'rotate') laneOrderFarmMod = 0.93;
+      else if (uOrder.mode === 'gank' || uOrder.mode === 'roam' || uOrder.mode === 'tele') laneOrderFarmMod = isSup ? 0.88 : 0.82;
+    }
+    const roamFarmMod = uOrder ? laneOrderFarmMod : (isRoamingBlue ? (isAdc ? 0.86 : 0.78) : 1.0);
 
     let jglFarmMod = 1.0;
     if (isJgl && u.side === 'blue') {
       if (isCampingBlue) {
         jglFarmMod = 0.76; // Camping river bush sacrifices 24% jungle farm for ambush pressure!
-      } else if (L.focusLane === 'invade') {
+      } else if (L.focusLane === 'invade' || uOrder?.mode === 'invade') {
         jglFarmMod = invadeSupported ? 1.16 : 0.92;
-      } else if (L.focusLane === 'farm') {
+      } else if (L.focusLane === 'farm' || uOrder?.mode === 'farm') {
         jglFarmMod = 1.24;
+      } else if (uOrder?.mode === 'counter') {
+        jglFarmMod = 0.90;
+      } else if (uOrder?.mode === 'obj') {
+        jglFarmMod = 0.96;
       }
     } else if (isJgl && u.side === 'red') {
       if (isCampingRed) jglFarmMod = 0.80;
@@ -10544,8 +10896,8 @@ function liveMatchTick() {
     }
 
     const lanerSkill = (u.p.stats.lan + u.p.stats.mec) / 170;
-    u.gold += step * (isSup ? 3.5 * roamFarmMod : 5.7 * lanerSkill * stanceFarmMod * roamFarmMod * jglFarmMod * protectCarryMod);
-    u.cs += step * (isSup ? 0.032 * roamFarmMod : isJgl ? 0.11 * jglFarmMod : 0.138 * lanerSkill * stanceFarmMod * roamFarmMod * protectCarryMod);
+    u.gold += step * (isSup ? 3.5 * roamFarmMod : 5.7 * lanerSkill * stanceFarmMod * roamFarmMod * jglFarmMod * protectCarryMod * supProtectAdcMod);
+    u.cs += step * (isSup ? 0.032 * roamFarmMod : isJgl ? 0.11 * jglFarmMod : 0.138 * lanerSkill * stanceFarmMod * roamFarmMod * protectCarryMod * supProtectAdcMod);
     u.xp += step * (isSup ? 11 * roamFarmMod : 14 * (isJgl ? jglFarmMod : (isRoamingBlue ? 0.88 : 1.0)));
     const newLvl = clamp(1 + Math.floor(u.xp / 1280), 1, 18);
     if (newLvl > u.lvl) {
@@ -10591,7 +10943,20 @@ function liveMatchTick() {
     let moveLerp = 0.11;
     if (L.activePlay) {
       u.wardTask = null;
-      if (u.side === 'blue' && L.activePlay.choice === 'trade') {
+      if (u.side === 'blue' && L.activePlay.choice === 'push_group') {
+        const pushLn = (L.activePlay.pushLanes && L.activePlay.pushLanes[0]) || L.activePlay.crossLane || 'mid';
+        const tp = laneCoord(pushLn, clamp(L.lanePush[pushLn] + 0.08, 0.14, 0.91));
+        u.tx = clamp(tp.x + (u.idx - 2) * 0.015, 0.08, 0.92);
+        u.ty = clamp(tp.y + (u.idx - 2) * 0.015, 0.08, 0.92);
+        moveLerp = 0.15;
+      } else if (u.side === 'blue' && L.activePlay.choice === 'push_split') {
+        const lanes = (L.activePlay.pushLanes && L.activePlay.pushLanes.length >= 2) ? L.activePlay.pushLanes : [L.activePlay.crossLane || 'top', 'mid'];
+        const assignLane = (u.idx === 0 || u.idx === 2) ? lanes[0] : lanes[1];
+        const tp = laneCoord(assignLane, clamp(L.lanePush[assignLane] + 0.07, 0.14, 0.91));
+        u.tx = clamp(tp.x + (u.idx - 2) * 0.014, 0.08, 0.92);
+        u.ty = clamp(tp.y + (u.idx - 2) * 0.014, 0.08, 0.92);
+        moveLerp = 0.15;
+      } else if (u.side === 'blue' && L.activePlay.choice === 'trade') {
         const tp = laneCoord(L.activePlay.crossLane, clamp(L.lanePush[L.activePlay.crossLane] + 0.05, 0.12, 0.90));
         u.tx = tp.x + (u.idx - 2) * 0.015; u.ty = tp.y + (u.idx - 2) * 0.015;
       } else if (u.side === 'blue' && L.activePlay.choice === 'yield') {
@@ -10630,12 +10995,21 @@ function liveMatchTick() {
       moveLerp = 0.14;
     } else if (isJgl) {
       const phaseAngle = L.sec * 0.045 + (u.side === 'blue' ? 0 : Math.PI);
-      if (u.side === 'blue' && L.focusLane === 'invade') {
+      if (u.side === 'blue' && (L.focusLane === 'invade' || uOrder?.mode === 'invade')) {
         u.tx = clamp(0.64 + Math.cos(phaseAngle) * 0.14, 0.44, 0.82);
         u.ty = clamp(0.38 + Math.sin(phaseAngle) * 0.16, 0.18, 0.62);
-      } else if (u.side === 'blue' && L.focusLane === 'farm') {
+      } else if (u.side === 'blue' && (L.focusLane === 'farm' || uOrder?.mode === 'farm')) {
         u.tx = clamp(0.32 + Math.cos(phaseAngle * 1.3) * 0.15, 0.16, 0.50);
         u.ty = clamp(0.66 + Math.sin(phaseAngle * 1.3) * 0.15, 0.48, 0.82);
+      } else if (u.side === 'blue' && uOrder?.mode === 'counter' && uOrder.target) {
+        const cp = laneCoord(uOrder.target, clamp(L.lanePush[uOrder.target] - 0.07, 0.16, 0.82));
+        u.tx = clamp(cp.x + Math.cos(phaseAngle) * 0.04, 0.12, 0.88);
+        u.ty = clamp(cp.y + Math.sin(phaseAngle) * 0.04, 0.12, 0.88);
+      } else if (u.side === 'blue' && uOrder?.mode === 'obj') {
+        const pitX = min < 16 ? (Math.sin(L.sec * 0.04) > 0 ? 0.64 : 0.36) : 0.36;
+        const pitY = min < 16 ? (Math.sin(L.sec * 0.04) > 0 ? 0.66 : 0.34) : 0.34;
+        u.tx = clamp(pitX + Math.cos(phaseAngle) * 0.07, 0.16, 0.84);
+        u.ty = clamp(pitY + Math.sin(phaseAngle) * 0.07, 0.16, 0.84);
       } else {
         const baseX = u.side === 'blue' ? 0.34 : 0.66;
         const baseY = u.side === 'blue' ? 0.64 : 0.36;
@@ -10648,19 +11022,23 @@ function liveMatchTick() {
         }
       }
     } else {
-      const myLane = (min >= 18 && u.idx >= 3) ? 'mid' : (min >= 18 && u.idx === 2) ? 'bot' : u.lane;
-      const offset = u.side === 'blue' ? -0.032 : 0.032;
-      const p = laneCoord(myLane, L.lanePush[myLane] + offset);
+      let myLane = (min >= 18 && u.idx >= 3) ? 'mid' : (min >= 18 && u.idx === 2) ? 'bot' : u.lane;
+      if (u.side === 'blue' && uOrder) {
+        if (uOrder.mode === 'rotate' && uOrder.target && Math.sin(L.sec * 0.07 + 1.2) > -0.25) {
+          myLane = uOrder.target;
+        } else if ((uOrder.mode === 'gank' || uOrder.mode === 'roam') && uOrder.target && Math.sin(L.sec * 0.085 + u.idx) > 0.05) {
+          myLane = uOrder.target;
+        }
+      }
+      let offset = u.side === 'blue' ? -0.032 : 0.032;
+      if (u.side === 'blue' && uOrder) {
+        if (uOrder.mode === 'farm' || uOrder.mode === 'protect') offset = -0.052;
+        else if (uOrder.mode === 'aggro' || uOrder.mode === 'push') offset = -0.014;
+      }
+      const p = laneCoord(myLane, clamp(L.lanePush[myLane] + offset, 0.10, 0.90));
       const supOff = u.idx === 4 ? (u.side === 'blue' ? -0.02 : 0.02) : 0;
       u.tx = clamp(p.x + supOff, 0.08, 0.92);
       u.ty = clamp(p.y + supOff, 0.08, 0.92);
-      if (isRoamingBlue && u.idx !== 3 && Math.sin(L.sec * 0.09 + u.idx) > 0.05) {
-        const bJgl = L.units.find(x => x.side === 'blue' && x.idx === 1);
-        if (bJgl && bJgl.alive) {
-          u.tx = clamp(u.tx * 0.28 + bJgl.x * 0.72, 0.10, 0.90);
-          u.ty = clamp(u.ty * 0.28 + bJgl.y * 0.72, 0.10, 0.90);
-        }
-      }
     }
 
     u.x = clamp(u.x + (u.tx - u.x) * moveLerp + (Math.random() - 0.5) * 0.004, 0.05, 0.95);
@@ -10807,14 +11185,22 @@ function liveMatchTick() {
   ['top', 'mid', 'bot'].forEach(lane => {
     const bOnLane = L.units.filter(u => u.side === 'blue' && u.alive && (lane === 'top' ? u.idx === 0 : lane === 'mid' ? u.idx === 2 : u.idx >= 3));
     const rOnLane = L.units.filter(u => u.side === 'red' && u.alive && (lane === 'top' ? u.idx === 0 : lane === 'mid' ? u.idx === 2 : u.idx >= 3));
-    const isBlueLaneRoaming = L.roamLanes.includes(lane);
+    const lo = L.laneOrders || {};
+    const primaryOrder = lane === 'top' ? lo.TOP : lane === 'mid' ? lo.MID : lo.ADC;
+    const isBlueLaneRoaming = L.roamLanes.includes(lane) || (lane === 'bot' && lo.ADC?.mode === 'rotate');
+    const isBlueLanePush = primaryOrder?.mode === 'push';
+    const isBlueLaneAggro = primaryOrder?.mode === 'aggro' || (lane === 'bot' && lo.SUP?.mode === 'aggro');
+    const isBlueLaneFarm = primaryOrder?.mode === 'farm' || (lane === 'bot' && lo.SUP?.mode === 'protect');
+    const adcRotateHere = lo.ADC?.mode === 'rotate' && lo.ADC?.target === lane && L.units.some(u => u.side === 'blue' && u.idx === 3 && u.alive);
     const bSuper = !L.structs.red.lanes[lane][3].alive ? 26 : 0;
     const rSuper = !L.structs.blue.lanes[lane][3].alive ? 26 : 0;
     const splitSideBoost = (L.winCond === 'split' && wcFit.status === 'match' && (lane === 'top' || lane === 'bot')) ? 1.18 : 1.0;
-    const roamPushPenalty = isBlueLaneRoaming ? 0.72 : 1.0;
-    const bForce = (bOnLane.reduce((s, u) => s + u.p.stats.lan + u.itemsBuilt * 9, 0) * bBaronMult * bStancePush * roamPushPenalty * splitSideBoost) + bSuper;
+    const roamPushPenalty = isBlueLaneRoaming ? 0.76 : 1.0;
+    const orderPushBoost = (isBlueLanePush ? 1.24 : isBlueLaneAggro ? 1.10 : isBlueLaneFarm ? 0.90 : 1.0) * (adcRotateHere ? 1.26 : 1.0);
+    const bForce = (bOnLane.reduce((s, u) => s + u.p.stats.lan + u.itemsBuilt * 9, 0) * bBaronMult * bStancePush * roamPushPenalty * splitSideBoost * orderPushBoost) + bSuper + (adcRotateHere ? 45 : 0);
     const rForce = (rOnLane.reduce((s, u) => s + u.p.stats.lan + u.itemsBuilt * 9, 0) * rBaronMult) + rSuper;
-    let delta = clamp((bForce - rForce) / 56000, -0.004, 0.004) * step;
+    let delta = clamp((bForce - rForce) / 56000, -0.0045, 0.0045) * step;
+    if (isBlueLanePush || adcRotateHere) delta += 0.0014 * step;
     if (isBlueLaneRoaming && rOnLane.length > 0) delta -= 0.0018 * step;
     if (rOnLane.length > 0 && !bBaronOn && !bSuper && L.lanePush[lane] > 0.56) delta -= 0.0020 * step;
     if (bOnLane.length > 0 && !isBlueLaneRoaming && !rBaronOn && !rSuper && L.lanePush[lane] < 0.44) delta += 0.0020 * step;
@@ -10822,12 +11208,13 @@ function liveMatchTick() {
 
     const redFront = getFrontlineTarget('red', lane);
     if (redFront && L.lanePush[lane] > (redFront.kind === 'tower' ? (0.51 + redFront.obj.tier * 0.10) : 0.81)) {
-      const atkCount = bOnLane.length + (bSuper > 0 ? 1.4 : 0);
+      const atkCount = bOnLane.length + (bSuper > 0 ? 1.4 : 0) + (adcRotateHere ? 0.9 : 0);
       if (atkCount > 0) {
         const tier = redFront.obj.tier || 5;
         const plateMult = min < 14 ? (tier === 1 ? 0.28 : 0.10) : 1.0;
         const defMult = rOnLane.length === 0 ? 1.0 : (bBaronOn || bElderOn || bSuper > 0) ? 0.52 : 0.16;
-        const dps = (12 + min * 1.35) * atkCount * bBaronMult * (L.grubsBuff === 'blue' ? 1.25 : 1) * (L.stance === 'aggro' ? 1.12 : 1) * splitSideBoost * plateMult * defMult;
+        const orderTowerMult = (isBlueLanePush ? 1.34 : 1.0) * (adcRotateHere ? 1.24 : 1.0);
+        const dps = (12 + min * 1.35) * atkCount * bBaronMult * (L.grubsBuff === 'blue' ? 1.25 : 1) * (L.stance === 'aggro' ? 1.12 : 1) * splitSideBoost * orderTowerMult * plateMult * defMult;
         damageStructure('red', lane, dps * step, bOnLane);
         if (L.ended) return;
       }
@@ -10839,82 +11226,154 @@ function liveMatchTick() {
         const tier = blueFront.obj.tier || 5;
         const plateMult = min < 14 ? (tier === 1 ? 0.28 : 0.10) : 1.0;
         const defMult = bOnLane.length === 0 ? 1.0 : (rBaronOn || rElderOn || rSuper > 0) ? 0.52 : isBlueLaneRoaming ? 0.48 : 0.16;
-        const dps = (12 + min * 1.35) * atkCount * rBaronMult * (L.grubsBuff === 'red' ? 1.25 : 1) * (L.stance === 'safe' ? 0.78 : 1) * plateMult * defMult;
+        const farmDefMult = isBlueLaneFarm ? 0.82 : 1.0;
+        const dps = (12 + min * 1.35) * atkCount * rBaronMult * (L.grubsBuff === 'red' ? 1.25 : 1) * (L.stance === 'safe' ? 0.78 : 1) * farmDefMult * plateMult * defMult;
         damageStructure('blue', lane, dps * step, rOnLane, isBlueLaneRoaming ? '(Trụ bị hở do đảo đường!)' : '');
         if (L.ended) return;
       }
     }
   });
 
-  // Natural Laning Solo-Kills, Cross-Map TP Ganks, Jungle Ganks & Mid/Late Skirmishes
+  // Natural Laning Solo-Kills, Cross-Map TP Ganks (TOP/MID), Jungle Ganks/Counter-Ganks & Mid/Late Skirmishes
   L.skirmishTimer -= step * (L.stance === 'aggro' ? 1.28 : L.stance === 'safe' ? 0.65 : 1.0);
   if (L.skirmishTimer <= 0 && !L.activePlay && !L.keyMoment) {
     L.skirmishTimer = min < 14 ? randInt(120, 170) : min < 24 ? randInt(130, 180) : randInt(115, 160);
+    const lo = L.laneOrders || {};
 
-    // 🌀 Automatic Cross-Map Top TP to Bot (4v2 / 5v2) when Coach enabled TOP Phụ Gank & Enemy Bot overextends!
-    const bTop = L.units.find(u => u.side === 'blue' && u.idx === 0 && u.alive);
-    const rBotAlive = L.units.filter(u => u.side === 'red' && u.idx >= 3 && u.alive);
-    if (min >= 6 && min < 19 && L.roamLanes.includes('top') && L.lanePush.bot < 0.45 && bTop && bTop.spells[1] === 'teleport' && bTop.spellCd[1] <= 0 && rBotAlive.length >= 1) {
-      bTop.spellCd[1] = 240;
-      const botPos = laneCoord('bot', clamp(L.lanePush.bot + 0.04, 0.20, 0.75));
-      bTop.x = botPos.x; bTop.y = botPos.y;
-      L.fx.push({ type: 'tp', x: botPos.x, y: botPos.y, r: 6, maxR: 40, color: '#C084FC', a: 1 });
-      const bJgl = L.units.find(u => u.side === 'blue' && u.idx === 1 && u.alive);
-      const bMid = L.roamLanes.includes('mid') ? L.units.find(u => u.side === 'blue' && u.idx === 2 && u.alive) : null;
-      const atkB = [...new Set([bTop, bJgl, bMid, ...L.units.filter(u => u.side === 'blue' && u.idx >= 3 && u.alive)].filter(Boolean))];
-      const res = simulateTeamfight(botPos.x, botPos.y, atkB, rBotAlive, `TOP TP Vây Bắt ${atkB.length}v${rBotAlive.length} BOT`, 5.2);
-      bTop.cs = Math.max(0, bTop.cs - 4);
-      L.lanePush.top = clamp(L.lanePush.top - 0.07, 0.12, 0.88);
-      if (res.winner === 'blue') {
-        L.lanePush.bot = clamp(L.lanePush.bot + 0.13, 0.10, 0.90);
-        addLiveLog(`🌀 ${bTop.p.name} DỊCH CHUYỂN từ TOP xuống BOT tạo pha ${atkB.length}v${rBotAlive.length} bắt cặp đôi ${M.red.short} dâng quá cao!`, '#0AC8B9');
-      } else {
-        addLiveLog(`🌀 ${bTop.p.name} Dịch Chuyển xuống BOT nhưng ${M.red.short} rút lui kịp (mất TP & thế lính TOP).`, '#F97316');
+    // 🌀 Per-Lane Teleport Play (TOP or MID ordered to 'tele' -> target lane strictly excluding own lane!)
+    let tpTriggered = false;
+    if (min >= 5.5 && min < 23) {
+      const tpCandidates = [
+        { role: 'TOP', idx: 0, own: 'top', ord: lo.TOP },
+        { role: 'MID', idx: 2, own: 'mid', ord: lo.MID }
+      ].filter(c => c.ord && c.ord.mode === 'tele' && c.ord.target && c.ord.target !== c.own);
+      for (const c of tpCandidates) {
+        const uTp = L.units.find(u => u.side === 'blue' && u.idx === c.idx && u.alive);
+        if (!uTp) continue;
+        const hasRealTp = uTp.spells[1] === 'teleport';
+        const cdReady = hasRealTp ? (uTp.spellCd[1] <= 0) : ((L.laneTpPlayCd?.[c.role] || 0) <= 0);
+        const tLane = c.ord.target;
+        const tIdxs = tLane === 'top' ? [0] : tLane === 'mid' ? [2] : [3, 4];
+        const rTargets = L.units.filter(u => u.side === 'red' && tIdxs.includes(u.idx) && u.alive);
+        if (cdReady && rTargets.length >= 1) {
+          if (hasRealTp) uTp.spellCd[1] = 240;
+          else if (L.laneTpPlayCd) L.laneTpPlayCd[c.role] = 115;
+          const tPos = laneCoord(tLane, clamp(L.lanePush[tLane] + 0.04, 0.20, 0.78));
+          uTp.x = tPos.x; uTp.y = tPos.y;
+          L.fx.push({ type: 'tp', x: tPos.x, y: tPos.y, r: 6, maxR: 42, color: '#C084FC', a: 1 });
+          const bJgl = L.units.find(u => u.side === 'blue' && u.idx === 1 && u.alive);
+          const bLaneAllies = L.units.filter(u => u.side === 'blue' && tIdxs.includes(u.idx) && u.alive);
+          const atkB = [...new Set([uTp, bJgl, ...bLaneAllies].filter(Boolean))];
+          const actLabel = hasRealTp ? 'DỊCH CHUYỂN' : 'BỌC HẬU NHANH';
+          const res = simulateTeamfight(tPos.x, tPos.y, atkB, rTargets, `${c.role} ${actLabel} ${atkB.length}v${rTargets.length} ${tLane.toUpperCase()}`, hasRealTp ? 5.4 : 4.0);
+          uTp.cs = Math.max(0, uTp.cs - 4);
+          L.lanePush[c.own] = clamp(L.lanePush[c.own] - 0.06, 0.12, 0.88);
+          if (res.winner === 'blue') {
+            L.lanePush[tLane] = clamp(L.lanePush[tLane] + 0.13, 0.10, 0.90);
+            addLiveLog(`🌀 ${uTp.p.name} (${c.role}) ${actLabel} sang ${tLane.toUpperCase()} tạo pha ${atkB.length}v${rTargets.length} đè bẹp ${M.red.short}!`, '#0AC8B9');
+          } else {
+            addLiveLog(`🌀 ${uTp.p.name} (${c.role}) ${actLabel} sang ${tLane.toUpperCase()} nhưng ${M.red.short} kịp rút lui (mất thế lính ${c.own.toUpperCase()}).`, '#F97316');
+          }
+          tpTriggered = true;
+          break;
+        }
       }
+    }
+
+    if (tpTriggered) {
+      // Handled above
     } else if (min < 15) {
-      const isGank = Math.random() < (L.roamLanes.length || L.stance === 'aggro' ? 0.68 : 0.58);
-      const lane = (isGank && ['top', 'mid', 'bot'].includes(L.focusLane) && Math.random() < 0.60) ? L.focusLane : ['top', 'mid', 'bot'][randInt(0, 2)];
+      const hasLaneAggroOrRoam = Object.values(lo).some(o => ['aggro', 'gank', 'roam'].includes(o?.mode));
+      const isGank = Math.random() < (L.roamLanes.length || L.stance === 'aggro' || hasLaneAggroOrRoam ? 0.66 : 0.56);
+      const preferredGankLanes = [];
+      if (lo.JGL?.mode === 'gank' && lo.JGL.target) preferredGankLanes.push(lo.JGL.target);
+      if (lo.TOP?.mode === 'gank' && lo.TOP.target) preferredGankLanes.push(lo.TOP.target);
+      if (lo.MID?.mode === 'roam' && lo.MID.target) preferredGankLanes.push(lo.MID.target);
+      if (lo.SUP?.mode === 'roam' && lo.SUP.target) preferredGankLanes.push(lo.SUP.target);
+      const lane = (isGank && preferredGankLanes.length && Math.random() < 0.68)
+        ? preferredGankLanes[randInt(0, preferredGankLanes.length - 1)]
+        : ['top', 'mid', 'bot'][randInt(0, 2)];
       const laneIdxs = lane === 'top' ? [0] : lane === 'mid' ? [2] : [3, 4];
       const bLane = L.units.filter(u => u.side === 'blue' && laneIdxs.includes(u.idx) && u.alive);
       const rLane = L.units.filter(u => u.side === 'red' && laneIdxs.includes(u.idx) && u.alive);
+      const laneOrd = lane === 'top' ? lo.TOP : lane === 'mid' ? lo.MID : lo.ADC;
       if (bLane.length && rLane.length) {
         const bJgl = L.units.find(u => u.side === 'blue' && u.idx === 1 && u.alive);
         const rJgl = L.units.find(u => u.side === 'red' && u.idx === 1 && u.alive);
         const pos = laneCoord(lane, L.lanePush[lane]);
         if (isGank && (bJgl || rJgl)) {
-          const roamBoost = L.roamLanes.length * 0.09;
-          const farmPenalty = L.focusLane === 'farm' ? -0.22 : 0;
-          const aggroExposePen = L.stance === 'aggro' ? -0.20 : 0;
+          const targetedRoamers = [];
+          if (lane !== 'top' && lo.TOP?.mode === 'gank' && lo.TOP.target === lane) {
+            const u0 = L.units.find(u => u.side === 'blue' && u.idx === 0 && u.alive);
+            if (u0) targetedRoamers.push(u0);
+          }
+          if (lane !== 'mid' && lo.MID?.mode === 'roam' && lo.MID.target === lane) {
+            const u2 = L.units.find(u => u.side === 'blue' && u.idx === 2 && u.alive);
+            if (u2) targetedRoamers.push(u2);
+          }
+          if (lane !== 'bot' && lo.SUP?.mode === 'roam' && lo.SUP.target === lane) {
+            const u4 = L.units.find(u => u.side === 'blue' && u.idx === 4 && u.alive);
+            if (u4) targetedRoamers.push(u4);
+          }
+          const roamBoost = (L.roamLanes.length * 0.07) + (targetedRoamers.length * 0.14);
+          const farmPenalty = (L.focusLane === 'farm' || lo.JGL?.mode === 'farm') ? -0.22 : 0;
+          const laneExposePen = (laneOrd?.mode === 'aggro' || laneOrd?.mode === 'push') ? -0.14 : 0;
+          const aggroExposePen = (L.stance === 'aggro' ? -0.16 : 0) + laneExposePen;
           const defWardSafe = hasWardInZone('blue', 'defense') ? 0.08 : 0;
-          const blueGankBias = clamp(0.5 + roamBoost + farmPenalty + aggroExposePen + defWardSafe + ((bJgl?.p.stats.mac || 70) - (rJgl?.p.stats.mac || 70)) * 0.014, 0.16, 0.84);
+          const blueGankBias = clamp(0.5 + roamBoost + farmPenalty + aggroExposePen + defWardSafe + ((bJgl?.p.stats.mac || 70) - (rJgl?.p.stats.mac || 70)) * 0.014, 0.16, 0.86);
           const gankSide = (bJgl && (!rJgl || Math.random() < blueGankBias)) ? 'blue' : 'red';
           const roamJoin = gankSide === 'blue'
-            ? L.units.filter(u => u.side === 'blue' && u.alive && u.idx !== 1 && u.idx !== 3 && !laneIdxs.includes(u.idx) && L.roamLanes.includes(u.lane))
+            ? [...new Set([
+                ...targetedRoamers,
+                ...L.units.filter(u => u.side === 'blue' && u.alive && u.idx !== 1 && u.idx !== 3 && !laneIdxs.includes(u.idx) && L.roamLanes.includes(u.lane))
+              ])]
             : [];
-          const atk = gankSide === 'blue' ? [...bLane, bJgl, ...roamJoin] : [...rLane, rJgl];
-          const def = gankSide === 'blue' ? rLane : bLane;
-          const ganker = gankSide === 'blue' ? bJgl : rJgl;
-          ganker.x = clamp(pos.x + (gankSide === 'blue' ? -0.04 : 0.04), 0.08, 0.92);
-          ganker.y = clamp(pos.y + (gankSide === 'blue' ? 0.04 : -0.04), 0.08, 0.92);
-          L.fx.push({ type: 'line', x1: ganker.x, y1: ganker.y, x2: pos.x, y2: pos.y, color: gankSide === 'blue' ? '#0AC8B9' : '#E84057', a: 1 });
-          const safeEscape = (gankSide === 'red' && ((L.stance === 'safe' && Math.random() < 0.55) || (hasWardInZone('blue', 'defense') && L.stance !== 'aggro' && Math.random() < 0.35)));
-          if (!safeEscape) {
-            const vic = def[0];
-            const killer = atk[0];
-            const fb = killUnit(vic, killer, atk, pos.x, pos.y);
-            atk.forEach(u => { u.dmg += 480; });
-            def.forEach(u => { u.dmg += 260; });
-            spendCombatCooldowns(atk, def, 0.45);
-            L.lanePush[lane] = clamp(L.lanePush[lane] + (gankSide === 'blue' ? 0.08 : -0.08), 0.10, 0.90);
-            const rJoinTxt = roamJoin.length ? ` (+${roamJoin.map(u => u.p.name).join(', ')} đảo gank phụ!)` : (gankSide === 'red' && L.stance === 'aggro' ? ' (đẩy quá cao do Hổ Báo!)' : '');
-            addLiveLog(`${fb ? '🩸 CHIẾN CÔNG ĐẦU! ' : ''}🌲 ${ganker.p.name} đảo gank đường ${lane.toUpperCase()}${rJoinTxt} giúp ${killer.p.name} hạ gục ${vic.p.name}!`, gankSide === 'blue' ? '#0AC8B9' : '#E84057');
+
+          // 🛡️ JGL Counter-Gank Intercept when Red Jungler ganks Blue's guarded lane!
+          const isCounterGank = gankSide === 'red' && bJgl && lo.JGL?.mode === 'counter' && lo.JGL.target === lane;
+          if (isCounterGank) {
+            bJgl.x = clamp(pos.x - 0.03, 0.08, 0.92);
+            bJgl.y = clamp(pos.y + 0.03, 0.08, 0.92);
+            L.fx.push({ type: 'ring', x: pos.x, y: pos.y, r: 6, maxR: 28, color: '#22C55E', a: 1 });
+            const res = simulateTeamfight(pos.x, pos.y, [...bLane, bJgl], [...rLane, rJgl], `PHẢN GANK đường ${lane.toUpperCase()}`, 4.8);
+            if (res.winner === 'blue') {
+              L.lanePush[lane] = clamp(L.lanePush[lane] + 0.10, 0.10, 0.90);
+              addLiveLog(`🛡️ PHẢN GANK HOÀN HẢO! ${bJgl.p.name} đọc bài ${rJgl.p.name} tại ${lane.toUpperCase()} — lật kèo hạ gục đối thủ!`, '#22C55E');
+            } else {
+              addLiveLog(`🛡️ ${bJgl.p.name} kịp phản gank cứu nguy đường ${lane.toUpperCase()} trước pha hỏi thăm của ${rJgl.p.name}!`, '#38BDF8');
+            }
           } else {
-            addLiveLog(`🛡️ Mắt phòng thủ / thế An Toàn phát hiện ${rJgl.p.name} gank ${lane.toUpperCase()} — ${M.blue.short} rút lui an toàn!`, '#38BDF8');
+            const atk = gankSide === 'blue' ? [...bLane, bJgl, ...roamJoin] : [...rLane, rJgl];
+            const def = gankSide === 'blue' ? rLane : bLane;
+            const ganker = gankSide === 'blue' ? bJgl : rJgl;
+            ganker.x = clamp(pos.x + (gankSide === 'blue' ? -0.04 : 0.04), 0.08, 0.92);
+            ganker.y = clamp(pos.y + (gankSide === 'blue' ? 0.04 : -0.04), 0.08, 0.92);
+            L.fx.push({ type: 'line', x1: ganker.x, y1: ganker.y, x2: pos.x, y2: pos.y, color: gankSide === 'blue' ? '#0AC8B9' : '#E84057', a: 1 });
+            const laneSafeBonus = (laneOrd?.mode === 'farm' ? 0.36 : 0) + (lane === 'bot' && lo.SUP?.mode === 'protect' ? 0.30 : 0);
+            const safeEscape = (gankSide === 'red' && (
+              (L.stance === 'safe' && Math.random() < 0.55)
+              || (laneSafeBonus > 0 && Math.random() < laneSafeBonus)
+              || (hasWardInZone('blue', 'defense') && L.stance !== 'aggro' && Math.random() < 0.35)
+            ));
+            if (!safeEscape) {
+              const vic = def[0];
+              const killer = atk[0];
+              const fb = killUnit(vic, killer, atk, pos.x, pos.y);
+              atk.forEach(u => { u.dmg += 480; });
+              def.forEach(u => { u.dmg += 260; });
+              spendCombatCooldowns(atk, def, 0.45);
+              L.lanePush[lane] = clamp(L.lanePush[lane] + (gankSide === 'blue' ? 0.08 : -0.08), 0.10, 0.90);
+              const rJoinTxt = roamJoin.length ? ` (+${roamJoin.map(u => u.p.name).join(', ')} đảo gank phụ!)` : (gankSide === 'red' && (L.stance === 'aggro' || laneOrd?.mode === 'aggro' || laneOrd?.mode === 'push') ? ' (đứng cao do đánh Hổ Báo/Đẩy đường!)' : '');
+              addLiveLog(`${fb ? '🩸 CHIẾN CÔNG ĐẦU! ' : ''}🌲 ${ganker.p.name} đảo gank đường ${lane.toUpperCase()}${rJoinTxt} giúp ${killer.p.name} hạ gục ${vic.p.name}!`, gankSide === 'blue' ? '#0AC8B9' : '#E84057');
+            } else {
+              addLiveLog(`🛡️ Thế đánh Farm Hòa / Bảo Kê & tầm nhìn giúp ${M.blue.short} né gọn pha gank ${lane.toUpperCase()} của ${rJgl.p.name}!`, '#38BDF8');
+            }
           }
         } else {
-          const bScore = bLane.reduce((s, u) => s + u.p.stats.lan + u.p.stats.mec + u.itemsBuilt * 10, 0) / bLane.length + (L.analysis.blue.early - L.analysis.red.early) * 0.5;
+          const laneAggroBonus = (laneOrd?.mode === 'aggro' ? 6.5 : laneOrd?.mode === 'farm' ? -2.0 : 0) + (lane === 'bot' && lo.SUP?.mode === 'aggro' ? 4.5 : 0);
+          const bScore = bLane.reduce((s, u) => s + u.p.stats.lan + u.p.stats.mec + u.itemsBuilt * 10, 0) / bLane.length + (L.analysis.blue.early - L.analysis.red.early) * 0.5 + laneAggroBonus;
           const rScore = rLane.reduce((s, u) => s + u.p.stats.lan + u.p.stats.mec + u.itemsBuilt * 10, 0) / rLane.length;
-          const bWin = Math.random() < clamp(0.5 + (bScore - rScore) * 0.025, 0.22, 0.78);
+          const bWin = Math.random() < clamp(0.5 + (bScore - rScore) * 0.025, 0.22, 0.82);
           const killer = bWin ? bLane[0] : rLane[0];
           const vic = bWin ? rLane[0] : bLane[0];
           const fb = killUnit(vic, killer, bWin ? bLane : rLane, pos.x, pos.y);
