@@ -470,10 +470,87 @@
   .cc-swatch.active { border-color: #fff; transform: scale(1.14); box-shadow: 0 0 8px rgba(255,255,255,0.5); }
   .promo-banner { background: linear-gradient(135deg, rgba(232,64,87,0.18), rgba(245,158,11,0.16), rgba(9,20,40,0.92)); border: 1.5px solid #F59E0B; border-radius: 8px; padding: 14px 16px; box-shadow: 0 0 18px rgba(245,158,11,0.18); }
 
+  /* Responsive Match & Draft Layouts + Team Scouting Styles */
+  .live-match-grid { display: grid; grid-template-columns: minmax(360px, 530px) minmax(0, 1fr); gap: 10px; align-items: start; width: 100%; }
+  .live-match-grid > * { min-width: 0; }
+  .draft-layout-grid { display: grid; grid-template-columns: 290px minmax(0, 1fr) 290px; gap: 12px; align-items: start; width: 100%; }
+  .draft-layout-grid > * { min-width: 0; }
+  .bc-board { overflow: hidden; max-width: 100%; }
+  .bc-match-row { grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr); overflow: hidden; }
+  .scout-link { cursor: pointer; transition: color 0.15s; }
+  .scout-link:hover { color: var(--cyan); text-decoration: underline; }
+  .scout-champ-chip {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px 2px 3px;
+    border-radius: 5px; background: rgba(15,23,42,0.88); border: 1px solid rgba(200,170,110,0.28);
+    font-size: 10px; font-weight: 700; color: #E2E8F0; line-height: 1.1;
+  }
+  .scout-champ-chip.is-ban { opacity: 0.48; text-decoration: line-through; border-color: rgba(232,64,87,0.5); }
+  .scout-champ-chip img { width: 16px; height: 16px; border-radius: 3px; object-fit: cover; flex-shrink: 0; }
+
+  @media (max-width: 1120px) {
+    .bc-hud { min-width: 0; width: 100%; }
+    .live-match-grid { grid-template-columns: minmax(0, 1fr); }
+    .draft-layout-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+
   @media (max-width: 900px) {
-    .app-body { flex-direction: column; }
+    .app-body { flex-direction: column; padding: 10px; }
     .sidebar { width: 100%; flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
     .nav-item { white-space: nowrap; }
+  }
+
+  @media (max-width: 768px) {
+    .match-fullscreen { padding: 8px; }
+    .modal-box { padding: 12px; max-height: 94vh; }
+    .rift-wrap { max-width: 100% !important; width: 100%; }
+    .bc-hud-main { min-height: 44px; }
+    .bc-side { padding: 4px 6px; gap: 5px; min-height: 44px; }
+    .bc-team-logo { width: 24px; height: 24px; }
+    .bc-team-short { font-size: 13px; }
+    .bc-team-sub { font-size: 8px; }
+    .bc-metrics { gap: 6px; }
+    .bc-stat { font-size: 11px; gap: 2px; }
+    .bc-stat img { width: 12px; height: 12px; }
+    .bc-kills { font-size: 19px; min-width: 18px; }
+    .bc-center-crest { padding: 0 5px; min-height: 44px; }
+    .bc-center-crest svg { width: 18px; height: 18px; }
+    .bc-hud-sub { gap: 6px; padding: 3px 8px; max-width: 100%; flex-wrap: wrap; }
+    .bc-sub-clock { font-size: 12px; min-width: 38px; }
+    .bc-drag-slot { width: 13px; height: 13px; }
+    .bc-ctrl-bar { padding: 5px 7px; gap: 6px; }
+    .bc-ult-summary { flex-wrap: wrap; font-size: 10px; padding: 4px 6px; }
+
+    /* Mobile 5v5 Broadcast Board: stack each lane cleanly so items/spells NEVER overflow onto map */
+    .bc-board { gap: 5px; padding: 4px; }
+    .bc-match-row {
+      display: flex; flex-direction: column; align-items: stretch; gap: 4px;
+      padding: 5px 6px; min-height: 0;
+    }
+    .bc-role-mid {
+      order: -1; flex-direction: row; justify-content: space-between;
+      font-size: 9px; padding: 1px 4px; border-bottom: 1px solid rgba(255,255,255,0.06);
+      color: var(--gold); letter-spacing: 0.6px;
+    }
+    .bc-unit {
+      flex-direction: row !important; flex-wrap: wrap; justify-content: flex-start;
+      align-items: center; gap: 5px; padding: 4px 6px; border-radius: 4px;
+      background: rgba(14, 24, 42, 0.72); border-left: 3px solid #2563EB;
+    }
+    .bc-unit-red {
+      border-left-color: #DC2626; background: rgba(34, 14, 22, 0.62);
+    }
+    .bc-unit .bc-portrait { order: 1; width: 30px; height: 30px; }
+    .bc-unit .bc-champ-col { order: 2; flex: 1 1 110px; min-width: 90px; }
+    .bc-unit .bc-kda-cs { order: 3; align-items: flex-end !important; min-width: 44px; margin-left: auto; }
+    .bc-unit .bc-spells-ult { order: 4; flex-direction: row !important; }
+    .bc-unit .bc-items-grp { order: 5; flex-direction: row !important; flex-wrap: wrap; margin-left: auto; }
+    .bc-unit-red .bc-champ-top, .bc-unit-red .bc-hp-row { flex-direction: row !important; }
+    .bc-trinket, .bc-item-slot { width: 19px; height: 19px; }
+    .bc-spell-box { width: 18px; height: 18px; }
+    .bc-ult-pill { height: 18px; width: 20px; }
+
+    #draftChampGrid.grid-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid-2 { grid-template-columns: minmax(0, 1fr); }
   }
 </style>
 </head>
@@ -1697,6 +1774,8 @@ let expiringSearch = '';
 let calendarPhaseFilter = 'ALL';
 let leagueSubTab = 'standings';
 let leagueViewTarget = null;
+let scoutRegionFilter = 'ALL';
+let scoutSearchQuery = '';
 let leagueSplitView = 0;
 let coachModalSearch = '';
 
@@ -5651,9 +5730,10 @@ function renderDashboard(el) {
               ${nextM.ruleNote ? `<div class="text-cyan mt-1" style="font-size:10px;max-width:210px;">📜 ${nextM.ruleNote}</div>` : ''}
             </div>
             <div class="text-center">
-              <div class="flex justify-center">${renderAsset('teams', opp.id, opp.short, opp.color, 'asset-lg')}</div>
-              <div class="mt-1"><b>${escHtml(opp.name)}</b></div>
+              <div class="flex justify-center" style="cursor:pointer;" onclick="openTeamScoutModal('${opp.id}')" title="Do thám đội hình & tướng tủ ${escHtml(opp.short)}">${renderAsset('teams', opp.id, opp.short, opp.color, 'asset-lg')}</div>
+              <div class="mt-1"><b class="scout-link" onclick="openTeamScoutModal('${opp.id}')">${escHtml(opp.name)}</b></div>
               <div class="text-red font-num">OVR ${calcTeamOvr(opp)}</div>
+              <button class="btn btn-sm btn-ghost mt-1" style="font-size:10px;padding:2px 7px;" onclick="openTeamScoutModal('${opp.id}')">🔍 Do Thám Cấm/Chọn</button>
             </div>
           </div>`;
         })() : `
@@ -5672,9 +5752,12 @@ function renderDashboard(el) {
       <div class="flex items-center justify-between mb-2">
         <div>
           <h3 class="font-title text-gold">BXH ${G.playerRegion} — ${getRegionSplitMeta(G.playerRegion, curSplit).name} (${standings.length} Đội)</h3>
-          <div class="text-muted" style="font-size:10px;">${regFmt.totalRounds} vòng • ${getRegionWorldsSeeds(G.playerRegion)} suất CKTG</div>
+          <div class="text-muted" style="font-size:10px;">${regFmt.totalRounds} vòng • ${getRegionWorldsSeeds(G.playerRegion)} suất CKTG • Bấm tên đội để do thám</div>
         </div>
-        <button class="btn btn-sm btn-ghost" onclick="leagueSubTab='standings';leagueViewTarget=G.playerRegion;switchTab('league')">🏆 Bảng & Playoffs →</button>
+        <div class="flex gap-1">
+          <button class="btn btn-sm btn-ghost" onclick="leagueSubTab='scouting';scoutRegionFilter=G.playerRegion;switchTab('league')">🔍 Do Thám</button>
+          <button class="btn btn-sm btn-ghost" onclick="leagueSubTab='standings';leagueViewTarget=G.playerRegion;switchTab('league')">🏆 Bảng & PO →</button>
+        </div>
       </div>
       <div style="max-height:305px;overflow-y:auto;">
         <table>
@@ -5682,9 +5765,9 @@ function renderDashboard(el) {
           <tbody>
             ${standings.map((s, i) => {
               const t = getTeam(s.teamId);
-              return `<tr style="${t.id === team.id ? 'background:rgba(10,200,185,0.12);font-weight:700;' : ''}" class="${!regFmt.groups && i === 5 ? 'standings-cutline-po' : ''}">
+              return `<tr style="${t.id === team.id ? 'background:rgba(10,200,185,0.12);font-weight:700;' : ''}cursor:pointer;" onclick="openTeamScoutModal('${t.id}')" title="Bấm để xem đội hình & tướng tủ của ${escHtml(t.name)}" class="${!regFmt.groups && i === 5 ? 'standings-cutline-po' : ''}">
                 <td class="font-num ${i < getRegionWorldsSeeds(G.playerRegion) ? 'text-gold' : i < 6 ? 'text-cyan' : 'text-muted'}">${i + 1}</td>
-                <td><div class="flex items-center gap-1">${renderAsset('teams', t.id, t.short, t.color, 'asset-sm')}<span>${t.name}</span>${grpBadge(t.id)}</div></td>
+                <td><div class="flex items-center gap-1">${renderAsset('teams', t.id, t.short, t.color, 'asset-sm')}<span class="scout-link">${escHtml(t.name)}</span>${grpBadge(t.id)}</div></td>
                 <td class="text-center font-num">${s.w} - ${s.l}</td>
                 <td class="text-center font-num ${s.diff > 0 ? 'text-green' : s.diff < 0 ? 'text-red' : 'text-muted'}">${s.diff > 0 ? '+' + s.diff : s.diff}</td>
                 <td class="text-right font-num text-cyan">${calcTeamOvr(t)}</td>
@@ -6564,11 +6647,11 @@ function renderBracketMatchCard(slot, title, opts = {}) {
     const isLose = isDone && t && slot.winner !== t.id;
     const isMine = t && t.id === G.playerTeamId;
     const cls = `${isWin ? 'win' : isLose ? 'lose' : ''} ${isMine ? 'mine' : ''}`;
-    return `<div class="bracket-row ${cls}">
+    return `<div class="bracket-row ${cls}" ${t ? `style="cursor:pointer;" onclick="openTeamScoutModal('${t.id}')" title="Do thám đội hình & tướng tủ ${escHtml(t.name)}"` : ''}>
       <div class="flex items-center gap-1" style="min-width:0;">
         ${seedTag ? `<span class="text-muted font-num" style="font-size:9.5px;min-width:16px;">${seedTag}</span>` : ''}
         ${t
-          ? `${renderAsset('teams', t.id, t.short, t.color, 'asset-xs')}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${t.short} <span class="text-muted" style="font-size:9.5px;">(${t.region})</span></span>`
+          ? `${renderAsset('teams', t.id, t.short, t.color, 'asset-xs')}<span class="scout-link" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(t.short)} <span class="text-muted" style="font-size:9.5px;">(${t.region})</span></span>`
           : `<span class="text-muted" style="font-style:italic;font-size:10.5px;">${placeholder || 'Chờ xác định'}</span>`}
       </div>
       <span class="bracket-score font-num">${score != null ? score : '—'}</span>
@@ -6749,9 +6832,9 @@ function renderRegionalStandingsAndPlayoffs(regId, splitNum) {
                   const gp = s.w + s.l;
                   const isMine = t.id === G.playerTeamId;
                   const cutCls = i === effectiveCut - 1 ? 'standings-cutline-po' : '';
-                  return `<tr class="${cutCls}" style="${isMine ? 'background:rgba(10,200,185,0.14);font-weight:700;' : ''}">
+                  return `<tr class="${cutCls}" style="${isMine ? 'background:rgba(10,200,185,0.14);font-weight:700;' : ''}cursor:pointer;" onclick="openTeamScoutModal('${t.id}')" title="Bấm để do thám đội hình & tướng tủ của ${escHtml(t.name)}">
                     <td class="font-num ${i < effectiveCut ? 'text-gold' : 'text-muted'}"><b>${i + 1}</b></td>
-                    <td><div class="flex items-center gap-1">${renderAsset('teams', t.id, t.short, t.color, 'asset-xs')}<span>${t.short}</span>${isMine ? '<span class="badge tier-A" style="font-size:8.5px;padding:1px 4px;">BẠN</span>' : ''}</div></td>
+                    <td><div class="flex items-center gap-1">${renderAsset('teams', t.id, t.short, t.color, 'asset-xs')}<span class="scout-link">${escHtml(t.short)}</span>${isMine ? '<span class="badge tier-A" style="font-size:8.5px;padding:1px 4px;">BẠN</span>' : '<span class="text-muted" style="font-size:9px;">🔍</span>'}</div></td>
                     <td class="text-center font-num text-muted" style="font-size:11px;">${gp}/${regFmt.totalRounds}</td>
                     <td class="text-center font-num"><b>${s.w}</b>-${s.l}</td>
                     <td class="text-center font-num ${s.diff > 0 ? 'text-green' : s.diff < 0 ? 'text-red' : 'text-muted'}">${s.diff > 0 ? '+' + s.diff : s.diff}</td>
@@ -6809,9 +6892,9 @@ function renderRegionalStandingsAndPlayoffs(regId, splitNum) {
                 ? renderFinishedStatus(t.id)
                 : (i < 2 ? '<span class="badge tier-S">Bye Bán Kết</span>' : i < 6 ? '<span class="badge tier-A">Vào Playoffs</span>' : '<span class="text-muted" style="font-size:10.5px;">Ngoài Top 6</span>');
               const cutCls = i === intlCut - 1 ? 'standings-cutline-intl' : (i === 5 ? 'standings-cutline-po' : '');
-              return `<tr class="${cutCls}" style="${isMine ? 'background:rgba(10,200,185,0.14);font-weight:700;' : ''}">
+              return `<tr class="${cutCls}" style="${isMine ? 'background:rgba(10,200,185,0.14);font-weight:700;' : ''}cursor:pointer;" onclick="openTeamScoutModal('${t.id}')" title="Bấm để do thám đội hình & tướng tủ của ${escHtml(t.name)}">
                 <td class="font-num ${i < intlCut ? 'text-gold' : i < 6 ? 'text-cyan' : 'text-muted'}"><b>${i + 1}</b></td>
-                <td><div class="flex items-center gap-2">${renderAsset('teams', t.id, t.short, t.color, 'asset-sm')}<span>${t.name}</span>${isMine ? '<span class="badge tier-A" style="font-size:9px;">BẠN</span>' : ''}</div></td>
+                <td><div class="flex items-center gap-2">${renderAsset('teams', t.id, t.short, t.color, 'asset-sm')}<span class="scout-link">${escHtml(t.name)}</span>${isMine ? '<span class="badge tier-A" style="font-size:9px;">BẠN</span>' : '<span class="text-muted" style="font-size:10px;">🔍</span>'}</div></td>
                 <td class="text-center font-num text-muted">${gp}/${regFmt.totalRounds}</td>
                 <td class="text-center font-num"><b>${s.w}</b> - ${s.l}</td>
                 <td class="text-center font-num ${s.diff > 0 ? 'text-green' : s.diff < 0 ? 'text-red' : 'text-muted'}">${s.diff > 0 ? '+' + s.diff : s.diff}</td>
@@ -7169,6 +7252,333 @@ function renderInternationalLeagueView(type) {
     </div>`;
 }
 
+const MASTERY_RANK_ORDER = { 'S+': 0, S: 1, A: 2, B: 3, C: 4 };
+const PATCH_TIER_ORDER = { S: 0, A: 1, B: 2, C: 3, D: 4 };
+
+function getPlayerSortedPool(player) {
+  if (!player || !player.pool) return [];
+  const pStates = G?.patch?.champStates || {};
+  return Object.entries(player.pool)
+    .map(([cid, grade]) => {
+      const champ = BASE_CHAMPIONS.find(c => c.id === cid);
+      if (!champ) return null;
+      const patchTier = pStates[cid]?.tier || 'B';
+      const gradePts = { 'S+': 50, S: 36, A: 22, B: 10, C: 2 }[grade] || 0;
+      const tierPts = { S: 22, A: 14, B: 6, C: 0, D: -6 }[patchTier] || 0;
+      const stylePts = player.primaryStyle === champ.style ? 10 : 0;
+      return { champ, grade, patchTier, threatScore: gradePts + tierPts + stylePts };
+    })
+    .filter(Boolean)
+    .sort((a, b) => (MASTERY_RANK_ORDER[a.grade] ?? 9) - (MASTERY_RANK_ORDER[b.grade] ?? 9)
+      || (PATCH_TIER_ORDER[a.patchTier] ?? 9) - (PATCH_TIER_ORDER[b.patchTier] ?? 9)
+      || b.threatScore - a.threatScore);
+}
+
+function getTeamPriorityBans(team, limit = 5) {
+  if (!team || !team.roster) return [];
+  const entries = [];
+  team.roster.slice(0, 5).forEach(p => {
+    const pool = getPlayerSortedPool(p);
+    pool.slice(0, 3).forEach(item => {
+      const ovrBonus = Math.max(0, (p.ovr || 75) - 70) * 1.1;
+      entries.push({
+        ...item,
+        player: p,
+        priority: Math.round(item.threatScore + ovrBonus)
+      });
+    });
+  });
+  // Deduplicate by champ id keeping highest threat entry
+  const seen = new Set();
+  return entries
+    .sort((a, b) => b.priority - a.priority)
+    .filter(x => {
+      if (seen.has(x.champ.id)) return false;
+      seen.add(x.champ.id);
+      return true;
+    })
+    .slice(0, limit);
+}
+
+function openTeamScoutModal(teamId) {
+  const team = getTeam(teamId);
+  if (!team) return;
+  const myTeam = getPlayerTeam();
+  const isMine = myTeam && team.id === myTeam.id;
+  const regObj = REGIONS.find(r => r.id === team.region);
+  const standings = getSortedRegionStandings(team.region, 0);
+  const rankIdx = standings.findIndex(s => s.teamId === team.id);
+  const stRow = rankIdx >= 0 ? standings[rankIdx] : null;
+  const resBal = getTeamResourceBalance(team);
+  const metaFit = calcMetaFit(team, G.patch);
+  const prioBans = getTeamPriorityBans(team, 5);
+  const draftActive = typeof M !== 'undefined' && M && M.draft && M.draft.step < M.draft.seq.length;
+  const isMyBanTurn = draftActive && M.red?.id === team.id && M.draft.seq[M.draft.step]?.s === 'blue' && M.draft.seq[M.draft.step]?.t === 'ban';
+
+  // Quick Team Switcher grouped by 6 regions (+ Challenger club if active)
+  const switcherOpts = REGIONS.map(r => {
+    const rTeams = G.teams.filter(t => t.region === r.id).sort((a, b) => calcTeamOvr(b) - calcTeamOvr(a));
+    return `<optgroup label="${r.id} — ${r.name} (${rTeams.length} đội)">${rTeams.map(t =>
+      `<option value="${t.id}" ${t.id === team.id ? 'selected' : ''}>${t.short} — ${escHtml(t.name)} (OVR ${calcTeamOvr(t)})</option>`
+    ).join('')}</optgroup>`;
+  }).join('');
+  const challengerOpt = (G.challengerTeam && G.promotion?.active)
+    ? `<optgroup label="Đội Thăng Hạng"><option value="${G.challengerTeam.id}" ${G.challengerTeam.id === team.id ? 'selected' : ''}>${G.challengerTeam.short} — ${escHtml(G.challengerTeam.name)} (OVR ${calcTeamOvr(G.challengerTeam)})</option></optgroup>`
+    : '';
+
+  const starters = team.roster.slice(0, 5);
+  const subs = team.roster.slice(5);
+  const coachesHtml = COACH_ROLES.map(cr => {
+    const c = team.coaches?.[cr.id];
+    return `<div class="card flex items-center gap-2" style="padding:7px 9px;">
+      ${c ? renderAsset('coaches', c.id, c.name, '#C8AA6E', 'asset-sm') : `<div class="asset-box asset-sm" style="opacity:0.4;">${cr.icon || '🎓'}</div>`}
+      <div style="min-width:0;">
+        <div class="text-muted" style="font-size:9.5px;">${cr.name}</div>
+        <div style="font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c ? `${escHtml(c.name)} <span class="badge tier-${c.tier === 'SS' ? 'Sp' : c.tier}" style="font-size:8.5px;">${c.tier}</span>` : '<span class="text-muted">Trống</span>'}</div>
+        ${c ? `<div class="text-cyan" style="font-size:9.5px;">+${c.bonus}% hiệu suất</div>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+
+  const renderChampBadge = (item) => {
+    const blocked = draftActive && typeof isChampBlocked === 'function' && isChampBlocked(item.champ.id);
+    const url = AssetDB.get('champions', item.champ.id);
+    return `<span class="scout-champ-chip ${blocked ? 'is-ban' : ''}" title="${item.champ.name} • Thông thạo ${item.grade} • Meta Patch ${G.patch.version}: Tier ${item.patchTier}${blocked ? ' (Đã bị Cấm/Chọn/Fearless)' : ''}">
+      ${url ? `<img src="${url}" alt="${item.champ.name}">` : `<span>${item.champ.icon}</span>`}
+      <span>${item.champ.name}</span>
+      <span class="badge tier-${item.grade === 'S+' ? 'Sp' : item.grade}" style="font-size:8.5px;padding:0 4px;">${item.grade}</span>
+      <span class="text-muted" style="font-size:8.5px;">P:${item.patchTier}</span>
+    </span>`;
+  };
+
+  openModal(`
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <div class="flex items-center gap-3">
+        ${renderAsset('teams', team.id, team.short, team.color, 'asset-lg')}
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="font-title text-gold-bright" style="font-size:20px;">${escHtml(team.name)} (${escHtml(team.short)})</h2>
+            <span class="badge" style="background:${regObj?.color || '#0AC8B9'};color:#050b14;font-weight:800;">${team.region}</span>
+            ${isMine ? '<span class="badge tier-A">ĐỘI CỦA BẠN</span>' : ''}
+            ${stRow ? `<span class="badge tier-B">Hạng #${rankIdx + 1} (${stRow.w}W-${stRow.l}L)</span>` : ''}
+          </div>
+          <div class="text-muted mt-1" style="font-size:11.5px;">
+            OVR: <b class="text-gold font-num">${calcTeamOvr(team)}</b> • Hợp Meta ${G.patch.version}: <b class="text-cyan">${metaFit}%</b> • Synergy: <b class="text-green">${team.synergy}%</b> • <span class="${resBal.color}">${resBal.label}</span>
+          </div>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <select onchange="openTeamScoutModal(this.value)" title="Chuyển nhanh sang đội khác trong 6 khu vực" style="max-width:230px;">
+          ${challengerOpt}${switcherOpts}
+        </select>
+        <button class="btn btn-sm btn-ghost" onclick="closeModal()">✕ Đóng</button>
+      </div>
+    </div>
+
+    <!-- Priority Ban / Draft Intel Box -->
+    <div class="panel-cyan mb-3" style="padding:11px 13px;">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div>
+          <strong class="text-gold-bright" style="font-size:13px;">🎯 Gợi Ý Cấm / Chọn Khắc Chế ${escHtml(team.short)} (Patch ${G.patch.version})</strong>
+          <div class="text-muted" style="font-size:11px;">Ưu tiên cấm các tướng tủ thông thạo <b>S+/S</b> kết hợp sức mạnh Meta hiện tại.</div>
+        </div>
+        ${isMyBanTurn ? '<span class="badge tier-D">🚫 ĐANG ĐẾN LƯỢT BẠN CẤM — BẤM CẤM NGAY!</span>' : ''}
+      </div>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;">
+        ${prioBans.map((b, idx) => {
+          const blocked = draftActive && typeof isChampBlocked === 'function' && isChampBlocked(b.champ.id);
+          return `<div class="card flex-col justify-between gap-1" style="padding:8px;${blocked ? 'opacity:0.5;' : 'border-color:rgba(245,158,11,0.45);'}">
+            <div class="flex items-center gap-2">
+              ${renderAsset('champions', b.champ.id, b.champ.name, b.champ.color, 'asset-sm')}
+              <div style="min-width:0;">
+                <div style="font-weight:800;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">#${idx + 1} ${b.champ.name}</div>
+                <div class="text-muted" style="font-size:10px;">${b.player.role} • ${escHtml(b.player.name)}</div>
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-1 mt-1">
+              <div class="flex gap-1">
+                <span class="badge tier-${b.grade === 'S+' ? 'Sp' : b.grade}" style="font-size:9px;">Tủ ${b.grade}</span>
+                <span class="badge tier-${b.patchTier}" style="font-size:9px;">Meta ${b.patchTier}</span>
+              </div>
+              ${isMyBanTurn && !blocked
+                ? `<button class="btn btn-sm btn-red" style="padding:2px 6px;font-size:9.5px;" onclick="closeModal();pickOrBanChamp('${b.champ.id}')">🚫 Cấm</button>`
+                : (blocked ? '<span class="text-red" style="font-size:9.5px;font-weight:700;">Đã khóa</span>' : '')}
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+
+    <!-- Full Starting 5 Lineup & Champion Pools -->
+    <div class="mb-3">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="font-title text-gold" style="font-size:15px;">⚔️ Đội Hình Chính (5 Vị Trí) & Bể Tướng Tủ</h3>
+        ${!isMine && myTeam ? `<span class="text-muted" style="font-size:11px;">So sánh OVR trực tiếp với <b>${escHtml(myTeam.short)}</b></span>` : ''}
+      </div>
+      <div class="flex-col gap-2">
+        ${starters.map((p, i) => {
+          const ps = getPlaystyleObj(p.role, p.primaryStyle);
+          const pool = getPlayerSortedPool(p);
+          const myP = !isMine && myTeam ? myTeam.roster[i] : null;
+          const ovrDiff = myP ? (myP.ovr - p.ovr) : null;
+          const isImp = p.originRegion && p.originRegion !== team.region;
+          return `<div class="card" style="padding:9px 11px;">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2">
+                ${renderAsset('players', p.id, p.name, team.color, 'asset-md')}
+                <div>
+                  <div class="flex flex-wrap items-center gap-1">
+                    <span class="badge tier-A">${p.role}</span>
+                    <strong style="font-size:13.5px;">${escHtml(p.name)}</strong>
+                    <span class="text-muted" style="font-size:11px;">(${p.age}t • ${p.originRegion})</span>
+                    ${isImp ? '<span class="badge tier-B" style="font-size:9px;">Ngoại binh</span>' : ''}
+                    ${p.isLegend ? '<span class="badge tag-legend" style="font-size:9px;">HUYỀN THOẠI</span>' : ''}
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2 mt-1" style="font-size:10.5px;">
+                    <span class="badge tag-${ps.res}" style="font-size:9.5px;">${ps.name}</span>
+                    <span class="text-muted font-num">MEC <b>${p.stats.mec}</b> • LAN <b>${p.stats.lan}</b> • MAC <b>${p.stats.mac}</b> • TF <b>${p.stats.tf}</b> • MEN <b>${p.stats.men}</b></span>
+                  </div>
+                </div>
+              </div>
+              <div class="text-right">
+                <div class="font-num text-gold-bright" style="font-size:19px;font-weight:800;">OVR ${p.ovr}</div>
+                ${ovrDiff !== null ? `<div class="font-num ${ovrDiff >= 0 ? 'text-green' : 'text-red'}" style="font-size:10.5px;">vs ${escHtml(myP.name)}: ${ovrDiff >= 0 ? '+' : ''}${ovrDiff}</div>` : `<div class="text-muted" style="font-size:10px;">POT ${p.pot}</div>`}
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1">
+              <span class="text-muted" style="font-size:10px;margin-right:3px;">Bể tướng:</span>
+              ${pool.length ? pool.map(renderChampBadge).join('') : '<span class="text-muted" style="font-size:10px;">Chưa có dữ liệu</span>'}
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+
+    <!-- Substitutes & Coaching Staff -->
+    <div class="grid grid-2" style="gap:10px;">
+      <div>
+        <h4 class="font-title text-gold mb-2" style="font-size:13.5px;">🪑 Tuyển Thủ Dự Bị (${subs.length})</h4>
+        ${subs.length ? `<div class="flex-col gap-1">${subs.map(s => {
+          const topCh = getPlayerSortedPool(s).slice(0, 2);
+          return `<div class="card flex flex-wrap items-center justify-between gap-2" style="padding:7px 9px;">
+            <div class="flex items-center gap-2">
+              ${renderAsset('players', s.id, s.name, team.color, 'asset-sm')}
+              <div>
+                <div style="font-size:12px;"><b>${escHtml(s.name)}</b> <span class="badge tier-B" style="font-size:9px;">${s.role}</span> <span class="font-num text-gold">OVR ${s.ovr}</span></div>
+                <div class="flex flex-wrap gap-1 mt-1">${topCh.map(renderChampBadge).join('')}</div>
+              </div>
+            </div>
+          </div>`;
+        }).join('')}</div>` : '<div class="card text-muted" style="font-size:11.5px;">Không có tuyển thủ dự bị.</div>'}
+      </div>
+      <div>
+        <h4 class="font-title text-gold mb-2" style="font-size:13.5px;">🎓 Ban Huấn Luyện</h4>
+        <div class="grid grid-2" style="gap:6px;">${coachesHtml}</div>
+      </div>
+    </div>
+  `);
+}
+
+function renderLeagueScoutingView() {
+  const q = (scoutSearchQuery || '').trim().toLowerCase();
+  const list = G.teams
+    .filter(t => scoutRegionFilter === 'ALL' || t.region === scoutRegionFilter)
+    .filter(t => {
+      if (!q) return true;
+      if (t.name.toLowerCase().includes(q) || t.short.toLowerCase().includes(q) || t.region.toLowerCase().includes(q)) return true;
+      if (t.roster.some(p => p.name.toLowerCase().includes(q))) return true;
+      return t.roster.slice(0, 5).some(p => Object.keys(p.pool || {}).some(cid => {
+        const ch = BASE_CHAMPIONS.find(c => c.id === cid);
+        return ch && ch.name.toLowerCase().includes(q);
+      }));
+    })
+    .sort((a, b) => calcTeamOvr(b) - calcTeamOvr(a));
+
+  return `
+    <div class="panel mb-3" style="padding:11px 14px;">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div>
+          <h3 class="font-title text-gold-bright">🔍 Trung Tâm Do Thám Đội Hình & Tướng Tủ (${list.length}/${G.teams.length} Đội)</h3>
+          <div class="text-muted" style="font-size:11.5px;">Xem đội hình chính, dự bị, HLV, lối chơi và danh sách tướng tủ cần cấm của mọi đội tuyển trên toàn thế giới.</div>
+        </div>
+        <input type="text" style="min-width:240px;" placeholder="Tìm tên đội, tuyển thủ hoặc tướng tủ..." value="${escHtml(scoutSearchQuery)}" oninput="scoutSearchQuery=this.value;const b=$('scoutTeamsGrid');if(b){b.innerHTML=renderScoutCardsHtml();}">
+      </div>
+      <div class="flex flex-wrap gap-1">
+        <button class="btn btn-sm ${scoutRegionFilter === 'ALL' ? 'btn-cyan' : 'btn-ghost'}" onclick="scoutRegionFilter='ALL';switchTab('league')">🌍 Tất Cả (${G.teams.length})</button>
+        ${REGIONS.map(r => {
+          const cnt = G.teams.filter(t => t.region === r.id).length;
+          return `<button class="btn btn-sm ${scoutRegionFilter === r.id ? 'btn-cyan' : 'btn-ghost'}" onclick="scoutRegionFilter='${r.id}';switchTab('league')">${r.id} (${cnt})${r.id === G.playerRegion ? ' ★' : ''}</button>`;
+        }).join('')}
+      </div>
+    </div>
+    <div id="scoutTeamsGrid" class="grid grid-3">${renderScoutCardsHtml()}</div>`;
+}
+
+function renderScoutCardsHtml() {
+  const q = (scoutSearchQuery || '').trim().toLowerCase();
+  const list = G.teams
+    .filter(t => scoutRegionFilter === 'ALL' || t.region === scoutRegionFilter)
+    .filter(t => {
+      if (!q) return true;
+      if (t.name.toLowerCase().includes(q) || t.short.toLowerCase().includes(q) || t.region.toLowerCase().includes(q)) return true;
+      if (t.roster.some(p => p.name.toLowerCase().includes(q))) return true;
+      return t.roster.slice(0, 5).some(p => Object.keys(p.pool || {}).some(cid => {
+        const ch = BASE_CHAMPIONS.find(c => c.id === cid);
+        return ch && ch.name.toLowerCase().includes(q);
+      }));
+    })
+    .sort((a, b) => calcTeamOvr(b) - calcTeamOvr(a));
+
+  if (!list.length) return `<div class="panel text-center text-muted" style="grid-column:1/-1;padding:24px;">Không tìm thấy đội tuyển hoặc tuyển thủ phù hợp.</div>`;
+
+  return list.map(t => {
+    const regObj = REGIONS.find(r => r.id === t.region);
+    const st = (G.standings?.[t.region] || []).find(s => s.teamId === t.id);
+    const bans = getTeamPriorityBans(t, 3);
+    const isMine = t.id === G.playerTeamId;
+    return `
+      <div class="panel flex-col justify-between gap-2" style="${isMine ? 'border-color:var(--cyan);' : ''}">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2" style="min-width:0;">
+              ${renderAsset('teams', t.id, t.short, t.color, 'asset-md')}
+              <div style="min-width:0;">
+                <div class="flex items-center gap-1">
+                  <strong style="font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(t.name)}</strong>
+                  <span class="badge" style="background:${regObj?.color || '#0AC8B9'};color:#050b14;font-size:9px;font-weight:800;">${t.region}</span>
+                </div>
+                <div class="text-muted" style="font-size:10.5px;">${st ? `Split: <b>${st.w}W-${st.l}L</b> • ` : ''}Meta Fit: <b class="text-cyan">${calcMetaFit(t, G.patch)}%</b></div>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="text-muted" style="font-size:9px;">OVR</div>
+              <div class="font-num text-gold" style="font-size:18px;font-weight:800;">${calcTeamOvr(t)}</div>
+            </div>
+          </div>
+
+          <div class="flex-col gap-1 mb-2" style="font-size:11px;">
+            ${t.roster.slice(0, 5).map(p => {
+              const top1 = getPlayerSortedPool(p)[0];
+              return `<div class="flex items-center justify-between" style="padding:2px 4px;border-radius:4px;background:rgba(6,13,26,0.6);">
+                <span><span class="text-muted" style="display:inline-block;width:30px;font-size:9.5px;font-weight:700;">${p.role}</span><b>${escHtml(p.name)}</b> <span class="text-gold font-num" style="font-size:10px;">(${p.ovr})</span></span>
+                ${top1 ? `<span class="text-cyan" style="font-size:10px;">${top1.champ.name} <b class="text-gold">${top1.grade}</b></span>` : ''}
+              </div>`;
+            }).join('')}
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1 mb-2">
+            <span class="text-red" style="font-size:10px;font-weight:700;">🚫 Cần cấm:</span>
+            ${bans.map(b => {
+              const url = AssetDB.get('champions', b.champ.id);
+              return `<span class="scout-champ-chip">${url ? `<img src="${url}" alt="${b.champ.name}">` : ''}${b.champ.name}</span>`;
+            }).join('')}
+          </div>
+        </div>
+        <button class="btn btn-sm btn-cyan w-full" onclick="openTeamScoutModal('${t.id}')">🔍 Xem Đầy Đủ Đội Hình & Cấm/Chọn</button>
+      </div>`;
+  }).join('');
+}
+
 function renderLeague(el) {
   const globalRank = [...G.teams].sort((a, b) => (calcTeamOvr(b) * 10 + b.fame * 0.1) - (calcTeamOvr(a) * 10 + a.fame * 0.1));
   const fsWin = G.firstStandWinRegion;
@@ -7182,6 +7592,7 @@ function renderLeague(el) {
         <h3 class="font-title text-gold">Hệ Thống Giải Đấu Mùa ${G.season} — 6 Khu Vực (${G.teams.length} Đội) • Tuần ${G.week}/47 (${getWeekMonthLabel(G.week)})</h3>
         <div class="flex flex-wrap gap-2">
           <button class="btn btn-sm ${leagueSubTab === 'standings' ? 'btn-cyan' : 'btn-ghost'}" onclick="leagueSubTab='standings';switchTab('league')">🏆 BXH & Vòng Playoffs</button>
+          <button class="btn btn-sm ${leagueSubTab === 'scouting' ? 'btn-cyan' : 'btn-ghost'}" onclick="leagueSubTab='scouting';switchTab('league')">🔍 Do Thám Các Đội (${G.teams.length})</button>
           <button class="btn btn-sm ${leagueSubTab === 'rankings' ? 'btn-cyan' : 'btn-ghost'}" onclick="leagueSubTab='rankings';switchTab('league')">🌍 Global & Danh Hiệu</button>
           <button class="btn btn-sm ${leagueSubTab === 'rules' ? 'btn-cyan' : 'btn-ghost'}" onclick="leagueSubTab='rules';switchTab('league')">📜 Luật Giải Đấu</button>
           <button class="btn btn-sm btn-ghost" onclick="switchTab('calendar')">📅 Lịch 47 Tuần</button>
@@ -7195,6 +7606,11 @@ function renderLeague(el) {
         <div class="card ${G.week >= 45 ? 'item-spike' : ''}" style="cursor:pointer;" onclick="switchTab('transfers')"><b>T12: CN Đầu Mùa</b><div class="text-green">W45–47 • MVP Mùa</div></div>
       </div>
     </div>`;
+
+  if (leagueSubTab === 'scouting') {
+    el.innerHTML = headerHtml + renderLeagueScoutingView();
+    return;
+  }
 
   if (leagueSubTab === 'standings') {
     const intlBtns = [
@@ -7333,9 +7749,9 @@ function renderLeague(el) {
           <thead><tr><th>#</th><th>Đội</th><th>Khu Vực</th><th class="text-right">OVR</th></tr></thead>
           <tbody>
             ${globalRank.slice(0, 20).map((t, i) => `
-              <tr style="${t.id === G.playerTeamId ? 'background:rgba(10,200,185,0.15);font-weight:700;' : ''}">
+              <tr style="${t.id === G.playerTeamId ? 'background:rgba(10,200,185,0.15);font-weight:700;' : ''}cursor:pointer;" onclick="openTeamScoutModal('${t.id}')" title="Do thám đội hình & tướng tủ ${escHtml(t.name)}">
                 <td class="font-num">${i + 1}</td>
-                <td><div class="flex items-center gap-2">${renderAsset('teams', t.id, t.short, t.color, 'asset-sm')}<span>${t.name}</span></div></td>
+                <td><div class="flex items-center gap-2">${renderAsset('teams', t.id, t.short, t.color, 'asset-sm')}<span class="scout-link">${escHtml(t.name)}</span></div></td>
                 <td><span class="badge tier-A">${t.region}</span></td>
                 <td class="text-right font-num text-gold">${calcTeamOvr(t)}</td>
               </tr>
@@ -8150,7 +8566,7 @@ function renderDraftScreen() {
       </div>
     </div>
 
-    <div style="display:grid;grid-template-columns:290px 1fr 290px;gap:12px;">
+    <div class="draft-layout-grid">
       <!-- Blue Side -->
       <div class="panel-cyan flex-col gap-2">
         <div class="flex items-center justify-between">
@@ -8202,29 +8618,49 @@ function renderDraftScreen() {
 
       <!-- Red Side -->
       <div class="panel flex-col gap-2" style="border-color:rgba(232,64,87,0.5);">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2">${renderAsset('teams', M.red.id, M.red.short, M.red.color, 'asset-sm')}<strong class="text-red">${M.red.name} (ĐỐI THỦ)</strong></div>
-          <span class="text-muted" style="font-size:10.5px;">OVR ${calcTeamOvr(M.red)}</span>
+        <div class="flex items-center justify-between gap-1">
+          <div class="flex items-center gap-2" style="min-width:0;">${renderAsset('teams', M.red.id, M.red.short, M.red.color, 'asset-sm')}<strong class="text-red" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(M.red.name)}</strong></div>
+          <button class="btn btn-sm btn-ghost" style="font-size:10px;padding:2px 7px;white-space:nowrap;" onclick="openTeamScoutModal('${M.red.id}')" title="Xem đầy đủ đội hình, chỉ số & toàn bộ bể tướng tủ của ${escHtml(M.red.name)}">🔍 Do Thám</button>
         </div>
         ${renderBanRow(d.redBans, '#E84057')}
         ${ROLES.map((r, i) => {
           const p = M.red.roster[i]; const c = d.redPicks[i];
           const mast = c ? (p.pool[c.id] || 'C') : '';
-          return `<div class="card flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              ${c ? renderAsset('champions', c.id, c.name, c.color, 'asset-sm') : `<div class="asset-box asset-sm">${r}</div>`}
-              <div><div style="font-size:10.5px;" class="text-muted">${r} • ${p.name} (${p.ovr})</div><b>${c ? c.name : '...'}</b></div>
+          const topPool = !c ? getPlayerSortedPool(p).slice(0, 3) : [];
+          return `<div class="card flex-col gap-1">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2" style="min-width:0;">
+                ${c ? renderAsset('champions', c.id, c.name, c.color, 'asset-sm') : `<div class="asset-box asset-sm">${r}</div>`}
+                <div style="min-width:0;"><div style="font-size:10.5px;" class="text-muted">${r} • ${escHtml(p.name)} (${p.ovr})</div><b>${c ? c.name : '...'}</b></div>
+              </div>
+              ${c ? `<span class="badge tier-${mast === 'S+' ? 'Sp' : mast}">${mast}</span>` : ''}
             </div>
-            ${c ? `<span class="badge tier-${mast === 'S+' ? 'Sp' : mast}">${mast}</span>` : ''}
+            ${!c && topPool.length ? `<div class="flex flex-wrap gap-1" style="margin-top:2px;">
+              ${topPool.map(item => {
+                const blocked = isChampBlocked(item.champ.id);
+                const url = AssetDB.get('champions', item.champ.id);
+                return `<span class="scout-champ-chip ${blocked ? 'is-ban' : ''}" style="font-size:9px;padding:1px 4px 1px 2px;" title="Tướng tủ ${item.grade} của ${escHtml(p.name)} (Patch ${item.patchTier})">
+                  ${url ? `<img src="${url}" alt="${item.champ.name}" style="width:13px;height:13px;">` : ''}${item.champ.name} <b class="text-gold">${item.grade}</b>
+                </span>`;
+              }).join('')}
+            </div>` : ''}
           </div>`;
         }).join('')}
         <div class="card mt-1" style="font-size:11px;">
-          <div class="text-gold">🔍 Báo cáo Trinh sát ${M.red.short}:</div>
-          <div class="text-muted mt-1">Hợp Meta: <b class="text-cyan">${calcMetaFit(M.red, G.patch)}%</b> • Synergy: <b>${M.red.synergy}%</b></div>
-          <div class="text-muted">Tướng tủ nguy hiểm: ${M.red.roster.slice(0, 5).map(p => {
-            const topId = Object.entries(p.pool).find(([, g]) => g === 'S+' || g === 'S')?.[0];
-            return topId ? BASE_CHAMPIONS.find(c => c.id === topId)?.name : null;
-          }).filter(Boolean).slice(0, 3).join(', ')}</div>
+          <div class="flex items-center justify-between">
+            <div class="text-gold"><b>🎯 Ưu tiên Cấm vs ${escHtml(M.red.short)}:</b></div>
+            <button class="btn btn-sm btn-ghost" style="font-size:9.5px;padding:1px 6px;" onclick="openTeamScoutModal('${M.red.id}')">Xem tất cả →</button>
+          </div>
+          <div class="text-muted mt-1">OVR: <b class="text-red">${calcTeamOvr(M.red)}</b> • Hợp Meta: <b class="text-cyan">${calcMetaFit(M.red, G.patch)}%</b> • Synergy: <b>${M.red.synergy}%</b></div>
+          <div class="flex flex-wrap gap-1 mt-1">
+            ${getTeamPriorityBans(M.red, 4).map(b => {
+              const blocked = isChampBlocked(b.champ.id);
+              const url = AssetDB.get('champions', b.champ.id);
+              return `<span class="scout-champ-chip ${blocked ? 'is-ban' : ''}" title="${b.champ.name} (${b.player.name} • Tủ ${b.grade} • Meta ${b.patchTier})">
+                ${url ? `<img src="${url}" alt="${b.champ.name}">` : ''}${b.champ.name} <span class="text-gold">${b.grade}</span>
+              </span>`;
+            }).join('')}
+          </div>
         </div>
       </div>
     </div>
@@ -9054,7 +9490,7 @@ function renderLiveMatchShell() {
               <path d="M12 2L15.5 6.5L21 7.5L17.2 12L18 18.5L12 16L6 18.5L6.8 12L3 7.5L8.5 6.5L12 2Z" stroke="#C8AA6E" stroke-width="1.5" fill="rgba(200,170,110,0.16)"/>
               <circle cx="12" cy="11" r="2.6" fill="#F0E6D2"/>
             </svg>
-            <span style="font-size:9px;font-weight:800;color:#94A3B8;letter-spacing:0.6px;margin-top:1px;">BO${M.bo}</span>
+            <span style="font-size:9px;font-weight:800;color:#94A3B8;letter-spacing:0.6px;margin-top:1px;">${M.meta?.format || `BO${M.winsNeeded * 2 - 1}`}</span>
           </div>
 
           <!-- Red Side (Mirrored) -->
@@ -9108,9 +9544,9 @@ function renderLiveMatchShell() {
       </div>
     </div>
 
-    <div style="display:grid;grid-template-columns:minmax(360px,530px) 1fr;gap:10px;align-items:start;">
+    <div class="live-match-grid">
       <!-- Left: Official 1:1 Summoner's Rift 2D Canvas + Vision Bar + Coaching Controls -->
-      <div class="flex-col gap-2">
+      <div class="flex-col gap-2" style="min-width:0;">
         <div class="rift-wrap" style="max-width:520px;">
           <canvas id="riftCanvas"></canvas>
           <div id="keyMomentMount"></div>
@@ -11484,6 +11920,13 @@ function swapIntermissionSub(benchIdx) {
 /* ============================================================================
    BOOTSTRAP
 ============================================================================ */
+window.addEventListener('resize', () => {
+  if (typeof M !== 'undefined' && M && M.live) {
+    resizeLiveCanvas();
+    if (typeof drawGoldChart === 'function') drawGoldChart();
+  }
+});
+
 window.onload = async function () {
   await AssetDB.init();
   if (loadGame()) {
