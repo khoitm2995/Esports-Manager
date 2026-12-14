@@ -548,6 +548,48 @@
     background: rgba(6, 16, 34, 0.88); border: 1px solid rgba(245,158,11,0.5);
     border-radius: 6px; padding: 7px 8px;
   }
+  .scout-champ-chip.is-clickable { cursor: pointer; transition: 0.12s; }
+  .scout-champ-chip.is-clickable:hover { border-color: var(--cyan); background: rgba(10, 200, 185, 0.18); color: #fff; }
+  .draft-intel-badge {
+    display: inline-flex; align-items: center; gap: 2px;
+    font-size: 9px; font-weight: 700; line-height: 1.25;
+    padding: 1px 4px; border-radius: 3px; white-space: nowrap; max-width: 100%;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .draft-intel-badge.is-counter { background: rgba(34,197,94,0.18); border: 1px solid rgba(34,197,94,0.52); color: #86EFAC; }
+  .draft-intel-badge.is-warn { background: rgba(232,64,87,0.18); border: 1px solid rgba(232,64,87,0.55); color: #FDA4AF; }
+  .draft-intel-badge.is-synergy { background: rgba(245,158,11,0.18); border: 1px solid rgba(245,158,11,0.55); color: #FDE047; }
+  .draft-intel-badge.is-skill { background: rgba(56,189,248,0.16); border: 1px solid rgba(56,189,248,0.52); color: #7DD3FC; }
+  .draft-intel-badge.is-trait { background: rgba(148,163,184,0.12); border: 1px solid rgba(148,163,184,0.32); color: #CBD5E1; }
+
+  .champ-skills-box {
+    display: flex; flex-direction: column; gap: 5px;
+    background: linear-gradient(180deg, rgba(8, 20, 40, 0.85), rgba(6, 13, 26, 0.92));
+    border: 1px solid rgba(56, 189, 248, 0.34);
+    border-radius: 6px; padding: 7px 8px; margin: 6px 0;
+  }
+  .champ-skills-row { display: flex; flex-wrap: wrap; gap: 5px; }
+  .champ-skill-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 8px; border-radius: 5px; font-size: 10.5px; font-weight: 700;
+    background: rgba(12, 26, 50, 0.92); color: #F0E6D2;
+    border: 1px solid rgba(56, 189, 248, 0.45); cursor: pointer; transition: 0.14s;
+    max-width: 100%; line-height: 1.25;
+  }
+  .champ-skill-btn.kind-global_roam { border-color: rgba(192, 132, 252, 0.6); background: rgba(59, 17, 94, 0.42); }
+  .champ-skill-btn.kind-vision_scout { border-color: rgba(56, 189, 248, 0.65); background: rgba(8, 47, 73, 0.5); }
+  .champ-skill-btn.kind-global_snipe { border-color: rgba(245, 158, 11, 0.65); background: rgba(82, 34, 12, 0.48); }
+  .champ-skill-btn.kind-global_heal { border-color: rgba(34, 197, 94, 0.65); background: rgba(12, 62, 38, 0.52); }
+  .champ-skill-btn.is-selecting { border-color: #FACC15 !important; box-shadow: 0 0 10px rgba(250, 204, 21, 0.45); color: #FEF08A; }
+  .champ-skill-btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.15); box-shadow: 0 0 10px rgba(56,189,248,0.28); }
+  .champ-skill-btn:disabled { opacity: 0.46; cursor: not-allowed; filter: grayscale(0.35); }
+  .champ-skill-cd { font-size: 9.5px; font-family: Consolas, monospace; color: #94A3B8; }
+  .champ-skill-btn:not(:disabled) .champ-skill-cd { color: #4ADE80; font-weight: 800; }
+  .champ-skill-target-bar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+    padding: 5px 7px; border-radius: 5px; font-size: 10.5px;
+    background: rgba(250, 204, 21, 0.10); border: 1px dashed rgba(250, 204, 21, 0.55);
+  }
 
   @media (max-width: 1120px) {
     .bc-hud { min-width: 0; width: 100%; }
@@ -651,6 +693,8 @@
     .cc-step-btn { flex: 1 1 100%; font-size: 11.5px; padding: 8px 10px; }
     .lane-order-role { min-width: 100%; margin-bottom: 2px; }
     .lane-order-btn { font-size: 10px; padding: 3px 6px; }
+    .champ-skill-btn { font-size: 10px; padding: 4px 6px; flex: 1 1 calc(50% - 5px); justify-content: center; }
+    .draft-intel-badge { font-size: 8.5px; padding: 1px 3px; }
     .km-actions-grid { grid-template-columns: minmax(0, 1fr); }
     #startScreen { padding: 14px 10px calc(22px + env(safe-area-inset-bottom)) !important; }
     #startScreen h1 { font-size: 24px !important; }
@@ -8385,13 +8429,415 @@ function getDominantComp(picks) {
   return sorted.length ? { id: sorted[0][0], count: sorted[0][1] } : { id: 'engage', count: 0 };
 }
 
+// ==================== CHAMPION TRAITS, COUNTERS, SYNERGIES & SIGNATURE SKILLS ====================
+const CHAMP_COUNTERS = {
+  // TOP
+  malphite: ['jax','irelia','fiora','tryndamere','jayce','vayne','riven','quinn'],
+  gwen: ['ksante','ornn','sion','chogath','drmundo','malphite','shen'],
+  renekton: ['yasuo','yone','riven','irelia','camille','jax','ambessa'],
+  fiora: ['aatrox','camille','ornn','sion','ksante','mordekaiser','chogath','drmundo'],
+  jax: ['camille','irelia','fiora','tryndamere','gwen','trundle','kayle'],
+  darius: ['sion','ornn','nasus','garen','irelia','yasuo','mordekaiser'],
+  rumble: ['ksante','malphite','gnar','renekton','jax','ornn','shen'],
+  gnar: ['darius','garen','sett','mordekaiser','illaoi','sion','singed'],
+  quinn: ['darius','garen','renekton','sett','mordekaiser','volibear'],
+  aatrox: ['sion','gnar','jayce','rumble','gangplank','kennen','drmundo'],
+  ksante: ['renekton','aatrox','gnar','jayce','ambessa','riven'],
+  camille: ['gangplank','garen','kayle','jayce','gnar','chogath'],
+  olaf: ['mordekaiser','irelia','sion','chogath','sett'],
+  irelia: ['jayce','gnar','kayle','gangplank','kennen','yorick','quinn'],
+  jayce: ['darius','garen','sett','mordekaiser','kayle','gwen'],
+  mordekaiser: ['ornn','sion','malphite','shen','illaoi','nasus'],
+  shen: ['camille','jax','renekton','irelia','tryndamere'],
+  ornn: ['malphite','jayce','kennen','gnar','sion'],
+  gragas: ['jax','riven','camille','renekton','ambessa','irelia'],
+  ambessa: ['gnar','jayce','gangplank','kayle','kennen','sion'],
+  // JGL
+  poppy: ['leesin','vi','jarvaniv','zac','reksai','kindred','kayn','wukong'],
+  kindred: ['karthus','viego','amumu','sejuani','maokai','lillia'],
+  leesin: ['karthus','evelynn','kayn','lillia','masteryi','nidalee','fiddlesticks'],
+  graves: ['khazix','rengar','nidalee','kindred','viego','leesin'],
+  rammus: ['masteryi','belveth','viego','kindred','graves','briar'],
+  vi: ['viego','nidalee','ekko','lillia','karthus','evelynn'],
+  xinzhao: ['karthus','nidalee','lillia','khazix','evelynn','viego'],
+  maokai: ['leesin','nidalee','elise','shaco','khazix'],
+  nocturne: ['karthus','evelynn','nidalee','lillia','zyra','brand'],
+  lillia: ['sejuani','maokai','amumu','skarner','udyr','rammus'],
+  viego: ['amumu','sejuani','kayn','nunu','ivern'],
+  nidalee: ['karthus','amumu','ivern','sejuani','skarner'],
+  sejuani: ['leesin','khazix','rengar','talon','ekko'],
+  wukong: ['viego','leesin','khazix','graves','jarvaniv'],
+  jarvaniv: ['karthus','nidalee','zyra','lillia','fiddlesticks'],
+  skarner: ['leesin','vi','jarvaniv','xinzhao','wukong'],
+  // MID
+  galio: ['leblanc','akali','fizz','katarina','sylas','ahri','aurora','ekko'],
+  lissandra: ['leblanc','zed','fizz','yasuo','yone','akali','katarina','ahri'],
+  malzahar: ['leblanc','zed','yasuo','yone','akali','katarina','fizz','sylas'],
+  sylas: ['malphite','azir','twistedfate','ahri','neeko','syndra','galio'],
+  syndra: ['azir','orianna','viktor','hwei','veigar','ryze','corki'],
+  orianna: ['azir','viktor','ryze','cassiopeia','twistedfate','taliyah'],
+  azir: ['orianna','viktor','ryze','corki','taliyah','hwei'],
+  leblanc: ['azir','veigar','viktor','lux','xerath','ziggs','zoe','hwei'],
+  taliyah: ['akali','sylas','ahri','yasuo','yone','leblanc','aurora'],
+  kassadin: ['leblanc','veigar','vladimir','viktor','katarina','fizz'],
+  ahri: ['veigar','viktor','twistedfate','syndra','lux','taliyah'],
+  yone: ['azir','veigar','xerath','ziggs','hwei','orianna','viktor'],
+  vex: ['ahri','yasuo','yone','akali','leblanc','irelia','katarina','sylas'],
+  corki: ['azir','orianna','viktor','taliyah','ryze'],
+  twistedfate: ['galio','veigar','ryze','malzahar','viktor'],
+  akali: ['yasuo','yone','azir','irelia','syndra','viktor'],
+  cassiopeia: ['ryze','sylas','yasuo','yone','akali','taliyah'],
+  zed: ['veigar','xerath','lux','syndra','ziggs','hwei','azir'],
+  aurora: ['orianna','viktor','veigar','hwei','syndra','azir'],
+  // ADC
+  caitlyn: ['vayne','kaisa','kogmaw','jinx','smolder','sivir','zeri'],
+  draven: ['vayne','kaisa','ezreal','jinx','smolder','kogmaw','aphelios'],
+  kalista: ['vayne','ezreal','jinx','smolder','sivir','aphelios'],
+  lucian: ['vayne','kaisa','jinx','kogmaw','sivir','smolder'],
+  ashe: ['kalista','vayne','kaisa','draven','jinx','zeri'],
+  varus: ['kaisa','vayne','jinx','aphelios','zeri','xayah'],
+  xayah: ['kaisa','samira','nilah','tristana','lucian','draven'],
+  sivir: ['caitlyn','varus','ezreal','jhin','ashe'],
+  ezreal: ['draven','kalista','lucian','samira','jhin','ashe'],
+  samira: ['ezreal','jinx','jhin','ashe','kogmaw'],
+  kaisa: ['jinx','aphelios','ezreal','jhin','sivir','smolder'],
+  jinx: ['aphelios','sivir','kogmaw','smolder','zeri','jhin'],
+  tristana: ['jinx','kogmaw','smolder','ezreal','jhin'],
+  nilah: ['samira','draven','lucian','tristana','vayne'],
+  vayne: ['drmundo','chogath','sion','garen','darius','kaisa','zeri'],
+  // SUP
+  morgana: ['nautilus','thresh','blitzcrank','leona','pyke','alistar'],
+  braum: ['nautilus','leona','rell','alistar','lucian','draven','rakan'],
+  alistar: ['leona','nautilus','blitzcrank','pyke','rakan','rell'],
+  thresh: ['leona','rakan','alistar','nautilus','pyke','rell'],
+  lulu: ['pyke','rakan','alistar','leona','zed','nautilus'],
+  renata: ['alistar','nautilus','leona','rell','rakan','samira'],
+  nautilus: ['soraka','sona','yuumi','senna','lux','velkoz','karma'],
+  blitzcrank: ['soraka','sona','yuumi','lulu','nami','senna','lux'],
+  pyke: ['soraka','sona','senna','lux','velkoz','seraphine'],
+  leona: ['soraka','sona','yuumi','nami','lulu','karma','milio'],
+  janna: ['leona','alistar','rell','rakan','nautilus','pyke'],
+  milio: ['ashe','varus','leona','nautilus','morgana','thresh'],
+  rakan: ['lux','xerath','brand','velkoz','senna','soraka'],
+  karma: ['braum','tahmkench','alistar','thresh','taric'],
+  tahmkench: ['blitzcrank','thresh','nautilus','pyke','leona'],
+  bard: ['braum','tahmkench','taric','soraka']
+};
+
+const CHAMP_SYNERGY_PAIRS = [
+  { pair: ['lucian','nami'], bonus: 3.4, label: 'Sóng Thần Đè Bot' },
+  { pair: ['xayah','rakan'], bonus: 3.6, label: 'Cặp Đôi Hoàn Hảo' },
+  { pair: ['kaisa','nautilus'], bonus: 3.2, label: 'Móc Neo + Hư Không' },
+  { pair: ['kaisa','rakan'], bonus: 3.0, label: 'Lao Vào Đồng Bộ' },
+  { pair: ['kaisa','alistar'], bonus: 2.8, label: 'Hất Tung + Sát Thủ' },
+  { pair: ['jinx','lulu'], bonus: 3.4, label: 'Siêu Tốc Bắn + Khổng Lồ' },
+  { pair: ['jinx','thresh'], bonus: 3.0, label: 'Lồng Đèn Cứu Xạ Thủ' },
+  { pair: ['jinx','braum'], bonus: 2.8, label: 'Khiên Băng Bảo Kê' },
+  { pair: ['zeri','lulu'], bonus: 3.4, label: 'Siêu Tốc Gánh Đội' },
+  { pair: ['zeri','yuumi'], bonus: 3.5, label: 'Bất Tử Cuối Trận' },
+  { pair: ['kogmaw','lulu'], bonus: 3.6, label: 'Pháo Đài Phun Axit' },
+  { pair: ['kogmaw','milio'], bonus: 3.2, label: 'Tầm Bắn Siêu Xa' },
+  { pair: ['caitlyn','lux'], bonus: 3.4, label: 'Khóa Bẫy Một Chạm' },
+  { pair: ['caitlyn','morgana'], bonus: 3.1, label: 'Khóa Bóng Tối + Bẫy' },
+  { pair: ['caitlyn','karma'], bonus: 3.0, label: 'Đẩy Trụ Sớm Siêu Áp Lực' },
+  { pair: ['kalista','renata'], bonus: 3.5, label: 'Định Mệnh + Hồi Sinh' },
+  { pair: ['kalista','nautilus'], bonus: 3.2, label: 'Ném Mở Giao Tranh' },
+  { pair: ['kalista','alistar'], bonus: 3.0, label: 'Ném Bò Hất Tung' },
+  { pair: ['kalista','thresh'], bonus: 3.0, label: 'Đè Đường Cực Mạnh' },
+  { pair: ['varus','renata'], bonus: 3.0, label: 'Sợi Xích + Thâu Tóm' },
+  { pair: ['ashe','braum'], bonus: 3.2, label: 'Làm Chậm + Choáng Kép' },
+  { pair: ['ashe','milio'], bonus: 2.8, label: 'Tầm Bắn Khống Chế' },
+  { pair: ['draven','nautilus'], bonus: 3.2, label: 'Lăn Cầu Tuyết Đẫm Máu' },
+  { pair: ['draven','thresh'], bonus: 3.0, label: 'Gank & Hút Tiền Sớm' },
+  { pair: ['samira','nautilus'], bonus: 3.2, label: 'Khống Chế + Liên Xạ' },
+  { pair: ['samira','rell'], bonus: 3.3, label: 'Hút Gom + Quét Sạch' },
+  { pair: ['ezreal','karma'], bonus: 3.0, label: 'Cấu Rỉa Vô Tận' },
+  { pair: ['aphelios','thresh'], bonus: 3.2, label: 'Bảo Kê Đỉnh Cao' },
+  { pair: ['aphelios','lulu'], bonus: 3.0, label: 'Siêu Xạ Thủ Cuối Trận' },
+  { pair: ['jhin','lux'], bonus: 2.9, label: 'Khóa + Sân Khấu Tử Thần' },
+  { pair: ['jhin','morgana'], bonus: 2.8, label: 'Trói Đôi + Bắn Tỉa' },
+  { pair: ['nilah','taric'], bonus: 3.4, label: 'Bất Tử Lao Vào' },
+  { pair: ['nilah','soraka'], bonus: 3.0, label: 'Hồi Máu Vô Hạn' },
+  { pair: ['orianna','nocturne'], bonus: 3.5, label: 'Tắt Đèn + Xoáy Cầu' },
+  { pair: ['orianna','jarvaniv'], bonus: 3.4, label: 'Đại Địa Chấn + Sóng Âm' },
+  { pair: ['orianna','vi'], bonus: 3.2, label: 'Tả Xung + Xoáy Cầu' },
+  { pair: ['orianna','wukong'], bonus: 3.2, label: 'Lốc Xoáy + Sóng Âm' },
+  { pair: ['orianna','zac'], bonus: 3.0, label: 'Súng Cao Su + Xoáy Cầu' },
+  { pair: ['galio','jarvaniv'], bonus: 3.4, label: 'Nhốt Lồng + Giáng Thế' },
+  { pair: ['galio','vi'], bonus: 3.2, label: 'Khóa Cứng + Đáp R' },
+  { pair: ['galio','nocturne'], bonus: 3.3, label: 'Tắt Đèn + Bay Bảo Kê' },
+  { pair: ['galio','camille'], bonus: 3.4, label: 'Tối Hậu Thư + Giáng Thế' },
+  { pair: ['yasuo','diana'], bonus: 3.6, label: 'Trăng Mờ + Trăn Trối' },
+  { pair: ['yasuo','gragas'], bonus: 3.2, label: 'Thùng Rượu + Trăn Trối' },
+  { pair: ['yasuo','alistar'], bonus: 3.1, label: 'Nghiền Nát + Trăn Trối' },
+  { pair: ['yasuo','leesin'], bonus: 3.2, label: 'Nộ Long Cước + Trăn Trối' },
+  { pair: ['yasuo','malphite'], bonus: 3.5, label: 'Không Thể Cản Phá + R' },
+  { pair: ['yone','sejuani'], bonus: 3.0, label: 'Băng Giá + Đoạt Mệnh' },
+  { pair: ['twistedfate','nocturne'], bonus: 3.4, label: 'Tắt Đèn + Toàn Bản Đồ' },
+  { pair: ['twistedfate','shen'], bonus: 3.2, label: 'Song Dịch Chuyển Áp Đảo' },
+  { pair: ['karthus','nocturne'], bonus: 3.0, label: 'Tắt Đèn + Khúc Cầu Hồn' },
+  { pair: ['missfortune','amumu'], bonus: 3.4, label: 'Lời Nguyền + Bão Đạn' },
+  { pair: ['missfortune','rell'], bonus: 3.3, label: 'Gom 5 Người + Bão Đạn' },
+  { pair: ['missfortune','jarvaniv'], bonus: 3.2, label: 'Lồng + Bão Đạn' },
+  { pair: ['rumble','jarvaniv'], bonus: 3.3, label: 'Lồng + Mưa Tên Lửa' },
+  { pair: ['renata','azir'], bonus: 3.0, label: 'Phân Chia + Thâu Tóm' },
+  { pair: ['sejuani','jax'], bonus: 2.9, label: 'Nội Tại Băng Giá Cận Chiến' },
+  { pair: ['sejuani','irelia'], bonus: 2.9, label: 'Nội Tại Băng Giá Cận Chiến' },
+  { pair: ['sejuani','renekton'], bonus: 2.8, label: 'Choáng Chuỗi Đè Top' }
+];
+
+// Unique Champion Active/Signature Mechanics (Global Roam/TP, Long-Range Vision Check, Global/Long-Range Snipe)
+const CHAMP_SKILLS = {
+  // Global / Semi-Global Roam & Teleport
+  twistedfate: [
+    { id: 'tf_r', kind: 'global_roam', icon: '🃏', name: 'Định Mệnh (R)', cd: 125, unlockMin: 5.5, revealAll: true, color: '#FACC15', desc: 'Soi sáng cả 5 tướng địch & Dịch Chuyển thẳng ra cánh gank!' }
+  ],
+  galio: [
+    { id: 'galio_r', kind: 'global_roam', icon: '🪽', name: 'Siêu Hùng Giáng Thế (R)', cd: 130, unlockMin: 5.5, saveAlly: true, color: '#38BDF8', desc: 'Bay thẳng tới đồng đội tạo giáp & hất tung đảo ngược giao tranh!' }
+  ],
+  shen: [
+    { id: 'shen_r', kind: 'global_roam', icon: '🛡️', name: 'Nhất Thống (R)', cd: 140, unlockMin: 5.5, saveAlly: true, color: '#A855F7', desc: 'Bọc giáp toàn bản đồ & Dịch Chuyển thẳng xuống hỗ trợ đồng đội!' }
+  ],
+  taliyah: [
+    { id: 'taliyah_r', kind: 'global_roam', icon: '🪨', name: 'Mặt Đất Dậy Sóng (R)', cd: 115, unlockMin: 5.5, color: '#D97706', desc: 'Lướt tường đá cực nhanh sang cánh khác chặn đường rút lui!' }
+  ],
+  nocturne: [
+    { id: 'noc_r', kind: 'global_roam', icon: '🌑', name: 'Hoang Tưởng (R)', cd: 115, unlockMin: 5.5, color: '#7C3AED', desc: 'Tắt tầm nhìn đối thủ & bay thẳng vào bắt chủ lực địch!' }
+  ],
+  pantheon: [
+    { id: 'panth_r', kind: 'global_roam', icon: '☄️', name: 'Trời Sập (R)', cd: 120, unlockMin: 5.5, color: '#F97316', desc: 'Đáp từ trên không xuống cánh chỉ định gank tạo đột biến!' }
+  ],
+  ryze: [
+    { id: 'ryze_r', kind: 'global_roam', icon: '🌀', name: 'Vòng Xoáy Không Gian (R)', cd: 130, unlockMin: 6.0, color: '#3B82F6', desc: 'Mở cổng dịch chuyển cùng đồng đội bọc hậu bất ngờ!' }
+  ],
+  kled: [
+    { id: 'kled_r', kind: 'global_roam', icon: '🦎', name: 'Xung Phooong (R)', cd: 120, unlockMin: 6.0, color: '#EF4444', desc: 'Dẫn đầu lao siêu tốc từ xa mở giao tranh cánh!' }
+  ],
+  briar: [
+    { id: 'briar_r', kind: 'global_roam', icon: '🩸', name: 'Chắc Chắn Chết (R)', cd: 115, unlockMin: 6.0, color: '#E11D48', desc: 'Bắn ấn toàn bản đồ & lao thẳng vào mục tiêu địch!' }
+  ],
+  vex: [
+    { id: 'vex_r', kind: 'global_roam', icon: '🌑', name: 'Bóng Đen Ẩn Nấp (R)', cd: 105, unlockMin: 5.5, color: '#6366F1', desc: 'Bắn bóng tầm siêu xa & bay vào kết liễu chủ lực!' }
+  ],
+  tahmkench: [
+    { id: 'tk_w', kind: 'global_roam', icon: '🐸', name: 'Du Ngoạn Thủy Vực (W)', cd: 85, unlockMin: 4.0, color: '#10B981', desc: 'Lặn xuyên địa hình đảo cánh bất ngờ!' }
+  ],
+  quinn: [
+    { id: 'quinn_w', kind: 'vision_scout', icon: '👁️', name: 'Ưng Nhãn (W)', cd: 65, unlockMin: 2.0, color: '#38BDF8', desc: 'Soi toàn bộ tầm nhìn bụi cỏ & bãi quái rừng địch an toàn!' },
+    { id: 'quinn_r', kind: 'global_roam', icon: '🦅', name: 'Không Kích (R)', cd: 85, unlockMin: 5.5, color: '#F59E0B', desc: 'Bay siêu tốc đảo sang đường khác gank chớp nhoáng!' }
+  ],
+  // Long-Range Vision Check (Safe — Zero Pick-Off Risk!)
+  ashe: [
+    { id: 'ashe_e', kind: 'vision_scout', icon: '🦅', name: 'Ưng Tiễn (E)', cd: 65, unlockMin: 1.5, color: '#38BDF8', desc: 'Bắn chim soi xuyên bản đồ — lộ toàn bộ bãi quái & Rừng địch an toàn 100%!' },
+    { id: 'ashe_r', kind: 'global_snipe', icon: '🏹', name: 'Đại Băng Tiễn (R)', cd: 95, unlockMin: 5.5, stunSetup: true, color: '#60A5FA', desc: 'Bắn mũi tên băng xuyên bản đồ làm choáng mở giao tranh!' }
+  ],
+  kalista: [
+    { id: 'kal_w', kind: 'vision_scout', icon: '👻', name: 'Hồn Ma Do Thám (W)', cd: 65, unlockMin: 1.5, color: '#2DD4BF', desc: 'Thả Hồn Ma soi rừng địch & ghi giờ hồi bãi quái an toàn!' }
+  ],
+  maokai: [
+    { id: 'mao_e', kind: 'vision_scout', icon: '🌱', name: 'Ném Chồi Non (E)', cd: 58, unlockMin: 1.5, color: '#22C55E', desc: 'Ném Chồi Non check bụi sông & rừng địch không sợ bị phục kích!' }
+  ],
+  swain: [
+    { id: 'swain_w', kind: 'vision_scout', icon: '👁️', name: 'Tầm Nhìn Bá Chủ (W)', cd: 60, unlockMin: 2.0, color: '#DC2626', desc: 'Mở mắt quỷ tầm siêu xa soi rừng địch & cấu máu đối thủ!' }
+  ],
+  fiddlesticks: [
+    { id: 'fid_p', kind: 'vision_scout', icon: '🎃', name: 'Bù Nhìn Rơm (P)', cd: 60, unlockMin: 2.0, color: '#A855F7', desc: 'Đặt Bù Nhìn vừa soi tầm nhìn vừa quét sạch mắt địch!' }
+  ],
+  nidalee: [
+    { id: 'nid_w', kind: 'vision_scout', icon: '🐾', name: 'Bẫy Rập (W)', cd: 62, unlockMin: 1.5, color: '#10B981', desc: 'Đặt bẫy kiểm soát lối vào rừng địch & lộ dấu Rừng đối thủ!' }
+  ],
+  // Global / Long-Range Snipe & Cross-Map Damage
+  karthus: [
+    { id: 'karthus_r', kind: 'global_snipe', icon: '💀', name: 'Khúc Cầu Hồn (R)', cd: 135, unlockMin: 5.5, hitAll: true, color: '#34D399', desc: 'Kênh toàn bản đồ giáng sát thương lên CẢ 5 tướng địch & kết liễu mục tiêu thấp máu!' }
+  ],
+  jinx: [
+    { id: 'jinx_r', kind: 'global_snipe', icon: '🚀', name: 'Tên Lửa Siêu Khủng Khiếp (R)', cd: 90, unlockMin: 5.5, execute: true, color: '#EC4899', desc: 'Bắn tên lửa xuyên bản đồ kết liễu kẻ địch thấp máu hoặc cướp mục tiêu!' }
+  ],
+  ezreal: [
+    { id: 'ez_r', kind: 'global_snipe', icon: '🌟', name: 'Cung Ánh Sáng (R)', cd: 95, unlockMin: 5.5, pushWave: true, color: '#FACC15', desc: 'Bắn sóng năng lượng toàn bản đồ cấu máu địch & đẩy lính đường!' }
+  ],
+  draven: [
+    { id: 'drav_r', kind: 'global_snipe', icon: '🪓', name: 'Lốc Xoáy Tử Vong (R)', cd: 95, unlockMin: 5.5, execute: true, color: '#EF4444', desc: 'Ném cặp rìu xuyên bản đồ kết liễu mục tiêu & kích nội tại hút vàng!' }
+  ],
+  senna: [
+    { id: 'senna_r', kind: 'global_snipe', icon: '✨', name: 'Hắc Ám Soi Rọi (R)', cd: 110, unlockMin: 5.5, hitAll: false, saveAlly: true, color: '#67E8F9', desc: 'Bắn tia sáng xuyên bản đồ vừa tạo giáp đồng đội vừa cấu máu địch!' }
+  ],
+  lux: [
+    { id: 'lux_e', kind: 'vision_scout', icon: '💡', name: 'Quả Cầu Ánh Sáng (E)', cd: 58, unlockMin: 1.5, color: '#FDE047', desc: 'Ném cầu ánh sáng check bụi & soi rừng địch từ xa an toàn!' },
+    { id: 'lux_r', kind: 'global_snipe', icon: '🌈', name: 'Cầu Vồng Tối Thượng (R)', cd: 75, unlockMin: 5.5, color: '#FACC15', desc: 'Bắn tia laser tầm siêu xa dứt điểm mục tiêu hoặc đẩy lính!' }
+  ],
+  ziggs: [
+    { id: 'ziggs_r', kind: 'global_snipe', icon: '💣', name: 'Siêu Bom Địa Ngục (R)', cd: 95, unlockMin: 5.5, pushWave: true, color: '#F97316', desc: 'Ném siêu bom tầm xa dọn sóng lính & gây sát thương diện rộng!' }
+  ],
+  gangplank: [
+    { id: 'gp_r', kind: 'global_snipe', icon: '🏴‍☠️', name: 'Mưa Đại Bác (R)', cd: 115, unlockMin: 5.5, pushWave: true, color: '#EA580C', desc: 'Gọi pháo kích toàn bản đồ hỗ trợ giao tranh cánh khác & đẩy lính!' }
+  ],
+  xerath: [
+    { id: 'xer_r', kind: 'global_snipe', icon: '⚡', name: 'Nghi Thức Ma Pháp (R)', cd: 95, unlockMin: 5.5, color: '#38BDF8', desc: 'Pháo kích tầm siêu xa bắn tỉa chủ lực địch từ ngoài tầm nhìn!' }
+  ],
+  jhin: [
+    { id: 'jhin_r', kind: 'global_snipe', icon: '🎭', name: 'Sân Khấu Tử Thần (R)', cd: 95, unlockMin: 5.5, stunSetup: true, color: '#F43F5E', desc: '4 phát bắn tỉa tầm siêu xa làm chậm & kết liễu kẻ địch!' }
+  ],
+  caitlyn: [
+    { id: 'cait_r', kind: 'global_snipe', icon: '🎯', name: 'Bách Phát Bách Trúng (R)', cd: 85, unlockMin: 5.5, execute: true, color: '#A855F7', desc: 'Khóa mục tiêu từ xa bắn tỉa dứt điểm tướng địch thấp máu!' }
+  ],
+  smolder: [
+    { id: 'smold_r', kind: 'global_snipe', icon: '🐉', name: 'Mẹ Ơi! (R)', cd: 100, unlockMin: 5.5, pushWave: true, color: '#F97316', desc: 'Gọi Rồng Mẹ phun lửa diện rộng tầm xa cấu máu & đẩy đường!' }
+  ],
+  soraka: [
+    { id: 'soraka_r', kind: 'global_heal', icon: '💚', name: 'Nguyện Ước (R)', cd: 120, unlockMin: 5.5, hitAll: true, color: '#22C55E', desc: 'Hồi máu lập tức cho CẢ 5 đồng đội trên toàn bản đồ, cứu nguy mọi pha solo & giao tranh!' }
+  ],
+  sion: [
+    { id: 'sion_r', kind: 'global_roam', icon: '🚂', name: 'Bất Khả Kháng Cự (R)', cd: 115, unlockMin: 5.5, color: '#EF4444', desc: 'Lao siêu tốc dọc đường sang cánh khác tông hất tung mở giao tranh!' }
+  ],
+  bard: [
+    { id: 'bard_r', kind: 'global_roam', icon: '🌌', name: 'Thiên Mệnh Khả Biến (R)', cd: 105, unlockMin: 5.5, color: '#FACC15', desc: 'Mở Hành Trình Kỳ Diệu đảo cánh & đóng băng mục tiêu địch bắt lẻ!' }
+  ],
+  aurelionsol: [
+    { id: 'asol_r', kind: 'global_snipe', icon: '☄️', name: 'Trời Sập Sao Băng (R)', cd: 105, unlockMin: 6.0, pushWave: true, color: '#818CF8', desc: 'Giáng thiên thạch tầm siêu xa gây sát thương diện rộng & đẩy đợt lính!' }
+  ],
+  varus: [
+    { id: 'varus_q', kind: 'global_snipe', icon: '🏹', name: 'Mũi Tên Xuyên Phá (Q)', cd: 70, unlockMin: 3.5, execute: true, color: '#A855F7', desc: 'Bắn tên tầm siêu xa cấu máu & dứt điểm kẻ địch thấp máu!' }
+  ],
+  kaisa: [
+    { id: 'kaisa_w', kind: 'vision_scout', icon: '🟣', name: 'Tia Truy Kích (W)', cd: 60, unlockMin: 2.0, color: '#C084FC', desc: 'Bắn tia hư không tầm xa soi rừng địch & đánh dấu mục tiêu!' }
+  ],
+  reksai: [
+    { id: 'reksai_w', kind: 'vision_scout', icon: '🔊', name: 'Cảm Quan Địa Chấn (W)', cd: 55, unlockMin: 1.5, color: '#38BDF8', desc: 'Độn thổ cảm nhận rung chấn phát hiện vị trí Rừng địch & bãi quái an toàn!' }
+  ],
+  hwei: [
+    { id: 'hwei_qw', kind: 'global_snipe', icon: '⚡', name: 'Tia Sét Cắt Ngang (QW)', cd: 75, unlockMin: 4.0, execute: true, color: '#38BDF8', desc: 'Giáng tia sét tầm siêu xa kết liễu mục tiêu địch thấp máu!' }
+  ],
+  teemo: [
+    { id: 'teemo_r', kind: 'vision_scout', icon: '🍄', name: 'Bẫy Độc Noxus (R)', cd: 55, unlockMin: 5.5, color: '#22C55E', desc: 'Rải nấm kiểm soát tầm nhìn sâu trong rừng địch & phát hiện vòng rừng!' }
+  ],
+  shaco: [
+    { id: 'shaco_w', kind: 'vision_scout', icon: '🃏', name: 'Hộp Hề Ma Quái (W)', cd: 58, unlockMin: 1.5, color: '#F97316', desc: 'Cài hộp hề check lối vào rừng địch & canh giờ hồi bãi quái!' }
+  ]
+};
+
+function getMasteryPercent(player, champ) {
+  if (!player || !champ) return 60;
+  const gMap = { 'S+': 96, S: 88, A: 78, B: 68, C: 56 };
+  const base = gMap[player.pool?.[champ.id] || 'C'] ?? 56;
+  const styleBonus = player.primaryStyle === champ.style ? 4 : player.secondaryStyle === champ.style ? 2 : 0;
+  return clamp(base + styleBonus, 52, 100);
+}
+
+const TOWER_MELTER_CHAMPS = new Set(['fiora', 'jax', 'camille', 'yorick', 'trundle', 'tryndamere', 'tristana', 'ziggs', 'gwen']);
+
+function getChampTraits(champ) {
+  if (!champ) return [];
+  const traits = [];
+  const compMap = {
+    snowball: '⚔️ Đè Đường Sớm',
+    protect: '📈 Scale Cuối Trận',
+    engage: '💥 Mở Giao Tranh',
+    poke: '🏹 Cấu Rỉa Tầm Xa',
+    split: '🔱 Đẩy Lẻ 1-3-1'
+  };
+  if (compMap[champ.comp]) traits.push(compMap[champ.comp]);
+  const skills = CHAMP_SKILLS[champ.id] || [];
+  if (skills.some(s => s.kind === 'global_roam')) traits.push('🌍 Đảo Cánh/TP');
+  if (skills.some(s => s.kind === 'vision_scout')) traits.push('👁️ Soi Tầm Nhìn');
+  if (skills.some(s => s.kind === 'global_snipe')) traits.push('🎯 Chiêu Toàn Bản Đồ');
+  if (skills.some(s => s.kind === 'global_heal')) traits.push('💚 Hồi Máu Toàn Bản Đồ');
+  if (TOWER_MELTER_CHAMPS.has(champ.id)) traits.push('🏰 Bào Trụ');
+  if (champ.style?.includes('tank')) traits.push('🛡️ Chống Chịu');
+  else if (champ.style?.includes('enchanter')) traits.push('✨ Bảo Kê/Hồi Máu');
+  else if (champ.style?.includes('assassin')) traits.push('🗡️ Sốc Sát Thương');
+  return traits.slice(0, 3);
+}
+
+function isCounterMatchup(champA, champB) {
+  if (!champA || !champB) return false;
+  return (CHAMP_COUNTERS[champA.id] || []).includes(champB.id);
+}
+
+// Mastery-weighted lane counter calculation:
+// Countering an enemy helps crush lane, BUT if your mastery is low vs a high-mastery opponent, the counter advantage shrinks or flips!
+function calcLaneMatchupEdge(myChamp, myPlayer, oppChamp, oppPlayer) {
+  if (!myChamp || !oppChamp) return { edge: 0, status: 'even', myMast: getMasteryPercent(myPlayer, myChamp), oppMast: getMasteryPercent(oppPlayer, oppChamp), label: '' };
+  const myMast = getMasteryPercent(myPlayer, myChamp);
+  const oppMast = getMasteryPercent(oppPlayer, oppChamp);
+  const iCounter = isCounterMatchup(myChamp, oppChamp);
+  const theyCounter = isCounterMatchup(oppChamp, myChamp);
+  const mastDiff = (myMast - oppMast) * 0.14; // Mastery gap always matters in lane!
+
+  let counterTerm = 0;
+  let status = 'even';
+  let label = '';
+  if (iCounter && !theyCounter) {
+    // Effective counter scales with MY mastery (52% -> 22% effect; 96% -> 100% effect)
+    const mastFactor = clamp((myMast - 44) / 52, 0.22, 1.05);
+    counterTerm = 8.5 * mastFactor;
+    status = (counterTerm + mastDiff >= 1.5) ? 'counter' : 'even';
+    label = myMast < 68
+      ? `Khắc ${oppChamp.name} (⚠️ Thông thạo thấp ${myMast}%)`
+      : `Khắc chế ${oppChamp.name}`;
+  } else if (theyCounter && !iCounter) {
+    const oppFactor = clamp((oppMast - 44) / 52, 0.22, 1.05);
+    counterTerm = -8.5 * oppFactor;
+    status = (counterTerm + mastDiff <= -1.5) ? 'countered' : 'even';
+    label = myMast >= 88 && oppMast < 72
+      ? `Bị ${oppChamp.name} khắc nhưng gánh bằng tủ (${myMast}%)`
+      : `Bị ${oppChamp.name} khắc chế`;
+  }
+  const edge = Math.round((counterTerm + mastDiff) * 10) / 10;
+  return { edge, status, myMast, oppMast, label };
+}
+
+function getTeamActiveSynergies(picks) {
+  const ids = (picks || []).filter(Boolean).map(c => c.id);
+  const found = [];
+  CHAMP_SYNERGY_PAIRS.forEach(s => {
+    if (ids.includes(s.pair[0]) && ids.includes(s.pair[1])) {
+      const c1 = BASE_CHAMPIONS.find(x => x.id === s.pair[0]);
+      const c2 = BASE_CHAMPIONS.find(x => x.id === s.pair[1]);
+      found.push({ ...s, names: `${c1?.name || s.pair[0]} + ${c2?.name || s.pair[1]}` });
+    }
+  });
+  return found;
+}
+
+function getChampDraftBadges(champ, myPicks, oppPicks) {
+  if (!champ) return [];
+  const badges = [];
+  const rIdx = ROLES.indexOf(champ.role);
+  const laneEnemy = oppPicks?.[rIdx];
+  if (laneEnemy) {
+    if (isCounterMatchup(champ, laneEnemy)) badges.push({ type: 'counter', text: `⚔️ Khắc ${laneEnemy.name}` });
+    else if (isCounterMatchup(laneEnemy, champ)) badges.push({ type: 'warn', text: `⚠️ Thua ${laneEnemy.name}` });
+  }
+  const allyIds = (myPicks || []).filter(Boolean).map(c => c.id);
+  for (const s of CHAMP_SYNERGY_PAIRS) {
+    if (s.pair.includes(champ.id)) {
+      const partnerId = s.pair[0] === champ.id ? s.pair[1] : s.pair[0];
+      if (allyIds.includes(partnerId)) {
+        const partner = BASE_CHAMPIONS.find(x => x.id === partnerId);
+        badges.push({ type: 'synergy', text: `🤝 Hợp ${partner?.name || partnerId}` });
+        break;
+      }
+    }
+  }
+  const skills = CHAMP_SKILLS[champ.id] || [];
+  if (skills.some(s => s.kind === 'global_roam')) badges.push({ type: 'skill', text: '🌍 TP/Đảo' });
+  else if (skills.some(s => s.kind === 'vision_scout')) badges.push({ type: 'skill', text: '👁️ Soi' });
+  else if (skills.some(s => s.kind === 'global_snipe')) badges.push({ type: 'skill', text: '🎯 Bắn xa' });
+  else if (skills.some(s => s.kind === 'global_heal')) badges.push({ type: 'skill', text: '💚 Hồi máu' });
+  return badges;
+}
+
 function calcDraftAnalysis(blueTeam, redTeam, draft) {
   const tierPts = { 'S+': 3.5, S: 2.2, A: 0.6, B: -0.8, C: -2.0 };
   const mastPts = { 'S+': 4.5, S: 3.0, A: 1.4, B: 0, C: -2.4 };
 
-  const evalSide = (team, picks, oppPicks, isBlue) => {
+  const evalSide = (team, oppTeam, picks, oppPicks, isBlue) => {
     let early = 0, mid = 0, late = 0, masteryScore = 0, metaScore = 0, styleScore = 0;
+    let matchupEdgeSum = 0;
+    const laneMatchups = [];
     const starters = team.roster.slice(0, 5);
+    const oppStarters = oppTeam.roster.slice(0, 5);
     starters.forEach((p, i) => {
       const st = p.stats;
       const fatiguePen = p.sta < 60 ? (60 - p.sta) * 0.14 : 0;
@@ -8404,6 +8850,7 @@ function calcDraftAnalysis(blueTeam, redTeam, draft) {
 
       let cE = 0, cM = 0, cL = 0;
       const c = picks[i];
+      const oppC = oppPicks[i];
       if (c) {
         const mGrade = p.pool[c.id] || 'C';
         const mp = mastPts[mGrade] ?? -2.0;
@@ -8417,11 +8864,23 @@ function calcDraftAnalysis(blueTeam, redTeam, draft) {
         else if (c.comp === 'engage') { cE += 0.5; cM += 3.2; cL += 2.6; }
         else if (c.comp === 'poke') { cE += 2.6; cM += 2.8; cL -= 0.6; }
         else if (c.comp === 'split') { cE += 1.5; cM += 3.4; cL += 1.8; }
+        // Mastery-weighted lane counter matchup!
+        const mu = calcLaneMatchupEdge(c, p, oppC, oppStarters[i]);
+        laneMatchups.push({ role: ROLES[i], ...mu });
+        matchupEdgeSum += mu.edge;
+        cE += mu.edge * 0.65;
+        cM += mu.edge * 0.25;
+      } else {
+        laneMatchups.push({ role: ROLES[i], edge: 0, status: 'even', myMast: 0, oppMast: 0, label: '' });
       }
       early += (baseE + cE) / 5;
       mid += (baseM + cM) / 5;
       late += (baseL + cL) / 5;
     });
+
+    // Champion Duo & Team Synergies
+    const champSynergies = getTeamActiveSynergies(picks);
+    const duoSynBonus = Math.min(8.5, champSynergies.reduce((s, x) => s + x.bonus * 0.55, 0));
 
     const synMod = ((team.synergy || 70) - 70) * 0.10;
     const resMod = getTeamResourceBalance(team).bonus * 0.65;
@@ -8476,7 +8935,7 @@ function calcDraftAnalysis(blueTeam, redTeam, draft) {
       } else { early += 0.6; mid += 0.8; late += 0.8; buildNote = 'Meta Chuẩn'; }
     }
 
-    const totalBase = synMod + resMod + coachDraft + coachMeta + compMod;
+    const totalBase = synMod + resMod + coachDraft + coachMeta + compMod + duoSynBonus;
     return {
       early: Math.round((early + totalBase) * 10) / 10,
       mid: Math.round((mid + totalBase) * 10) / 10,
@@ -8484,6 +8943,10 @@ function calcDraftAnalysis(blueTeam, redTeam, draft) {
       comp: myComp,
       counterNote,
       buildNote,
+      laneMatchups,
+      champSynergies,
+      duoSynBonus: Math.round(duoSynBonus * 10) / 10,
+      matchupEdgeSum: Math.round(matchupEdgeSum * 10) / 10,
       masteryScore: Math.round(masteryScore * 10) / 10,
       metaScore: Math.round(metaScore * 10) / 10,
       styleScore: Math.round(styleScore * 10) / 10
@@ -8491,8 +8954,8 @@ function calcDraftAnalysis(blueTeam, redTeam, draft) {
   };
 
   return {
-    blue: evalSide(blueTeam, draft.bluePicks, draft.redPicks, true),
-    red: evalSide(redTeam, draft.redPicks, draft.bluePicks, false)
+    blue: evalSide(blueTeam, redTeam, draft.bluePicks, draft.redPicks, true),
+    red: evalSide(redTeam, blueTeam, draft.redPicks, draft.bluePicks, false)
   };
 }
 
@@ -8519,6 +8982,7 @@ function aiChooseBan() {
 function aiChoosePick(side) {
   const d = M.draft;
   const team = side === 'red' ? M.red : M.blue;
+  const oppTeam = side === 'red' ? M.blue : M.red;
   const myPicks = side === 'red' ? d.redPicks : d.bluePicks;
   const oppPicks = side === 'red' ? d.bluePicks : d.redPicks;
   const openSlots = [0, 1, 2, 3, 4].filter(i => !myPicks[i]);
@@ -8528,6 +8992,7 @@ function aiChoosePick(side) {
   const slot = prio.find(i => openSlots.includes(i)) ?? openSlots[0];
   const role = ROLES[slot];
   const player = team.roster[slot];
+  const oppPlayer = oppTeam.roster[slot];
   const avail = BASE_CHAMPIONS.filter(c => !isChampBlocked(c.id) && c.role === role);
   const pool = avail.length ? avail : BASE_CHAMPIONS.filter(c => !isChampBlocked(c.id));
   if (!pool.length) return null;
@@ -8536,6 +9001,7 @@ function aiChoosePick(side) {
   const oppComp = getDominantComp(oppPicks);
   const tierVal = { 'S+': 9, S: 6, A: 2, B: -1, C: -4 };
   const mastVal = { 'S+': 13, S: 9, A: 4, B: 0, C: -3 };
+  const allyIds = myPicks.filter(Boolean).map(x => x.id);
 
   const scored = pool.map(c => {
     let sc = (tierVal[G.patch.champStates[c.id]?.tier || 'A'] || 0)
@@ -8544,6 +9010,16 @@ function aiChoosePick(side) {
            + Math.random() * 2.5;
     if (myComp.count >= 1 && c.comp === myComp.id) sc += 5;
     if (oppComp.count >= 1 && COMP_COUNTERS[c.comp] === oppComp.id) sc += 6;
+    // Mastery-weighted lane counter & duo synergy awareness for AI draft!
+    if (oppPicks[slot]) {
+      sc += calcLaneMatchupEdge(c, player, oppPicks[slot], oppPlayer).edge * 0.9;
+    }
+    CHAMP_SYNERGY_PAIRS.forEach(sp => {
+      if (sp.pair.includes(c.id)) {
+        const partner = sp.pair[0] === c.id ? sp.pair[1] : sp.pair[0];
+        if (allyIds.includes(partner)) sc += sp.bonus * 2.2;
+      }
+    });
     return { c, sc };
   }).sort((a, b) => b.sc - a.sc);
   return { slot, champ: scored[0].c };
@@ -8595,23 +9071,60 @@ function renderDraftChampGrid() {
     const tier = G.patch.champStates[c.id]?.tier || 'A';
     const rIdx = ROLES.indexOf(c.role);
     const myP = M.blue.roster[rIdx];
-    const mast = myP?.pool[c.id] || '';
-    const mastTag = mast === 'S+' || mast === 'S' ? `<span class="badge tier-${mast === 'S+' ? 'Sp' : 'S'}" style="font-size:9px;padding:1px 4px;">Tủ ${mast}</span>` : '';
-    return `<button class="card flex-col items-center gap-1" style="cursor:${blk || !isMyTurn ? 'not-allowed' : 'pointer'};opacity:${blk ? 0.22 : 1};padding:6px;" ${blk || !isMyTurn ? 'disabled' : ''} onclick="pickOrBanChamp('${c.id}')">
+    const oppP = M.red.roster[rIdx];
+    const mast = myP?.pool[c.id] || 'C';
+    const mastPct = getMasteryPercent(myP, c);
+    const mastTag = mast === 'S+' || mast === 'S'
+      ? `<span class="badge tier-${mast === 'S+' ? 'Sp' : 'S'}" style="font-size:9px;padding:1px 4px;">Tủ ${mast} ${mastPct}%</span>`
+      : mast === 'A'
+        ? `<span class="badge tier-A" style="font-size:9px;padding:1px 4px;">${mastPct}%</span>`
+        : '';
+    const badges = getChampDraftBadges(c, d.bluePicks, d.redPicks).slice(0, 2);
+    const traits = getChampTraits(c);
+    const skills = CHAMP_SKILLS[c.id] || [];
+    const oppC = d.redPicks[rIdx];
+    const mu = oppC ? calcLaneMatchupEdge(c, myP, oppC, oppP) : null;
+    const tipParts = [
+      `${c.name} (${c.role} • Meta ${tier})`,
+      `Thông thạo ${myP?.name || c.role}: ${mast} (${mastPct}%)`,
+      traits.length ? `Tính chất: ${traits.join(', ')}` : '',
+      mu && mu.label ? `Kèo đường vs ${oppC.name}: ${mu.label} (${mu.edge >= 0 ? '+' : ''}${mu.edge})` : '',
+      skills.length ? `Kỹ năng đặc thù: ${skills.map(s => `${s.icon} ${s.name} — ${s.desc}`).join(' | ')}` : ''
+    ].filter(Boolean).join(' • ');
+    const badgeHtml = badges.length
+      ? `<div class="flex flex-wrap gap-1 justify-center" style="width:100%;margin-top:1px;">${badges.map(b => `<span class="draft-intel-badge is-${b.type}">${b.text}</span>`).join('')}</div>`
+      : '';
+    return `<button class="card flex-col items-center gap-1" style="cursor:${blk || !isMyTurn ? 'not-allowed' : 'pointer'};opacity:${blk ? 0.22 : 1};padding:6px;" ${blk || !isMyTurn ? 'disabled' : ''} title="${escHtml(tipParts)}" onclick="pickOrBanChamp('${c.id}')">
       ${renderAsset('champions', c.id, c.name, c.color, 'asset-md')}
       <b style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${c.name}</b>
       <div class="flex items-center gap-1 flex-wrap justify-center">
         <span class="badge tier-${tier === 'S+' ? 'Sp' : tier}" style="font-size:9px;padding:1px 5px;">${c.role} • ${tier}</span>
         ${isFear ? '<span class="badge tier-D" style="font-size:9px;">🔒</span>' : mastTag}
       </div>
+      ${badgeHtml}
     </button>`;
   }).join('') : `<div class="text-muted text-center" style="grid-column:1/-1;padding:24px;">Không tìm thấy tướng phù hợp.</div>`;
+}
+
+function quickDraftOwnPoolChamp(roleIdx, cid) {
+  const d = M?.draft;
+  if (!d) return;
+  const cur = d.seq[d.step];
+  if (cur && cur.s === 'blue' && cur.t === 'pick' && !isChampBlocked(cid) && !d.bluePicks[roleIdx]) {
+    d.targetRoleIdx = roleIdx;
+    pickOrBanChamp(cid);
+  } else {
+    d.targetRoleIdx = roleIdx;
+    d.roleFilter = ROLES[roleIdx] || 'ALL';
+    renderDraftScreen();
+  }
 }
 
 function renderDraftScreen() {
   const d = M.draft;
   const done = d.step >= d.seq.length;
   const cur = d.seq[d.step];
+  const isBluePickTurn = cur && cur.s === 'blue' && cur.t === 'pick';
   const analysis = calcDraftAnalysis(M.blue, M.red, d);
   const maxBans = M.draftMode;
 
@@ -8633,6 +9146,13 @@ function renderDraftScreen() {
     }
     return `<div class="flex gap-1">${slots.join('')}</div>`;
   };
+
+  const renderSynList = (syns) => syns.length
+    ? syns.map(s => `<span class="draft-intel-badge is-synergy" title="${escHtml(s.label)} (+${s.bonus})">🤝 ${escHtml(s.names)}</span>`).join('')
+    : '<span class="text-muted" style="font-size:10px;">Chưa kích hoạt cặp đôi đặc biệt</span>';
+
+  const edgeSum = analysis.blue.matchupEdgeSum || 0;
+  const edgeCls = edgeSum >= 2 ? 'text-green' : edgeSum <= -2 ? 'text-red' : 'text-gold';
 
   $('matchOverlay').innerHTML = `
   <div style="max-width:1460px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:10px;">
@@ -8673,33 +9193,81 @@ function renderDraftScreen() {
           <span class="text-muted font-num">Meta: ${analysis.red.metaScore >= 0 ? '+' : ''}${analysis.red.metaScore}</span>
         </div>
       </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 mt-2" style="font-size:10.5px;border-top:1px solid rgba(148,163,184,0.14);padding-top:7px;">
+        <div class="flex flex-wrap items-center gap-1"><span class="text-cyan" style="font-weight:700;">🤝 ${escHtml(M.blue.short)}:</span> ${renderSynList(analysis.blue.champSynergies)}</div>
+        <div class="font-num"><span class="text-muted">⚔️ Kèo đi đường (tính Thông Thạo):</span> <b class="${edgeCls}">${edgeSum >= 0 ? '+' : ''}${edgeSum}</b></div>
+        <div class="flex flex-wrap items-center gap-1"><span class="text-red" style="font-weight:700;">🤝 ${escHtml(M.red.short)}:</span> ${renderSynList(analysis.red.champSynergies)}</div>
+      </div>
     </div>
 
     <div class="draft-layout-grid">
-      <!-- Blue Side -->
+      <!-- Blue Side (Own Team + Signature Champion Pool) -->
       <div class="panel-cyan flex-col gap-2">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2">${renderAsset('teams', M.blue.id, M.blue.short, M.blue.color, 'asset-sm')}<strong class="text-cyan">${M.blue.name} (BẠN)</strong></div>
-          <span class="text-muted" style="font-size:10.5px;">OVR ${calcTeamOvr(M.blue)}</span>
+        <div class="flex items-center justify-between gap-1">
+          <div class="flex items-center gap-2" style="min-width:0;">${renderAsset('teams', M.blue.id, M.blue.short, M.blue.color, 'asset-sm')}<strong class="text-cyan" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(M.blue.name)} (BẠN)</strong></div>
+          <button class="btn btn-sm btn-ghost" style="font-size:10px;padding:2px 7px;white-space:nowrap;" onclick="openTeamScoutModal('${M.blue.id}')" title="Xem đầy đủ đội hình, chỉ số & toàn bộ bể tướng tủ của đội mình">🔍 Đội Mình</button>
         </div>
         ${renderBanRow(d.blueBans, '#0AC8B9')}
         ${ROLES.map((r, i) => {
           const p = M.blue.roster[i]; const c = d.bluePicks[i];
           const mast = c ? (p.pool[c.id] || 'C') : '';
+          const mu = analysis.blue.laneMatchups?.[i];
           const styleHit = c && p.primaryStyle === c.style;
           const isTarget = d.targetRoleIdx === i && !c;
-          return `<div class="card flex items-center justify-between ${isTarget ? 'draft-slot-active' : ''}" style="cursor:${!c ? 'pointer' : 'default'};" onclick="${!c ? `M.draft.targetRoleIdx=(M.draft.targetRoleIdx===${i}?-1:${i});M.draft.roleFilter='${r}';renderDraftScreen()` : ''}">
-            <div class="flex items-center gap-2">
-              ${c ? renderAsset('champions', c.id, c.name, c.color, 'asset-sm') : `<div class="asset-box asset-sm">${r}</div>`}
-              <div>
-                <div style="font-size:10.5px;" class="text-muted">${r} • ${p.name} (${p.ovr})</div>
-                <b>${c ? c.name : (isTarget ? '👉 Đang chọn vị trí này' : '...')}</b>
-                ${styleHit ? '<span class="text-green" style="font-size:10px;"> ★ Hợp lối</span>' : ''}
+          const topPool = !c ? getPlayerSortedPool(p).slice(0, 3) : [];
+          const traits = c ? getChampTraits(c).slice(0, 2) : [];
+          const skills = c ? (CHAMP_SKILLS[c.id] || []) : [];
+          const muBadge = (c && d.redPicks[i] && mu)
+            ? `<span class="draft-intel-badge ${mu.status === 'counter' ? 'is-counter' : mu.status === 'countered' ? 'is-warn' : 'is-trait'}" title="Độ thông thạo: Bạn ${mu.myMast}% vs Địch ${mu.oppMast}%">${mu.status === 'counter' ? '⚔️' : mu.status === 'countered' ? '⚠️' : '⚖️'} ${mu.label || 'Cân kèo'} (${mu.edge >= 0 ? '+' : ''}${mu.edge})</span>`
+            : '';
+          return `<div class="card flex-col gap-1 ${isTarget ? 'draft-slot-active' : ''}" style="cursor:${!c ? 'pointer' : 'default'};" onclick="${!c ? `M.draft.targetRoleIdx=(M.draft.targetRoleIdx===${i}?-1:${i});M.draft.roleFilter='${r}';renderDraftScreen()` : ''}">
+            <div class="flex items-center justify-between gap-1">
+              <div class="flex items-center gap-2" style="min-width:0;">
+                ${c ? renderAsset('champions', c.id, c.name, c.color, 'asset-sm') : `<div class="asset-box asset-sm">${r}</div>`}
+                <div style="min-width:0;">
+                  <div style="font-size:10.5px;" class="text-muted">${r} • ${escHtml(p.name)} (${p.ovr})</div>
+                  <b>${c ? c.name : (isTarget ? '👉 Đang chọn vị trí này' : '...')}</b>
+                  ${styleHit ? '<span class="text-green" style="font-size:10px;"> ★ Hợp lối</span>' : ''}
+                </div>
               </div>
+              ${c ? `<span class="badge tier-${mast === 'S+' ? 'Sp' : mast}" title="Độ thông thạo ${mu?.myMast || getMasteryPercent(p, c)}%">${mast} • ${mu?.myMast || getMasteryPercent(p, c)}%</span>` : ''}
             </div>
-            ${c ? `<span class="badge tier-${mast === 'S+' ? 'Sp' : mast}">${mast}</span>` : ''}
+            ${c ? `<div class="flex flex-wrap gap-1" style="margin-top:2px;">
+              ${traits.map(t => `<span class="draft-intel-badge is-trait">${t}</span>`).join('')}
+              ${skills.map(s => `<span class="draft-intel-badge is-skill" title="${escHtml(s.name + ': ' + s.desc)}">${s.icon} ${escHtml(s.name)}</span>`).join('')}
+              ${muBadge}
+            </div>` : ''}
+            ${!c && topPool.length ? `<div class="flex flex-wrap gap-1" style="margin-top:2px;">
+              ${topPool.map(item => {
+                const blocked = isChampBlocked(item.champ.id);
+                const url = AssetDB.get('champions', item.champ.id);
+                const canQuickPick = isBluePickTurn && !blocked;
+                const oppC = d.redPicks[i];
+                const cntMark = oppC ? (isCounterMatchup(item.champ, oppC) ? ' ⚔️' : isCounterMatchup(oppC, item.champ) ? ' ⚠️' : '') : '';
+                return `<span class="scout-champ-chip ${blocked ? 'is-ban' : 'is-clickable'}" style="font-size:9px;padding:1px 4px 1px 2px;" onclick="event.stopPropagation();quickDraftOwnPoolChamp(${i},'${item.champ.id}')" title="${canQuickPick ? 'Bấm để CHỌN NHANH ' : 'Bấm để lọc vai trò '}${item.champ.name} (Tủ ${item.grade} • ${getMasteryPercent(p, item.champ)}% • Meta ${item.patchTier})">
+                  ${url ? `<img src="${url}" alt="${item.champ.name}" style="width:13px;height:13px;">` : ''}${item.champ.name}${cntMark} <b class="text-cyan">${item.grade}</b>
+                </span>`;
+              }).join('')}
+            </div>` : ''}
           </div>`;
         }).join('')}
+        <div class="card mt-1" style="font-size:11px;">
+          <div class="flex items-center justify-between">
+            <div class="text-cyan"><b>⭐ Bể Tướng Tủ ${escHtml(M.blue.short)}:</b></div>
+            <button class="btn btn-sm btn-ghost" style="font-size:9.5px;padding:1px 6px;" onclick="openTeamScoutModal('${M.blue.id}')">Xem đội mình →</button>
+          </div>
+          <div class="text-muted mt-1">OVR: <b class="text-cyan">${calcTeamOvr(M.blue)}</b> • Hợp Meta: <b class="text-gold">${calcMetaFit(M.blue, G.patch)}%</b> • Synergy: <b>${M.blue.synergy}%</b></div>
+          <div class="flex flex-wrap gap-1 mt-1">
+            ${getTeamPriorityBans(M.blue, 4).map(b => {
+              const blocked = isChampBlocked(b.champ.id);
+              const url = AssetDB.get('champions', b.champ.id);
+              const rIdx = ROLES.indexOf(b.champ.role);
+              return `<span class="scout-champ-chip ${blocked ? 'is-ban' : 'is-clickable'}" onclick="quickDraftOwnPoolChamp(${rIdx},'${b.champ.id}')" title="${b.champ.name} (${b.player.name} • Tủ ${b.grade} • Meta ${b.patchTier})">
+                ${url ? `<img src="${url}" alt="${b.champ.name}">` : ''}${b.champ.name} <span class="text-cyan">${b.grade}</span>
+              </span>`;
+            }).join('')}
+          </div>
+        </div>
         <div class="card mt-1">
           <div class="text-gold" style="font-size:11px;font-weight:700;">Giáo Án Lên Đồ (Tác động thật vào trận):</div>
           <select class="w-full mt-1" onchange="M.draft.buildPlan=this.value;renderDraftScreen()">
@@ -8722,7 +9290,7 @@ function renderDraftScreen() {
           <input type="text" class="w-full" placeholder="Tìm nhanh trong ${BASE_CHAMPIONS.length} tướng LMHT..." value="${(d.search || '').replace(/"/g, '&quot;')}" oninput="M.draft.search=this.value;renderDraftChampGrid()">
           <span id="draftChampCount" class="text-cyan font-num" style="font-size:11px;white-space:nowrap;"></span>
         </div>
-        <div id="draftChampGrid" class="grid grid-5" style="max-height:430px;overflow-y:auto;"></div>
+        <div id="draftChampGrid" class="grid grid-5" style="max-height:460px;overflow-y:auto;"></div>
       </div>
 
       <!-- Red Side -->
@@ -8735,15 +9303,22 @@ function renderDraftScreen() {
         ${ROLES.map((r, i) => {
           const p = M.red.roster[i]; const c = d.redPicks[i];
           const mast = c ? (p.pool[c.id] || 'C') : '';
+          const mastPct = c ? getMasteryPercent(p, c) : 0;
           const topPool = !c ? getPlayerSortedPool(p).slice(0, 3) : [];
+          const traits = c ? getChampTraits(c).slice(0, 2) : [];
+          const skills = c ? (CHAMP_SKILLS[c.id] || []) : [];
           return `<div class="card flex-col gap-1">
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between gap-1">
               <div class="flex items-center gap-2" style="min-width:0;">
                 ${c ? renderAsset('champions', c.id, c.name, c.color, 'asset-sm') : `<div class="asset-box asset-sm">${r}</div>`}
                 <div style="min-width:0;"><div style="font-size:10.5px;" class="text-muted">${r} • ${escHtml(p.name)} (${p.ovr})</div><b>${c ? c.name : '...'}</b></div>
               </div>
-              ${c ? `<span class="badge tier-${mast === 'S+' ? 'Sp' : mast}">${mast}</span>` : ''}
+              ${c ? `<span class="badge tier-${mast === 'S+' ? 'Sp' : mast}" title="Độ thông thạo ${mastPct}%">${mast} • ${mastPct}%</span>` : ''}
             </div>
+            ${c ? `<div class="flex flex-wrap gap-1" style="margin-top:2px;">
+              ${traits.map(t => `<span class="draft-intel-badge is-trait">${t}</span>`).join('')}
+              ${skills.map(s => `<span class="draft-intel-badge is-skill" title="${escHtml(s.name + ': ' + s.desc)}">${s.icon} ${escHtml(s.name)}</span>`).join('')}
+            </div>` : ''}
             ${!c && topPool.length ? `<div class="flex flex-wrap gap-1" style="margin-top:2px;">
               ${topPool.map(item => {
                 const blocked = isChampBlocked(item.champ.id);
@@ -9310,6 +9885,9 @@ function startLiveRiftGame() {
     activePlay: null,
     keyMoment: null,
     cardCd: { send_ward: 0, sweep: 0, gank: 0, tp_gank: 0, ult_engage: 0, swap: 0, dive: 0, ambush: 0, baron: 0, backdoor: 0 },
+    champSkillCd: {},
+    aiSkillTimer: 36,
+    globalRevealUntil: 0,
     gankTimer: 95,
     invadeTimer: 85,
     skirmishTimer: 70,
@@ -9609,6 +10187,359 @@ function renderLaneOrdersPanel() {
     </div>`;
 }
 
+function getChampSkillKey(side, roleIdx, skillId) {
+  return `${side}_${roleIdx}_${skillId}`;
+}
+
+function castChampSkill(side, roleIdx, skillId, targetChoice = null) {
+  const L = M?.live;
+  if (!L || L.ended) return false;
+  const u = L.units.find(x => x.side === side && x.idx === roleIdx);
+  if (!u || !u.alive) return false;
+  const sk = (CHAMP_SKILLS[u.ch.id] || []).find(s => s.id === skillId);
+  if (!sk) return false;
+  const min = L.sec / 60;
+  const key = getChampSkillKey(side, roleIdx, skillId);
+  if (min < (sk.unlockMin || 0) || (L.champSkillCd?.[key] || 0) > 0) return false;
+
+  if (!L.champSkillCd) L.champSkillCd = {};
+  L.champSkillCd[key] = sk.cd;
+  if ((sk.unlockMin || 0) >= 6) {
+    u.ultCd = Math.max(u.ultCd || 0, Math.min(sk.cd, u.ultMaxCd || 90));
+  }
+
+  const oppSide = side === 'blue' ? 'red' : 'blue';
+  const myTeam = side === 'blue' ? M.blue : M.red;
+  const oppTeam = side === 'blue' ? M.red : M.blue;
+  const mastPct = getMasteryPercent(u.p, u.ch);
+  const mastScale = clamp(0.85 + (mastPct - 55) * 0.006, 0.84, 1.15);
+  const fmtClock = (sec) => `${Math.floor(sec / 60).toString().padStart(2, '0')}:${Math.floor(sec % 60).toString().padStart(2, '0')}`;
+
+  if (sk.kind === 'global_heal') {
+    const aliveAllies = L.units.filter(x => x.side === side && x.alive);
+    const healAmt = Math.round((280 + u.lvl * 26 + u.itemsBuilt * 45) * mastScale);
+    aliveAllies.forEach(a => {
+      a.hp = Math.min(a.maxHp, a.hp + healAmt);
+      L.fx.push({ type: 'ring', x: a.x, y: a.y, r: 6, maxR: 34, color: '#22C55E', a: 1 });
+    });
+    u.a += 0; // tracks pure utility impact
+    addLiveLog(`${sk.icon} [${u.ch.name} • ${sk.name}] ${u.p.name} (${myTeam.short}) kích hoạt hồi +${healAmt} máu cho CẢ ${aliveAllies.length} đồng đội trên toàn bản đồ!`, '#4ADE80');
+    return true;
+  }
+
+  if (sk.kind === 'vision_scout') {
+    if (side === 'blue') {
+      const rJgl = L.units.find(x => x.side === 'red' && x.idx === 1 && x.alive);
+      const topCamps = (L.jungleCamps || []).filter(c => c.side === 'red' && c.quad === 'top');
+      const botCamps = (L.jungleCamps || []).filter(c => c.side === 'red' && c.quad === 'bot');
+      let quad = (targetChoice === 'top' || targetChoice === 'bot') ? targetChoice : null;
+      if (!quad) {
+        const topUnknown = topCamps.filter(c => !c.trackedByBlue).length + (rJgl && Math.hypot(rJgl.x - 0.49, rJgl.y - 0.28) < 0.25 ? 2 : 0);
+        const botUnknown = botCamps.filter(c => !c.trackedByBlue).length + (rJgl && Math.hypot(rJgl.x - 0.74, rJgl.y - 0.51) < 0.25 ? 2 : 0);
+        quad = (topUnknown >= botUnknown) ? 'top' : 'bot';
+      }
+      const quadLbl = quad === 'top' ? 'Rừng Trên (Bùa Đỏ)' : 'Rừng Dưới (Bùa Xanh)';
+      const qx = quad === 'top' ? 0.49 : 0.74;
+      const qy = quad === 'top' ? 0.28 : 0.51;
+      const camps = quad === 'top' ? topCamps : botCamps;
+
+      L.fx.push({ type: 'beam', x1: u.x, y1: u.y, x2: qx, y2: qy, color: '#38BDF8', a: 1 });
+      L.fx.push({ type: 'ring', x: qx, y: qy, r: 6, maxR: 46, color: '#38BDF8', a: 1 });
+
+      const aliveNames = [];
+      const timerNotes = [];
+      camps.forEach(c => {
+        c.knownAlive = c.alive;
+        if (c.alive) {
+          aliveNames.push(c.isBuff ? (c.buffType === 'red' ? 'Bùa Đỏ còn' : 'Bùa Xanh còn') : c.name.replace(' (Địch)', ''));
+        } else {
+          c.knownRespawnAt = c.respawnAt;
+          c.trackedByBlue = true;
+          timerNotes.push(`${c.isBuff ? (c.buffType === 'red' ? 'Bùa Đỏ' : 'Bùa Xanh') : c.name.replace(' (Địch)', '')} hồi ${fmtClock(c.respawnAt)}`);
+        }
+      });
+
+      const spotted = [];
+      L.units.filter(x => x.side === 'red' && x.alive && Math.hypot(x.x - qx, x.y - qy) <= 0.32).forEach(enemy => {
+        enemy.lastSeenX = enemy.x;
+        enemy.lastSeenY = enemy.y;
+        enemy.lastSeenSec = L.sec;
+        spotted.push(`${enemy.p.name} (${enemy.ch.name})`);
+      });
+      L.bVision += 6;
+      const parts = [];
+      if (aliveNames.length) parts.push(`Còn: ${aliveNames.slice(0, 2).join(', ')}`);
+      if (timerNotes.length) parts.push(`⏱️ ${timerNotes.slice(0, 2).join(', ')}`);
+      if (spotted.length) parts.push(`Lộ mặt: ${spotted.slice(0, 2).join(', ')}`);
+      addLiveLog(`${sk.icon} [${u.ch.name} • ${sk.name}] ${u.p.name} soi tầm nhìn từ xa vào ${quadLbl} địch AN TOÀN — ${parts.join(' • ') || 'cập nhật toàn bộ tầm nhìn khu vực'}!`, '#38BDF8');
+    } else {
+      const qx = Math.random() < 0.5 ? 0.26 : 0.51;
+      const qy = qx < 0.4 ? 0.49 : 0.72;
+      L.fx.push({ type: 'beam', x1: u.x, y1: u.y, x2: qx, y2: qy, color: '#FB7185', a: 1 });
+      L.fx.push({ type: 'ring', x: qx, y: qy, r: 6, maxR: 38, color: '#FB7185', a: 1 });
+      L.rVision += 5;
+      addLiveLog(`${sk.icon} [${u.ch.name} • ${sk.name}] ${u.p.name} (${M.red.short}) soi tầm nhìn từ xa vào rừng ${M.blue.short}!`, '#FDA4AF');
+    }
+    return true;
+  }
+
+  if (sk.kind === 'global_roam') {
+    const ownLane = u.lane;
+    const candidateLanes = ['top', 'mid', 'bot'].filter(l => l !== ownLane);
+    let bestLane = (targetChoice && candidateLanes.includes(targetChoice)) ? targetChoice : candidateLanes[0];
+    if (!targetChoice || !candidateLanes.includes(targetChoice)) {
+      let bestScore = -999;
+      candidateLanes.forEach(lane => {
+        const idxs = lane === 'top' ? [0] : lane === 'mid' ? [2] : [3, 4];
+        const enemies = L.units.filter(x => x.side === oppSide && idxs.includes(x.idx) && x.alive);
+        const allies = L.units.filter(x => x.side === side && idxs.includes(x.idx) && x.alive);
+        if (!enemies.length) return;
+        let sc = enemies.length * 10 + allies.length * 6;
+        if (sk.saveAlly && allies.length) {
+          const minHpRatio = Math.min(...allies.map(a => a.hp / Math.max(1, a.maxHp)));
+          sc += (1 - minHpRatio) * 35;
+        }
+        if (side === 'blue') sc += (1 - L.lanePush[lane]) * 12;
+        else sc += L.lanePush[lane] * 12;
+        if (sc > bestScore) { bestScore = sc; bestLane = lane; }
+      });
+    }
+
+    if (sk.revealAll && side === 'blue') {
+      L.globalRevealUntil = L.sec + 10;
+      L.units.filter(x => x.side === 'red' && x.alive).forEach(e => {
+        e.lastSeenX = e.x; e.lastSeenY = e.y; e.lastSeenSec = L.sec;
+      });
+    }
+
+    const tIdxs = bestLane === 'top' ? [0] : bestLane === 'mid' ? [2] : [3, 4];
+    const tPos = laneCoord(bestLane, clamp(L.lanePush[bestLane], 0.18, 0.82));
+    const oldX = u.x, oldY = u.y;
+    u.x = tPos.x; u.y = tPos.y;
+
+    const beamCol = side === 'blue' ? '#C084FC' : '#F43F5E';
+    L.fx.push({ type: 'beam', x1: oldX, y1: oldY, x2: tPos.x, y2: tPos.y, color: beamCol, a: 1 });
+    L.fx.push({ type: 'tp', x: tPos.x, y: tPos.y, r: 6, maxR: 44, color: beamCol, a: 1 });
+
+    const allies = L.units.filter(x => x.side === side && tIdxs.includes(x.idx) && x.alive);
+    const enemies = L.units.filter(x => x.side === oppSide && tIdxs.includes(x.idx) && x.alive);
+    if (sk.saveAlly) {
+      allies.forEach(a => { a.hp = Math.min(a.maxHp, a.hp + Math.round(280 * mastScale)); });
+    }
+    const jgl = L.units.find(x => x.side === side && x.idx === 1 && x.alive);
+    const atkGrp = [...new Set([u, ...allies, ...(jgl && Math.hypot(jgl.x - tPos.x, jgl.y - tPos.y) < 0.35 ? [jgl] : [])])];
+
+    if (enemies.length) {
+      const powerBonus = (5.4 + (sk.saveAlly ? 1.4 : 0)) * mastScale;
+      const res = simulateTeamfight(
+        tPos.x, tPos.y,
+        side === 'blue' ? atkGrp : enemies,
+        side === 'blue' ? enemies : atkGrp,
+        `${u.ch.name} ${sk.name} đảo ${bestLane.toUpperCase()}`,
+        side === 'blue' ? powerBonus : -powerBonus
+      );
+      const won = res.winner === side;
+      if (won) {
+        L.lanePush[bestLane] = clamp(L.lanePush[bestLane] + (side === 'blue' ? 0.12 : -0.12), 0.10, 0.90);
+      }
+      const revealTxt = sk.revealAll ? ' (lộ toàn bộ 5 tướng địch 10s!)' : '';
+      addLiveLog(`${sk.icon} [${u.ch.name} • ${sk.name}] ${u.p.name} (${myTeam.short}) dịch chuyển/đảo thẳng xuống ${bestLane.toUpperCase()}${revealTxt} — ${won ? `tạo pha ${atkGrp.length}v${enemies.length} thắng lớn!` : 'gây áp lực mạnh buộc đối thủ rút lui!'}`, side === 'blue' ? '#C084FC' : '#F87171');
+    } else {
+      L.lanePush[bestLane] = clamp(L.lanePush[bestLane] + (side === 'blue' ? 0.08 : -0.08), 0.10, 0.90);
+      addLiveLog(`${sk.icon} [${u.ch.name} • ${sk.name}] ${u.p.name} (${myTeam.short}) đảo nhanh sang ${bestLane.toUpperCase()} chiếm thế lính & đẩy trụ!`, side === 'blue' ? '#C084FC' : '#F87171');
+    }
+    return true;
+  }
+
+  if (sk.kind === 'global_snipe') {
+    const aliveEnemies = L.units.filter(x => x.side === oppSide && x.alive);
+    if (!aliveEnemies.length) return false;
+
+    if (sk.hitAll) {
+      // Karthus R: hits ALL 5 alive enemy champions across the entire map!
+      const rawDmg = Math.round((250 + u.lvl * 30 + u.itemsBuilt * 45) * mastScale);
+      const killedNames = [];
+      aliveEnemies.forEach(e => {
+        L.fx.push({ type: 'ring', x: e.x, y: e.y, r: 5, maxR: 34, color: side === 'blue' ? '#A855F7' : '#F43F5E', a: 1 });
+        e.hp -= rawDmg;
+        u.dmg += rawDmg;
+        if (e.hp <= 0 || (e.hp / Math.max(1, e.maxHp) < 0.14 && Math.random() < 0.65)) {
+          killUnit(e, u, [u], e.x, e.y);
+          killedNames.push(e.p.name);
+        }
+      });
+      const killTxt = killedNames.length ? ` 💀 KẾT LIỄU ${killedNames.join(', ')}!` : ` gây ${rawDmg} ST lên cả ${aliveEnemies.length} tướng ${oppTeam.short}!`;
+      addLiveLog(`${sk.icon} [${u.ch.name} • ${sk.name}] ${u.p.name} (${myTeam.short}) niệm chiêu toàn bản đồ —${killTxt}`, side === 'blue' ? '#FACC15' : '#E84057');
+      return true;
+    }
+
+    // Targeted long-range projectile / beam (supports choosing specific lane OR lowest-HP enemy!)
+    const sorted = [...aliveEnemies].sort((a, b) => (a.hp / Math.max(1, a.maxHp)) - (b.hp / Math.max(1, b.maxHp)));
+    let target = null;
+    if (['top', 'mid', 'bot'].includes(targetChoice)) {
+      const lIdxs = targetChoice === 'top' ? [0] : targetChoice === 'mid' ? [2] : [3, 4];
+      const laneEnemies = aliveEnemies.filter(e => lIdxs.includes(e.idx));
+      if (laneEnemies.length) {
+        target = laneEnemies.sort((a, b) => (a.hp / Math.max(1, a.maxHp)) - (b.hp / Math.max(1, b.maxHp)))[0];
+      }
+    }
+    if (!target) {
+      target = (targetChoice === 'low' || sk.execute) ? sorted[0] : (aliveEnemies.find(e => e.lane !== u.lane) || sorted[0]);
+    }
+    const beamCol = side === 'blue' ? '#FACC15' : '#FB7185';
+    L.fx.push({ type: 'beam', x1: u.x, y1: u.y, x2: target.x, y2: target.y, color: beamCol, a: 1 });
+    L.fx.push({ type: 'ring', x: target.x, y: target.y, r: 5, maxR: 36, color: beamCol, a: 1 });
+
+    const dmg = Math.round((270 + u.lvl * 28 + u.itemsBuilt * 48) * mastScale * (sk.execute ? 1.18 : 1.0));
+    target.hp -= dmg;
+    u.dmg += dmg;
+
+    if (sk.saveAlly) {
+      L.units.filter(x => x.side === side && x.alive && Math.hypot(x.x - target.x, x.y - target.y) < 0.25)
+        .forEach(a => { a.hp = Math.min(a.maxHp, a.hp + Math.round(240 * mastScale)); });
+    }
+    const pushLane = ['top', 'mid', 'bot'].includes(targetChoice) ? targetChoice : target.lane;
+    if (sk.pushWave && ['top', 'mid', 'bot'].includes(pushLane)) {
+      L.lanePush[pushLane] = clamp(L.lanePush[pushLane] + (side === 'blue' ? 0.08 : -0.08), 0.10, 0.90);
+    }
+
+    const executed = target.hp <= 0 || (sk.execute && (target.hp / Math.max(1, target.maxHp)) < 0.25 && Math.random() < 0.72);
+    if (executed) {
+      const fb = killUnit(target, u, [u], target.x, target.y);
+      addLiveLog(`${fb ? '🩸 CHIẾN CÔNG ĐẦU! ' : ''}${sk.icon} [${u.ch.name} • ${sk.name}] ${u.p.name} (${myTeam.short}) bắn chiêu xuyên bản đồ KẾT LIỄU ${target.p.name} (${target.ch.name})!`, side === 'blue' ? '#FACC15' : '#E84057');
+    } else if (sk.stunSetup) {
+      const nearbyAllies = L.units.filter(x => x.side === side && x.alive && x !== u && Math.hypot(x.x - target.x, x.y - target.y) < 0.26);
+      if (nearbyAllies.length) {
+        const res = simulateTeamfight(
+          target.x, target.y,
+          side === 'blue' ? nearbyAllies : [target],
+          side === 'blue' ? [target] : nearbyAllies,
+          `${u.ch.name} ${sk.name} làm choáng mở giao tranh`,
+          side === 'blue' ? 5.2 * mastScale : -5.2 * mastScale
+        );
+        addLiveLog(`${sk.icon} [${u.ch.name} • ${sk.name}] ${u.p.name} bắn trúng ${target.p.name} làm choáng 3 giây — đồng đội ập vào ${res.winner === side ? 'hạ gục ngoạn mục!' : 'ép mất phép bổ trợ!'}`, side === 'blue' ? '#38BDF8' : '#FB7185');
+      } else {
+        addLiveLog(`${sk.icon} [${u.ch.name} • ${sk.name}] ${u.p.name} bắn choáng tầm xa trúng ${target.p.name} (${dmg} ST), buộc đối thủ phải lùi sâu!`, side === 'blue' ? '#38BDF8' : '#FB7185');
+      }
+    } else {
+      const extra = sk.pushWave ? ' & dọn sạch đợt lính!' : sk.saveAlly ? ' & tạo giáp cho đồng đội!' : '!';
+      addLiveLog(`${sk.icon} [${u.ch.name} • ${sk.name}] ${u.p.name} (${myTeam.short}) tung chiêu tầm xa cấu ${dmg} ST lên ${target.p.name}${extra}`, side === 'blue' ? '#FACC15' : '#FB7185');
+    }
+    return true;
+  }
+  return false;
+}
+
+function triggerBlueChampSkill(roleIdx, skillId, targetChoice = null) {
+  const L = M?.live;
+  if (!L || L.ended || L.keyMoment) return;
+  const u = L.units.find(x => x.side === 'blue' && x.idx === roleIdx);
+  const sk = u ? (CHAMP_SKILLS[u.ch.id] || []).find(s => s.id === skillId) : null;
+  if (!u || !sk) return;
+
+  // Global-all skills (Karthus R, Soraka R) cast immediately; targetable skills open inline lane/quadrant selector first!
+  const needsTarget = !targetChoice && !sk.hitAll && (sk.kind === 'vision_scout' || sk.kind === 'global_roam' || sk.kind === 'global_snipe');
+  if (needsTarget) {
+    if (L.pendingSkillTarget && L.pendingSkillTarget.roleIdx === roleIdx && L.pendingSkillTarget.skillId === skillId) {
+      L.pendingSkillTarget = null;
+    } else {
+      L.pendingSkillTarget = { roleIdx, skillId };
+    }
+    renderChampSkillsBar();
+    return;
+  }
+
+  L.pendingSkillTarget = null;
+  const ok = castChampSkill('blue', roleIdx, skillId, targetChoice === 'auto' ? null : targetChoice);
+  if (ok) {
+    updateControlButtons();
+    updateLiveHudAndBoard();
+    drawLiveRift();
+  }
+}
+
+function cancelPendingChampSkill() {
+  if (M?.live) {
+    M.live.pendingSkillTarget = null;
+    renderChampSkillsBar();
+  }
+}
+
+function renderChampSkillsBar() {
+  const mount = $('champSkillsMount');
+  const L = M?.live;
+  if (!mount || !L) return;
+  const min = L.sec / 60;
+  const items = [];
+  let pendingInfo = null;
+  L.units.filter(u => u.side === 'blue').forEach(u => {
+    const skills = CHAMP_SKILLS[u.ch.id] || [];
+    skills.forEach(sk => {
+      const key = getChampSkillKey('blue', u.idx, sk.id);
+      const cd = Math.max(0, Math.ceil(L.champSkillCd?.[key] || 0));
+      const unlocked = min >= (sk.unlockMin || 0);
+      const disabled = L.ended || !!L.keyMoment || !u.alive || !unlocked || cd > 0;
+      const isSel = !disabled && L.pendingSkillTarget?.roleIdx === u.idx && L.pendingSkillTarget?.skillId === sk.id;
+      if (isSel) pendingInfo = { u, sk };
+      const statusTxt = !u.alive ? 'Đang hồi sinh' : !unlocked ? `${String(sk.unlockMin).padStart(2, '0')}:00` : cd > 0 ? `${cd}s` : 'Sẵn sàng';
+      items.push(`<button class="champ-skill-btn kind-${sk.kind} ${isSel ? 'is-selecting' : ''}" ${disabled ? 'disabled' : ''} onclick="triggerBlueChampSkill(${u.idx},'${sk.id}')" title="${escHtml(u.ch.name + ' (' + u.p.name + ') — ' + sk.name + ': ' + sk.desc + ' (CD ' + sk.cd + 's)')}">
+        <span>${sk.icon}</span>
+        <span>${escHtml(u.ch.name)}: ${escHtml(sk.name)}</span>
+        <span class="champ-skill-cd">[${statusTxt}]</span>
+      </button>`);
+    });
+  });
+  if (!items.length) {
+    mount.innerHTML = '';
+    return;
+  }
+
+  let targetBarHtml = '';
+  if (pendingInfo) {
+    const { u, sk } = pendingInfo;
+    let promptTxt = '';
+    let opts = [];
+    if (sk.kind === 'vision_scout') {
+      promptTxt = `${sk.icon} Chọn cánh rừng địch để ${u.ch.name} soi an toàn:`;
+      opts = [
+        { val: 'top', lbl: '⬆️ Rừng Trên (Bùa Đỏ)' },
+        { val: 'bot', lbl: '⬇️ Rừng Dưới (Bùa Xanh)' },
+        { val: 'auto', lbl: '🤖 Tự chọn cánh tối nhất' }
+      ];
+    } else if (sk.kind === 'global_roam') {
+      promptTxt = `${sk.icon} Chọn đường để ${u.ch.name} đảo/dịch chuyển tới:`;
+      opts = ['top', 'mid', 'bot']
+        .filter(l => l !== u.lane)
+        .map(l => ({ val: l, lbl: LANE_LABEL_MAP[l] }));
+      opts.push({ val: 'auto', lbl: '🤖 Tự chọn đường ngon nhất' });
+    } else if (sk.kind === 'global_snipe') {
+      promptTxt = `${sk.icon} Chọn mục tiêu cho ${u.ch.name} (${sk.name}):`;
+      opts = [
+        { val: 'low', lbl: '💀 Địch thấp máu nhất' },
+        { val: 'top', lbl: '⬆️ Đường TOP' },
+        { val: 'mid', lbl: '🎯 Đường MID' },
+        { val: 'bot', lbl: '⬇️ Đường BOT' }
+      ];
+    }
+    targetBarHtml = `
+      <div class="champ-skill-target-bar">
+        <span class="text-gold" style="font-weight:700;">↳ ${escHtml(promptTxt)}</span>
+        ${opts.map(o => `<button class="lane-target-btn" onclick="triggerBlueChampSkill(${u.idx},'${sk.id}','${o.val}')">${o.lbl}</button>`).join('')}
+        <button class="lane-target-btn" style="margin-left:auto;border-color:rgba(232,64,87,0.5);color:#FDA4AF;" onclick="cancelPendingChampSkill()">✕ Hủy</button>
+      </div>`;
+  }
+
+  mount.innerHTML = `
+    <div class="champ-skills-box">
+      <div class="flex items-center justify-between gap-2" style="font-size:10.5px;">
+        <strong class="text-cyan">⚡ Kỹ Năng Đặc Thù Đội Hình (Bấm chọn mục tiêu & kích hoạt)</strong>
+        <span class="text-muted" style="font-size:9.5px;">Soi rừng • Đảo cánh TP • Bắn xa • Hồi máu toàn map</span>
+      </div>
+      <div class="champ-skills-row">${items.join('')}</div>
+      ${targetBarHtml}
+    </div>`;
+}
+
 function setLiveFocus(lane) {
   if (!M || !M.live) return;
   M.live.focusLane = lane;
@@ -9713,6 +10644,7 @@ function updateControlButtons() {
     if (b) b.classList.toggle('btn-active-ctrl', L.roamLanes.includes(rl));
   });
   renderLaneOrdersPanel();
+  renderChampSkillsBar();
 
   // Live tactical trade-off & mismatch warning bar
   const hint = $('tacticTradeoffHint');
@@ -9965,6 +10897,7 @@ function renderLiveMatchShell() {
           </div>
 
           <div id="laneOrdersMount"></div>
+          <div id="champSkillsMount"></div>
 
           <div id="tacticTradeoffHint" class="card mb-2" style="padding:5px 8px;font-size:10.5px;line-height:1.35;"></div>
 
@@ -10816,6 +11749,11 @@ function liveMatchTick() {
     L.laneTpPlayCd.TOP = Math.max(0, (L.laneTpPlayCd.TOP || 0) - step);
     L.laneTpPlayCd.MID = Math.max(0, (L.laneTpPlayCd.MID || 0) - step);
   }
+  if (L.champSkillCd) {
+    Object.keys(L.champSkillCd).forEach(k => {
+      if (L.champSkillCd[k] > 0) L.champSkillCd[k] = Math.max(0, L.champSkillCd[k] - step);
+    });
+  }
 
   // Expire finished wards & radar sweeps
   L.wards = L.wards.filter(w => w.expiresAt > L.sec);
@@ -11032,8 +11970,12 @@ function liveMatchTick() {
     }
 
     const lanerSkill = (u.p.stats.lan + u.p.stats.mec) / 170;
-    u.gold += step * (isSup ? 3.5 * roamFarmMod : 5.7 * lanerSkill * stanceFarmMod * roamFarmMod * jglFarmMod * protectCarryMod * supProtectAdcMod);
-    u.cs += step * (isSup ? 0.032 * roamFarmMod : isJgl ? 0.11 * jglFarmMod : 0.138 * lanerSkill * stanceFarmMod * roamFarmMod * protectCarryMod * supProtectAdcMod);
+    const uMuEdge = (min < 15 && !isJgl && L.analysis?.blue?.laneMatchups?.[u.idx])
+      ? (u.side === 'blue' ? L.analysis.blue.laneMatchups[u.idx].edge : -L.analysis.blue.laneMatchups[u.idx].edge)
+      : 0;
+    const matchupFarmMod = clamp(1 + uMuEdge * 0.011, 0.88, 1.14);
+    u.gold += step * (isSup ? 3.5 * roamFarmMod : 5.7 * lanerSkill * stanceFarmMod * roamFarmMod * jglFarmMod * protectCarryMod * supProtectAdcMod * matchupFarmMod);
+    u.cs += step * (isSup ? 0.032 * roamFarmMod : isJgl ? 0.11 * jglFarmMod : 0.138 * lanerSkill * stanceFarmMod * roamFarmMod * protectCarryMod * supProtectAdcMod * matchupFarmMod);
     u.xp += step * (isSup ? 11 * roamFarmMod : 14 * (isJgl ? jglFarmMod : (isRoamingBlue ? 0.88 : 1.0)));
     const newLvl = clamp(1 + Math.floor(u.xp / 1280), 1, 18);
     if (newLvl > u.lvl) {
@@ -11464,8 +12406,14 @@ function liveMatchTick() {
     const splitSideBoost = (L.winCond === 'split' && wcFit.status === 'match' && (lane === 'top' || lane === 'bot')) ? 1.18 : 1.0;
     const roamPushPenalty = isBlueLaneRoaming ? 0.76 : 1.0;
     const orderPushBoost = (isBlueLanePush ? 1.24 : isBlueLaneAggro ? 1.10 : isBlueLaneFarm ? 0.90 : 1.0) * (adcRotateHere ? 1.26 : 1.0);
-    const bForce = (bOnLane.reduce((s, u) => s + u.p.stats.lan + u.itemsBuilt * 9, 0) * bBaronMult * bStancePush * roamPushPenalty * splitSideBoost * orderPushBoost) + bSuper + (adcRotateHere ? 45 : 0);
-    const rForce = (rOnLane.reduce((s, u) => s + u.p.stats.lan + u.itemsBuilt * 9, 0) * rBaronMult) + rSuper;
+    const muArr = L.analysis?.blue?.laneMatchups || [];
+    const laneMuEdge = lane === 'top' ? (muArr[0]?.edge || 0)
+      : lane === 'mid' ? (muArr[2]?.edge || 0)
+      : (((muArr[3]?.edge || 0) + (muArr[4]?.edge || 0)) * 0.5);
+    const bMuPushMod = min < 18 ? clamp(1 + laneMuEdge * 0.016, 0.84, 1.18) : 1.0;
+    const rMuPushMod = min < 18 ? clamp(1 - laneMuEdge * 0.016, 0.84, 1.18) : 1.0;
+    const bForce = (bOnLane.reduce((s, u) => s + u.p.stats.lan + u.itemsBuilt * 9, 0) * bBaronMult * bStancePush * roamPushPenalty * splitSideBoost * orderPushBoost * bMuPushMod) + bSuper + (adcRotateHere ? 45 : 0);
+    const rForce = (rOnLane.reduce((s, u) => s + u.p.stats.lan + u.itemsBuilt * 9, 0) * rBaronMult * rMuPushMod) + rSuper;
     let delta = clamp((bForce - rForce) / 56000, -0.0045, 0.0045) * step;
     if (isBlueLanePush || adcRotateHere) delta += 0.0014 * step;
     if (isBlueLaneRoaming && rOnLane.length > 0) delta -= 0.0018 * step;
@@ -11481,7 +12429,8 @@ function liveMatchTick() {
         const plateMult = min < 14 ? (tier === 1 ? 0.28 : 0.10) : 1.0;
         const defMult = rOnLane.length === 0 ? 1.0 : (bBaronOn || bElderOn || bSuper > 0) ? 0.52 : 0.16;
         const orderTowerMult = (isBlueLanePush ? 1.34 : 1.0) * (adcRotateHere ? 1.24 : 1.0);
-        const dps = (12 + min * 1.35) * atkCount * bBaronMult * (L.grubsBuff === 'blue' ? 1.25 : 1) * (L.stance === 'aggro' ? 1.12 : 1) * splitSideBoost * orderTowerMult * plateMult * defMult;
+        const bMelterMult = bOnLane.some(u => TOWER_MELTER_CHAMPS.has(u.ch.id)) ? 1.22 : 1.0;
+        const dps = (12 + min * 1.35) * atkCount * bBaronMult * (L.grubsBuff === 'blue' ? 1.25 : 1) * (L.stance === 'aggro' ? 1.12 : 1) * splitSideBoost * orderTowerMult * bMelterMult * plateMult * defMult;
         damageStructure('red', lane, dps * step, bOnLane);
         if (L.ended) return;
       }
@@ -11494,12 +12443,43 @@ function liveMatchTick() {
         const plateMult = min < 14 ? (tier === 1 ? 0.28 : 0.10) : 1.0;
         const defMult = bOnLane.length === 0 ? 1.0 : (rBaronOn || rElderOn || rSuper > 0) ? 0.52 : isBlueLaneRoaming ? 0.48 : 0.16;
         const farmDefMult = isBlueLaneFarm ? 0.82 : 1.0;
-        const dps = (12 + min * 1.35) * atkCount * rBaronMult * (L.grubsBuff === 'red' ? 1.25 : 1) * (L.stance === 'safe' ? 0.78 : 1) * farmDefMult * plateMult * defMult;
+        const rMelterMult = rOnLane.some(u => TOWER_MELTER_CHAMPS.has(u.ch.id)) ? 1.22 : 1.0;
+        const dps = (12 + min * 1.35) * atkCount * rBaronMult * (L.grubsBuff === 'red' ? 1.25 : 1) * (L.stance === 'safe' ? 0.78 : 1) * farmDefMult * rMelterMult * plateMult * defMult;
         damageStructure('blue', lane, dps * step, rOnLane, isBlueLaneRoaming ? '(Trụ bị hở do đảo đường!)' : '');
         if (L.ended) return;
       }
     }
   });
+
+  // ⚡ AI & Automatic Unique Champion Skills (Red AI authentic skill threats + Blue smart auto-execute/scout)
+  L.aiSkillTimer = (L.aiSkillTimer ?? 36) - step;
+  if (L.aiSkillTimer <= 0 && !L.activePlay && !L.keyMoment) {
+    L.aiSkillTimer = randInt(28, 42);
+    const findReadySkill = (side, onlyAutoSafe = false) => {
+      const cands = [];
+      L.units.filter(u => u.side === side && u.alive).forEach(u => {
+        (CHAMP_SKILLS[u.ch.id] || []).forEach(sk => {
+          const key = getChampSkillKey(side, u.idx, sk.id);
+          if (min >= (sk.unlockMin || 0) && (L.champSkillCd?.[key] || 0) <= 0) {
+            if (!onlyAutoSafe || sk.kind === 'vision_scout' || sk.kind === 'global_snipe') {
+              cands.push({ u, sk });
+            }
+          }
+        });
+      });
+      return cands.length ? cands[randInt(0, cands.length - 1)] : null;
+    };
+    const redPick = findReadySkill('red', false);
+    if (redPick && Math.random() < 0.72) {
+      castChampSkill('red', redPick.u.idx, redPick.sk.id);
+    } else {
+      // If Blue has a ready vision scout or snipe and coach hasn't clicked manually yet, auto-fire occasionally so skills always feel alive!
+      const bluePick = findReadySkill('blue', true);
+      if (bluePick && Math.random() < 0.45) {
+        castChampSkill('blue', bluePick.u.idx, bluePick.sk.id);
+      }
+    }
+  }
 
   // Natural Laning Solo-Kills, Cross-Map TP Ganks (TOP/MID), Jungle Ganks/Counter-Ganks & Mid/Late Skirmishes
   L.skirmishTimer -= step * (L.stance === 'aggro' ? 1.28 : L.stance === 'safe' ? 0.65 : 1.0);
@@ -11638,7 +12618,9 @@ function liveMatchTick() {
           }
         } else {
           const laneAggroBonus = (laneOrd?.mode === 'aggro' ? 6.5 : laneOrd?.mode === 'farm' ? -2.0 : 0) + (lane === 'bot' && lo.SUP?.mode === 'aggro' ? 4.5 : 0);
-          const bScore = bLane.reduce((s, u) => s + u.p.stats.lan + u.p.stats.mec + u.itemsBuilt * 10, 0) / bLane.length + (L.analysis.blue.early - L.analysis.red.early) * 0.5 + laneAggroBonus;
+          const muArr = L.analysis?.blue?.laneMatchups || [];
+          const duelMuEdge = lane === 'top' ? (muArr[0]?.edge || 0) : lane === 'mid' ? (muArr[2]?.edge || 0) : (((muArr[3]?.edge || 0) + (muArr[4]?.edge || 0)) * 0.5);
+          const bScore = bLane.reduce((s, u) => s + u.p.stats.lan + u.p.stats.mec + u.itemsBuilt * 10, 0) / bLane.length + (L.analysis.blue.early - L.analysis.red.early) * 0.5 + laneAggroBonus + duelMuEdge * 0.85;
           const rScore = rLane.reduce((s, u) => s + u.p.stats.lan + u.p.stats.mec + u.itemsBuilt * 10, 0) / rLane.length;
           const bWin = Math.random() < clamp(0.5 + (bScore - rScore) * 0.025, 0.22, 0.82);
           const killer = bWin ? bLane[0] : rLane[0];
@@ -12300,6 +13282,18 @@ function drawLiveRift() {
       ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.moveTo(f.x1 * w, f.y1 * h); ctx.lineTo(f.x2 * w, f.y2 * h); ctx.stroke();
       f.a -= 0.09;
+    } else if (f.type === 'beam') {
+      // Glowing cross-map projectile / global skill beam (Ashe R/E, Jinx R, Ezreal R, Lux R, TF R...)
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 7;
+      ctx.globalAlpha = f.a * 0.28;
+      ctx.beginPath(); ctx.moveTo(f.x1 * w, f.y1 * h); ctx.lineTo(f.x2 * w, f.y2 * h); ctx.stroke();
+      ctx.lineWidth = 2.6;
+      ctx.globalAlpha = f.a;
+      ctx.beginPath(); ctx.moveTo(f.x1 * w, f.y1 * h); ctx.lineTo(f.x2 * w, f.y2 * h); ctx.stroke();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath(); ctx.arc(f.x2 * w, f.y2 * h, 4.2, 0, Math.PI * 2); ctx.fill();
+      f.a -= 0.055;
     } else if (f.type === 'tp') {
       ctx.lineWidth = 3;
       ctx.setLineDash([5, 3]);
@@ -12316,10 +13310,11 @@ function drawLiveRift() {
     ctx.restore();
   });
 
-  // 6. 10 Champions (Red units hidden in Fog of War show '?' last-seen ghost!)
+  // 6. 10 Champions (Red units hidden in Fog of War show '?' last-seen ghost unless globally revealed by TF R!)
   const champR = Math.max(12, w * 0.024);
+  const isGlobalRevealed = (L.globalRevealUntil || 0) > L.sec;
   L.units.forEach(u => {
-    if (u.side === 'red' && u.alive && L.fogOfWar && !isPointVisibleToBlue(u.x, u.y, visSources)) {
+    if (u.side === 'red' && u.alive && L.fogOfWar && !isGlobalRevealed && !isPointVisibleToBlue(u.x, u.y, visSources)) {
       if (u.lastSeenSec > 0 && (L.sec - u.lastSeenSec) <= 18) {
         const gx = u.lastSeenX * w, gy = u.lastSeenY * h;
         const fade = clamp(1 - (L.sec - u.lastSeenSec) / 18, 0.25, 0.85);
