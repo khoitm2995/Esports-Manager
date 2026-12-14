@@ -8676,9 +8676,11 @@ const CHAMP_SKILLS = {
     { id: 'xer_r', kind: 'global_snipe', icon: '⚡', name: 'Nghi Thức Ma Pháp (R)', cd: 95, unlockMin: 5.5, color: '#38BDF8', desc: 'Pháo kích tầm siêu xa bắn tỉa chủ lực địch từ ngoài tầm nhìn!' }
   ],
   jhin: [
+    { id: 'jhin_e', kind: 'vision_scout', icon: '🪷', name: 'Cạm Bẫy Nghệ Thuật (E)', cd: 58, unlockMin: 1.5, color: '#F472B6', desc: 'Đặt bẫy hoa sen kiểm soát lối vào rừng địch & lộ vòng rừng đối thủ!' },
     { id: 'jhin_r', kind: 'global_snipe', icon: '🎭', name: 'Sân Khấu Tử Thần (R)', cd: 95, unlockMin: 5.5, stunSetup: true, color: '#F43F5E', desc: '4 phát bắn tỉa tầm siêu xa làm chậm & kết liễu kẻ địch!' }
   ],
   caitlyn: [
+    { id: 'cait_w', kind: 'vision_scout', icon: '🪤', name: 'Bẫy Yordle (W)', cd: 58, unlockMin: 1.5, color: '#C084FC', desc: 'Rải bẫy kiểm soát bụi cỏ & lối vào rừng địch an toàn!' },
     { id: 'cait_r', kind: 'global_snipe', icon: '🎯', name: 'Bách Phát Bách Trúng (R)', cd: 85, unlockMin: 5.5, execute: true, color: '#A855F7', desc: 'Khóa mục tiêu từ xa bắn tỉa dứt điểm tướng địch thấp máu!' }
   ],
   smolder: [
@@ -8694,6 +8696,7 @@ const CHAMP_SKILLS = {
     { id: 'bard_r', kind: 'global_roam', icon: '🌌', name: 'Thiên Mệnh Khả Biến (R)', cd: 105, unlockMin: 5.5, color: '#FACC15', desc: 'Mở Hành Trình Kỳ Diệu đảo cánh & đóng băng mục tiêu địch bắt lẻ!' }
   ],
   aurelionsol: [
+    { id: 'asol_w', kind: 'global_roam', icon: '🌌', name: 'Chuyến Bay Tinh Không (W)', cd: 80, unlockMin: 3.5, color: '#60A5FA', desc: 'Bay xuyên địa hình đảo cánh gank chớp nhoáng!' },
     { id: 'asol_r', kind: 'global_snipe', icon: '☄️', name: 'Trời Sập Sao Băng (R)', cd: 105, unlockMin: 6.0, pushWave: true, color: '#818CF8', desc: 'Giáng thiên thạch tầm siêu xa gây sát thương diện rộng & đẩy đợt lính!' }
   ],
   varus: [
@@ -8713,6 +8716,100 @@ const CHAMP_SKILLS = {
   ],
   shaco: [
     { id: 'shaco_w', kind: 'vision_scout', icon: '🃏', name: 'Hộp Hề Ma Quái (W)', cd: 58, unlockMin: 1.5, color: '#F97316', desc: 'Cài hộp hề check lối vào rừng địch & canh giờ hồi bãi quái!' }
+  ],
+  // Additional Global / Long-Range Snipe & Engage
+  mel: [
+    { id: 'mel_r', kind: 'global_snipe', icon: '☀️', name: 'Nhật Thực Hoàng Kim (R)', cd: 120, unlockMin: 5.5, hitAll: true, execute: true, color: '#FACC15', desc: 'Kích nổ toàn bản đồ gây sát thương lên cả đội địch & kết liễu mạnh kẻ thấp máu!' }
+  ],
+  urgot: [
+    { id: 'urgot_r', kind: 'global_snipe', icon: '⛓️', name: 'Mũi Khoan Tử Thần (R)', cd: 95, unlockMin: 5.5, execute: true, color: '#22C55E', desc: 'Bắn mũi khoan tầm siêu xa kéo kết liễu kẻ địch thấp máu!' }
+  ],
+  rumble: [
+    { id: 'rumble_r', kind: 'global_snipe', icon: '🔥', name: 'Mưa Tên Lửa (R)', cd: 95, unlockMin: 5.5, pushWave: true, color: '#F97316', desc: 'Rải thảm tên lửa tầm siêu xa thiêu đốt mục tiêu & đẩy sạch đợt lính!' }
+  ],
+  ornn: [
+    { id: 'ornn_r', kind: 'global_snipe', icon: '🐏', name: 'Hỏa Dương Hiệu Triệu (R)', cd: 105, unlockMin: 5.5, stunSetup: true, color: '#EA580C', desc: 'Gọi Hỏa Dương tầm siêu xa hất tung mở giao tranh cho đồng đội!' }
+  ],
+  kogmaw: [
+    { id: 'kog_r', kind: 'global_snipe', icon: '☄️', name: 'Pháo Sinh Học (R)', cd: 68, unlockMin: 5.5, execute: true, color: '#A3E635', desc: 'Pháo kích tầm siêu xa dứt điểm kẻ địch thấp máu & lộ tầm nhìn!' }
+  ],
+  zoe: [
+    { id: 'zoe_eq', kind: 'global_snipe', icon: '💤', name: 'Bong Bóng Ngủ + Nghịch Sao', cd: 68, unlockMin: 3.5, stunSetup: true, color: '#EC4899', desc: 'Bắn bong bóng xuyên tường tầm xa ru ngủ & dồn sát thương chủ lực!' }
+  ],
+  velkoz: [
+    { id: 'velkoz_r', kind: 'global_snipe', icon: '⚛️', name: 'Tia Phân Hủy Sự Sống (R)', cd: 95, unlockMin: 5.5, pushWave: true, color: '#C084FC', desc: 'Bắn tia laser sát thương chuẩn tầm xa quét giao tranh & đẩy lính!' }
+  ],
+  seraphine: [
+    { id: 'sera_r', kind: 'global_snipe', icon: '🎵', name: 'Khúc Ca Lan Tỏa (R)', cd: 105, unlockMin: 5.5, stunSetup: true, saveAlly: true, color: '#F472B6', desc: 'Nối sóng mê hoặc tầm siêu xa mở giao tranh & hỗ trợ đồng đội!' }
+  ],
+  nami: [
+    { id: 'nami_r', kind: 'global_snipe', icon: '🌊', name: 'Sóng Thần (R)', cd: 105, unlockMin: 5.5, stunSetup: true, saveAlly: true, color: '#38BDF8', desc: 'Triệu hồi sóng thần tầm xa hất tung địch & tăng tốc đồng đội!' }
+  ],
+  // Additional Cross-Terrain Roam & Stealth Flank
+  talon: [
+    { id: 'talon_e', kind: 'global_roam', icon: '🗡️', name: 'Con Đường Thích Khách (E)', cd: 75, unlockMin: 3.0, color: '#E11D48', desc: 'Vượt tường siêu tốc đảo cánh bất ngờ ám sát chủ lực địch!' }
+  ],
+  kayn: [
+    { id: 'kayn_e', kind: 'global_roam', icon: '👻', name: 'Bộ Pháp Bóng Tối (E)', cd: 78, unlockMin: 3.0, color: '#6366F1', desc: 'Đi xuyên địa hình bọc hậu gank cánh không thể đoán trước!' }
+  ],
+  rengar: [
+    { id: 'rengar_r', kind: 'global_roam', icon: '🦁', name: 'Khao Khát Săn Mồi (R)', cd: 105, unlockMin: 5.5, revealAll: true, color: '#F59E0B', desc: 'Tàng hình soi lộ kẻ địch & nhảy vồ bắt lẻ chủ lực ở cánh!' }
+  ],
+  zac: [
+    { id: 'zac_e', kind: 'global_roam', icon: '🟢', name: 'Súng Cao Su (E)', cd: 80, unlockMin: 3.5, color: '#22C55E', desc: 'Nhảy tầm siêu xa xuyên tường bất ngờ mở giao tranh hất tung!' }
+  ],
+  nunu: [
+    { id: 'nunu_w', kind: 'global_roam', icon: '❄️', name: 'Cầu Tuyết Truyền Thuyết (W)', cd: 75, unlockMin: 2.5, color: '#38BDF8', desc: 'Lăn cầu tuyết siêu tốc đảo gank liên tục các đường!' }
+  ],
+  hecarim: [
+    { id: 'heca_r', kind: 'global_roam', icon: '🐎', name: 'Bóng Ma Kỵ Sĩ (E/R)', cd: 95, unlockMin: 5.5, color: '#14B8A6', desc: 'Phi nước đại siêu tốc đảo cánh hoảng sợ toàn bộ đội hình địch!' }
+  ],
+  rammus: [
+    { id: 'rammus_q', kind: 'global_roam', icon: '🦔', name: 'Quả Cầu Tốc Độ (Q/R)', cd: 80, unlockMin: 3.0, color: '#EAB308', desc: 'Lăn tốc độ cực đại lao thẳng sang đường khác khiêu khích bắt lẻ!' }
+  ],
+  akshan: [
+    { id: 'akshan_w', kind: 'global_roam', icon: '🪝', name: 'Đu Dây Tàng Hình (W/E)', cd: 85, unlockMin: 3.5, color: '#FACC15', desc: 'Ngụy trang đảo cánh săn kẻ địch & đu dây dứt điểm!' }
+  ],
+  pyke: [
+    { id: 'pyke_w', kind: 'global_roam', icon: '🦈', name: 'Lặn Mất Tăm (W)', cd: 78, unlockMin: 3.0, color: '#06B6D4', desc: 'Lặn tàng hình tăng tốc đảo sang đường khác kéo bắt lẻ chia vàng!' }
+  ],
+  evelynn: [
+    { id: 'eve_p', kind: 'global_roam', icon: '💜', name: 'Yêu Ảnh Tàng Hình (P)', cd: 88, unlockMin: 5.5, color: '#D946EF', desc: 'Tàng hình vĩnh viễn vòng ra sau lưng bắt lẻ chủ lực địch!' }
+  ],
+  twitch: [
+    { id: 'twitch_q', kind: 'global_roam', icon: '🐀', name: 'Đột Kích Tàng Hình (Q)', cd: 88, unlockMin: 5.5, color: '#84CC16', desc: 'Tàng hình đảo cánh bất ngờ bật R xả sát thương xuyên đội hình địch!' }
+  ],
+  // Additional Safe Vision / Bush Check
+  zyra: [
+    { id: 'zyra_w', kind: 'vision_scout', icon: '🌿', name: 'Hạt Mầm Xum Xuê (W)', cd: 55, unlockMin: 1.5, color: '#22C55E', desc: 'Đặt hạt mầm từ xa soi bụi cỏ & bãi quái rừng địch an toàn!' }
+  ],
+  orianna: [
+    { id: 'ori_q', kind: 'vision_scout', icon: '🔮', name: 'Lệnh: Soi Bụi (Q)', cd: 55, unlockMin: 1.5, color: '#38BDF8', desc: 'Điều khiển Quả Cầu soi tầm nhìn trong bụi & lối vào rừng địch an toàn!' }
+  ],
+  ivern: [
+    { id: 'ivern_w', kind: 'vision_scout', icon: '🌳', name: 'Kiến Tạo Bụi (W)', cd: 55, unlockMin: 1.5, color: '#4ADE80', desc: 'Tạo bụi soi sáng tầm nhìn rừng địch & ghi đồng hồ bãi quái an toàn!' }
+  ],
+  missfortune: [
+    { id: 'mf_e', kind: 'vision_scout', icon: '🌧️', name: 'Mưa Đạn Check Bụi (E)', cd: 58, unlockMin: 1.5, color: '#F43F5E', desc: 'Thả Mưa Đạn tầm xa soi bụi cỏ & bãi quái rừng địch không sợ phục kích!' }
+  ],
+  // Clutch Save / Immortality / Revive
+  kindred: [
+    { id: 'kindred_r', kind: 'global_heal', icon: '🐑', name: 'Cừu Cứu Sinh (R)', cd: 125, unlockMin: 5.5, hitAll: true, color: '#67E8F9', desc: 'Tạo vùng bất tử cứu đồng đội khỏi cái chết & hồi máu lật kèo giao tranh!' }
+  ],
+  taric: [
+    { id: 'taric_r', kind: 'global_heal', icon: '💎', name: 'Vũ Trụ Rạng Ngời (R)', cd: 130, unlockMin: 5.5, hitAll: true, color: '#60A5FA', desc: 'Giáng ánh sao bất tử bảo vệ cả đội hình & hồi phục trong giao tranh!' }
+  ],
+  kayle: [
+    { id: 'kayle_r', kind: 'global_heal', icon: '👼', name: 'Thần Thánh Định Đoạt (R)', cd: 115, unlockMin: 5.5, hitAll: true, singleSave: true, color: '#FACC15', desc: 'Ban bất tử cứu chủ lực thấp máu nhất khỏi bị dồn sát thương!' }
+  ],
+  zilean: [
+    { id: 'zilean_r', kind: 'global_heal', icon: '⏳', name: 'Đảo Ngược Thời Gian (R)', cd: 105, unlockMin: 5.5, hitAll: true, singleSave: true, color: '#38BDF8', desc: 'Hồi sinh & khôi phục lượng máu khổng lồ cho đồng đội thấp máu nhất!' }
+  ],
+  renata: [
+    { id: 'renata_w', kind: 'global_heal', icon: '🧪', name: 'Cứu Cánh (W)', cd: 85, unlockMin: 3.0, hitAll: true, singleSave: true, color: '#C084FC', desc: 'Tiêm huyết thanh cứu nguy giúp chủ lực hồi sinh & lật kèo giao tranh!' }
+  ],
+  milio: [
+    { id: 'milio_r', kind: 'global_heal', icon: '🔥', name: 'Hơi Thở Sự Sống (R)', cd: 115, unlockMin: 5.5, hitAll: true, color: '#FB923C', desc: 'Giải sạch khống chế & hồi máu diện rộng cho toàn bộ đồng đội!' }
   ]
 };
 
@@ -8724,7 +8821,10 @@ function getMasteryPercent(player, champ) {
   return clamp(base + styleBonus, 52, 100);
 }
 
-const TOWER_MELTER_CHAMPS = new Set(['fiora', 'jax', 'camille', 'yorick', 'trundle', 'tryndamere', 'tristana', 'ziggs', 'gwen']);
+const TOWER_MELTER_CHAMPS = new Set([
+  'fiora', 'jax', 'camille', 'yorick', 'trundle', 'tryndamere', 'tristana', 'ziggs', 'gwen',
+  'volibear', 'nasus', 'belveth', 'diana', 'sion', 'heimerdinger'
+]);
 
 function getChampTraits(champ) {
   if (!champ) return [];
@@ -10217,13 +10317,23 @@ function castChampSkill(side, roleIdx, skillId, targetChoice = null) {
 
   if (sk.kind === 'global_heal') {
     const aliveAllies = L.units.filter(x => x.side === side && x.alive);
+    if (!aliveAllies.length) return false;
+    if (sk.singleSave) {
+      // Clutch single-carry save / immortality / revive (Kayle R, Zilean R, Renata W)
+      const targetAlly = [...aliveAllies].sort((a, b) => (a.hp / Math.max(1, a.maxHp)) - (b.hp / Math.max(1, b.maxHp)))[0];
+      const restore = Math.round((targetAlly.maxHp * 0.55 + u.lvl * 18) * mastScale);
+      targetAlly.hp = Math.min(targetAlly.maxHp, targetAlly.hp + restore);
+      L.fx.push({ type: 'beam', x1: u.x, y1: u.y, x2: targetAlly.x, y2: targetAlly.y, color: sk.color || '#FACC15', a: 1 });
+      L.fx.push({ type: 'ring', x: targetAlly.x, y: targetAlly.y, r: 6, maxR: 42, color: sk.color || '#FACC15', a: 1 });
+      addLiveLog(`${sk.icon} [${u.ch.name} • ${sk.name}] ${u.p.name} (${myTeam.short}) cứu nguy/bất tử kịp thời cho ${targetAlly.p.name} (${targetAlly.ch.name}, +${restore} máu)!`, '#4ADE80');
+      return true;
+    }
     const healAmt = Math.round((280 + u.lvl * 26 + u.itemsBuilt * 45) * mastScale);
     aliveAllies.forEach(a => {
       a.hp = Math.min(a.maxHp, a.hp + healAmt);
-      L.fx.push({ type: 'ring', x: a.x, y: a.y, r: 6, maxR: 34, color: '#22C55E', a: 1 });
+      L.fx.push({ type: 'ring', x: a.x, y: a.y, r: 6, maxR: 34, color: sk.color || '#22C55E', a: 1 });
     });
-    u.a += 0; // tracks pure utility impact
-    addLiveLog(`${sk.icon} [${u.ch.name} • ${sk.name}] ${u.p.name} (${myTeam.short}) kích hoạt hồi +${healAmt} máu cho CẢ ${aliveAllies.length} đồng đội trên toàn bản đồ!`, '#4ADE80');
+    addLiveLog(`${sk.icon} [${u.ch.name} • ${sk.name}] ${u.p.name} (${myTeam.short}) kích hoạt cứu nguy & hồi +${healAmt} máu cho CẢ ${aliveAllies.length} đồng đội!`, '#4ADE80');
     return true;
   }
 
@@ -10356,20 +10466,21 @@ function castChampSkill(side, roleIdx, skillId, targetChoice = null) {
     if (!aliveEnemies.length) return false;
 
     if (sk.hitAll) {
-      // Karthus R: hits ALL 5 alive enemy champions across the entire map!
+      // Karthus R / Mel R: hits ALL 5 alive enemy champions across the entire map!
       const rawDmg = Math.round((250 + u.lvl * 30 + u.itemsBuilt * 45) * mastScale);
+      const execThreshold = sk.execute ? 0.23 : 0.14;
       const killedNames = [];
       aliveEnemies.forEach(e => {
-        L.fx.push({ type: 'ring', x: e.x, y: e.y, r: 5, maxR: 34, color: side === 'blue' ? '#A855F7' : '#F43F5E', a: 1 });
+        L.fx.push({ type: 'ring', x: e.x, y: e.y, r: 5, maxR: 34, color: sk.color || (side === 'blue' ? '#A855F7' : '#F43F5E'), a: 1 });
         e.hp -= rawDmg;
         u.dmg += rawDmg;
-        if (e.hp <= 0 || (e.hp / Math.max(1, e.maxHp) < 0.14 && Math.random() < 0.65)) {
+        if (e.hp <= 0 || (e.hp / Math.max(1, e.maxHp) < execThreshold && Math.random() < (sk.execute ? 0.78 : 0.65))) {
           killUnit(e, u, [u], e.x, e.y);
           killedNames.push(e.p.name);
         }
       });
       const killTxt = killedNames.length ? ` 💀 KẾT LIỄU ${killedNames.join(', ')}!` : ` gây ${rawDmg} ST lên cả ${aliveEnemies.length} tướng ${oppTeam.short}!`;
-      addLiveLog(`${sk.icon} [${u.ch.name} • ${sk.name}] ${u.p.name} (${myTeam.short}) niệm chiêu toàn bản đồ —${killTxt}`, side === 'blue' ? '#FACC15' : '#E84057');
+      addLiveLog(`${sk.icon} [${u.ch.name} • ${sk.name}] ${u.p.name} (${myTeam.short}) kích hoạt chiêu toàn bản đồ —${killTxt}`, side === 'blue' ? '#FACC15' : '#E84057');
       return true;
     }
 
@@ -12429,7 +12540,7 @@ function liveMatchTick() {
         const plateMult = min < 14 ? (tier === 1 ? 0.28 : 0.10) : 1.0;
         const defMult = rOnLane.length === 0 ? 1.0 : (bBaronOn || bElderOn || bSuper > 0) ? 0.52 : 0.16;
         const orderTowerMult = (isBlueLanePush ? 1.34 : 1.0) * (adcRotateHere ? 1.24 : 1.0);
-        const bMelterMult = bOnLane.some(u => TOWER_MELTER_CHAMPS.has(u.ch.id)) ? 1.22 : 1.0;
+        const bMelterMult = bOnLane.some(u => u.ch.id === 'volibear') ? 1.28 : (bOnLane.some(u => TOWER_MELTER_CHAMPS.has(u.ch.id)) ? 1.22 : 1.0);
         const dps = (12 + min * 1.35) * atkCount * bBaronMult * (L.grubsBuff === 'blue' ? 1.25 : 1) * (L.stance === 'aggro' ? 1.12 : 1) * splitSideBoost * orderTowerMult * bMelterMult * plateMult * defMult;
         damageStructure('red', lane, dps * step, bOnLane);
         if (L.ended) return;
@@ -12443,7 +12554,7 @@ function liveMatchTick() {
         const plateMult = min < 14 ? (tier === 1 ? 0.28 : 0.10) : 1.0;
         const defMult = bOnLane.length === 0 ? 1.0 : (rBaronOn || rElderOn || rSuper > 0) ? 0.52 : isBlueLaneRoaming ? 0.48 : 0.16;
         const farmDefMult = isBlueLaneFarm ? 0.82 : 1.0;
-        const rMelterMult = rOnLane.some(u => TOWER_MELTER_CHAMPS.has(u.ch.id)) ? 1.22 : 1.0;
+        const rMelterMult = rOnLane.some(u => u.ch.id === 'volibear') ? 1.28 : (rOnLane.some(u => TOWER_MELTER_CHAMPS.has(u.ch.id)) ? 1.22 : 1.0);
         const dps = (12 + min * 1.35) * atkCount * rBaronMult * (L.grubsBuff === 'red' ? 1.25 : 1) * (L.stance === 'safe' ? 0.78 : 1) * farmDefMult * rMelterMult * plateMult * defMult;
         damageStructure('blue', lane, dps * step, rOnLane, isBlueLaneRoaming ? '(Trụ bị hở do đảo đường!)' : '');
         if (L.ended) return;
