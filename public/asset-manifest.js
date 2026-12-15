@@ -6,7 +6,7 @@
   const LT = "https://static.lolesports.com/teams/";
   const AK = "https://lolstatic-a.akamaihd.net/esports-assets/production/player/";
   const LP = "https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/";
-  const LPS = "/revision/latest/scale-to-width-down/180";
+  const LPS = "";
 
   window.DEFAULT_ASSET_MANIFEST = {
     teams: {

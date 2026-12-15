@@ -1238,6 +1238,13 @@ const AssetDB = {
       } catch (err) { resolve(); }
     });
   },
+  normalizeUrl(url) {
+    if (!url || typeof url !== 'string') return '';
+    if (url.includes('static.wikia.nocookie.net/')) {
+      return url.replace(/\/revision\/latest(?:\/scale-to-width-down\/\d+)?(?:\?.*)?$/i, '');
+    }
+    return url;
+  },
   loadAll() {
     return new Promise((resolve) => {
       if (!this.db) return resolve();
@@ -1247,8 +1254,9 @@ const AssetDB = {
       req.onsuccess = (e) => {
         const cursor = e.target.result;
         if (cursor) {
-          this.cache[cursor.key] = cursor.value;
-          this.preloadCanvasImg(cursor.key, cursor.value);
+          const cleanVal = this.normalizeUrl(cursor.value);
+          this.cache[cursor.key] = cleanVal;
+          this.preloadCanvasImg(cursor.key, cleanVal);
           cursor.continue();
         } else resolve();
       };
@@ -1258,10 +1266,10 @@ const AssetDB = {
   getManifestUrl(cat, id) {
     const bucket = ASSET_MANIFEST[cat];
     if (!bucket) return '';
-    if (bucket[id]) return bucket[id];
+    if (bucket[id]) return this.normalizeUrl(bucket[id]);
     if (cat === 'players' && id) {
       const base = String(id).replace(/_\d+$/, '').toLowerCase();
-      if (bucket[base]) return bucket[base];
+      if (bucket[base]) return this.normalizeUrl(bucket[base]);
     }
     return '';
   },
@@ -1270,17 +1278,18 @@ const AssetDB = {
   },
   get(cat, id) {
     const key = `${cat}:${id}`;
-    return this.cache[key] || this.getManifestUrl(cat, id) || '';
+    return this.normalizeUrl(this.cache[key] || this.getManifestUrl(cat, id) || '');
   },
   set(cat, id, dataUrl) {
     const key = `${cat}:${id}`;
-    this.cache[key] = dataUrl;
+    const cleanUrl = this.normalizeUrl(dataUrl);
+    this.cache[key] = cleanUrl;
     delete this.imgPending[key];
-    this.preloadCanvasImg(key, dataUrl);
+    this.preloadCanvasImg(key, cleanUrl);
     if (!this.db) return Promise.resolve();
     return new Promise((resolve) => {
       const tx = this.db.transaction('assets', 'readwrite');
-      tx.objectStore('assets').put(dataUrl, key);
+      tx.objectStore('assets').put(cleanUrl, key);
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
     });
@@ -2319,6 +2328,7 @@ let metaSubTab = 'champions';
 let metaSearch = '';
 let metaRoleFilter = 'ALL';
 let transferSubTab = 'expiring';
+let transferNewsFilter = 'all';
 let buyoutRegionFilter = 'ALL';
 let buyoutSearch = '';
 let expiringRegionFilter = 'ALL';
@@ -2492,42 +2502,76 @@ function countLegends(team) {
   return team.roster.slice(0, 5).filter(p => p.isLegend).length;
 }
 
-function createInitialPatch(seasonYear, subNum) {
+const MONTHLY_PATCH_META = {
+  1:  { month: 1,  title: 'Bản Cập Nhật Khai Mạc Mùa Giải (Tháng 1)', major: true },
+  2:  { month: 2,  title: 'Bản Cập Nhật Tháng 2 (Tiền Playoffs Split 1)', major: false },
+  3:  { month: 3,  title: 'Bản Vá First Stand Quốc Tế (Tháng 3)', major: false },
+  5:  { month: 5,  title: 'Bản Cập Nhật Khai Mạc Split 2 (Tháng 5)', major: true },
+  6:  { month: 6,  title: 'Bản Cập Nhật Tháng 6 (Tiền Playoffs Split 2)', major: false },
+  7:  { month: 7,  title: 'Bản Vá MSI Quốc Tế (Tháng 7)', major: false },
+  9:  { month: 9,  title: 'Bản Cập Nhật Khai Mạc Split 3 (Tháng 9)', major: true },
+  10: { month: 10, title: 'Bản Cập Nhật Tháng 10 (Tiền Playoffs Split 3)', major: false },
+  11: { month: 11, title: 'Bản Vá CKTG Worlds (Tháng 11)', major: true }
+};
+
+// Week start -> Patch month number (Skips Transfer Months: Tháng 4 [W13-14], Tháng 8 [W28-29], Tháng 12 [W45-47])
+const MONTHLY_PATCH_WEEKS = { 5: 2, 10: 3, 15: 5, 19: 6, 24: 7, 30: 9, 34: 10, 39: 11 };
+
+function getItemPatchPowerDelta(itId, patch = G?.patch) {
+  const st = patch?.itemStates?.[itId];
+  if (!st) return 0;
+  if (typeof st.powerDelta === 'number') return st.powerDelta;
+  if (st.status === 'rework') return 1.5;
+  if (st.status === 'new') return 1.1;
+  if (st.status === 'buff') return 0.85;
+  if (st.status === 'nerf') return -0.85;
+  return 0;
+}
+
+function createInitialPatch(seasonYear, subNum, prevPatch = null) {
   const version = `${String(seasonYear).slice(-2)}.${subNum}`;
-  const mapMeta = MAP_METAS[randInt(0, MAP_METAS.length - 1)];
+  const metaInfo = MONTHLY_PATCH_META[subNum] || { month: subNum, title: `Bản Cập Nhật Tháng ${subNum}`, major: subNum === 1 };
+  const keepPrevMeta = prevPatch?.mapMeta && !metaInfo.major && Math.random() < 0.72;
+  const mapMeta = keepPrevMeta
+    ? prevPatch.mapMeta
+    : MAP_METAS[randInt(0, MAP_METAS.length - 1)];
   const itemStates = {};
   const itemChanges = [];
   const activeVaultIds = [];
 
-  // Rotate vault items at .1
+  // Rotate vault items on Major Patches (Tháng 1, 5, 9, 11), else preserve active vault items
   const vaultItems = BASE_ITEMS.filter(i => i.vault);
-  const chosenVault = [...vaultItems].sort(() => Math.random() - 0.5).slice(0, 2);
-  chosenVault.forEach(vi => activeVaultIds.push(vi.id));
+  if (!metaInfo.major && prevPatch?.activeVaultIds?.length) {
+    prevPatch.activeVaultIds.forEach(id => activeVaultIds.push(id));
+  } else {
+    const chosenVault = [...vaultItems].sort(() => Math.random() - 0.5).slice(0, 2);
+    chosenVault.forEach(vi => activeVaultIds.push(vi.id));
+  }
 
   BASE_ITEMS.forEach(it => {
     if (it.vault && !activeVaultIds.includes(it.id)) return;
     if (it.fixed) {
-      itemStates[it.id] = { tier: 'A', status: 'same', cost: it.cost, note: '' };
+      itemStates[it.id] = { tier: 'A', status: 'same', cost: it.cost, powerDelta: 0, note: '' };
       return;
     }
     const roll = Math.random();
-    let tier = 'A', status = 'same', costDelta = 0, note = '';
+    let tier = 'A', status = 'same', costDelta = 0, powerDelta = 0, note = '';
     if (it.vault) {
-      tier = 'S'; status = 'new'; note = 'Hồi sinh theo mùa mới!';
-      itemChanges.push({ id: it.id, name: it.name, status: '★ Mới', detail: note });
-    } else if (it.reworkable && roll < 0.28) {
-      tier = 'S+'; status = 'rework'; costDelta = -100; note = 'LÀM LẠI TOÀN DIỆN: Đổi nội tại cực mạnh, xoay chuyển Meta!';
-      itemChanges.push({ id: it.id, name: it.name, status: '⚡ Làm lại', detail: note });
-    } else if (roll < 0.20) {
-      tier = 'S'; status = 'buff'; costDelta = -100; note = `Giảm giá 100G, tăng sức mạnh cơ bản.`;
-      itemChanges.push({ id: it.id, name: it.name, status: '▲ Buff', detail: note });
-    } else if (roll > 0.86) {
-      tier = 'C'; status = 'nerf'; costDelta = 150; note = `Tăng giá 150G, giảm nhẹ sát thương.`;
-      itemChanges.push({ id: it.id, name: it.name, status: '▼ Nerf', detail: note });
+      tier = 'S'; status = 'new'; powerDelta = 1.1; note = 'Hồi sinh theo bản vá (+1.1 sức mạnh giao tranh)!';
+      itemChanges.push({ id: it.id, name: it.name, status: '★ Mới', powerDelta, detail: note, affectedChamps: [] });
+    } else if (it.reworkable && roll < (metaInfo.major ? 0.28 : 0.14)) {
+      tier = 'S+'; status = 'rework'; costDelta = -100; powerDelta = 1.5; note = 'LÀM LẠI TOÀN DIỆN: -100G, +1.5 sức mạnh giao tranh, đẩy vọt nhóm tướng sở hữu!';
+      itemChanges.push({ id: it.id, name: it.name, status: '⚡ Làm lại', powerDelta, detail: note, affectedChamps: [] });
+    } else if (roll < 0.21) {
+      tier = 'S'; status = 'buff'; costDelta = -100; powerDelta = 0.85; note = 'Giảm giá 100G, +0.85 sức mạnh giao tranh & nâng Tier tướng dùng trang bị này.';
+      itemChanges.push({ id: it.id, name: it.name, status: '▲ Buff', powerDelta, detail: note, affectedChamps: [] });
+    } else if (roll > 0.84) {
+      tier = 'C'; status = 'nerf'; costDelta = 150; powerDelta = -0.85; note = 'Tăng giá 150G, -0.85 sức mạnh giao tranh & kéo giảm Tier tướng phụ thuộc.';
+      itemChanges.push({ id: it.id, name: it.name, status: '▼ Nerf', powerDelta, detail: note, affectedChamps: [] });
     } else {
       tier = Math.random() > 0.5 ? 'A' : 'B';
     }
-    itemStates[it.id] = { tier, status, cost: it.cost + costDelta, note };
+    itemStates[it.id] = { tier, status, cost: it.cost + costDelta, powerDelta, note };
   });
 
   // Champion tiers with Ripple Effect from items & map meta
@@ -2538,22 +2582,34 @@ function createInitialPatch(seasonYear, subNum) {
     if (mapMeta.favor.includes(c.style)) score += 2;
     if (mapMeta.disfavor.includes(c.style)) score -= 2;
     // Ripple effect from linked items
+    let itemRipple = 0;
     c.items.forEach(itId => {
       const st = itemStates[itId];
       if (!st) return;
-      if (st.status === 'rework') score += 3;
-      else if (st.status === 'buff') score += 1.5;
-      else if (st.status === 'nerf') score -= 1.5;
+      if (st.status === 'rework') itemRipple += 3;
+      else if (st.status === 'new') itemRipple += 2;
+      else if (st.status === 'buff') itemRipple += 1.5;
+      else if (st.status === 'nerf') itemRipple -= 1.5;
+      const chgRow = itemChanges.find(ic => ic.id === itId);
+      if (chgRow && chgRow.affectedChamps.length < 5) chgRow.affectedChamps.push(c.name);
     });
+    score += itemRipple;
     const r = Math.random();
     let change = '—';
     if (r < 0.16) { score += 2; change = '▲'; }
     else if (r > 0.84) { score -= 2; change = '▼'; }
 
     const tier = score >= 4 ? 'S+' : score >= 2 ? 'S' : score >= 0 ? 'A' : score >= -1.5 ? 'B' : 'C';
-    champStates[c.id] = { tier, change };
-    if (change !== '—' || tier === 'S+') {
-      champChanges.push({ id: c.id, name: c.name, role: c.role, tier, change: change === '—' ? '🔥 Hưởng lợi Trang bị' : change === '▲' ? '▲ Buff trực tiếp' : '▼ Nerf trực tiếp' });
+    champStates[c.id] = { tier, change, itemRipple };
+    if (change !== '—' || tier === 'S+' || Math.abs(itemRipple) >= 2.5) {
+      const reason = change === '▲'
+        ? '▲ Buff trực tiếp'
+        : change === '▼'
+          ? '▼ Nerf trực tiếp'
+          : itemRipple >= 1.5
+            ? '🔥 Hưởng lợi mạnh từ Trang bị Buff/Rework'
+            : '🧊 Bị giảm sức mạnh do Trang bị cốt lõi bị Nerf';
+      champChanges.push({ id: c.id, name: c.name, role: c.role, tier, change: reason });
     }
   });
 
@@ -2564,16 +2620,20 @@ function createInitialPatch(seasonYear, subNum) {
     let status = 'same', bonus = 0, note = 'Ổn định';
     if (sp.id !== 'flash' && sp.id !== 'smite') {
       const r = Math.random();
-      if (r < 0.3) { status = 'buff'; bonus = 4; note = 'Tăng hiệu quả & giảm hồi chiêu.'; spellChanges.push({ id: sp.id, name: sp.name, status: '▲ Buff', note }); }
-      else if (r > 0.75) { status = 'nerf'; bonus = -3; note = 'Tăng thời gian hồi chiêu.'; spellChanges.push({ id: sp.id, name: sp.name, status: '▼ Nerf', note }); }
+      if (r < 0.28) { status = 'buff'; bonus = 4; note = 'Tăng hiệu quả & giảm hồi chiêu.'; spellChanges.push({ id: sp.id, name: sp.name, status: '▲ Buff', note }); }
+      else if (r > 0.76) { status = 'nerf'; bonus = -3; note = 'Tăng thời gian hồi chiêu.'; spellChanges.push({ id: sp.id, name: sp.name, status: '▼ Nerf', note }); }
     }
     spellStates[sp.id] = { status, bonus, note };
   });
 
   return {
-    version, mapMeta, itemStates, champStates, spellStates,
-    itemChanges: itemChanges.slice(0, 8),
-    champChanges: champChanges.slice(0, 10),
+    version,
+    month: metaInfo.month,
+    title: metaInfo.title,
+    isMajor: !!metaInfo.major,
+    mapMeta, itemStates, champStates, spellStates,
+    itemChanges: itemChanges.slice(0, 10),
+    champChanges: champChanges.slice(0, 12),
     spellChanges,
     activeVaultIds
   };
@@ -2584,12 +2644,24 @@ function calcMetaFit(team, patch) {
   team.roster.slice(0, 5).forEach(p => {
     if (patch.mapMeta.favor.includes(p.primaryStyle)) score += 6;
     else if (patch.mapMeta.disfavor.includes(p.primaryStyle)) score -= 5;
-    // Check if player has high-tier meta champs in pool
+    // Check if player has high-tier meta champs in pool + core item buff/nerf ripple!
+    let itemFitDelta = 0;
+    let poolChecked = 0;
     const hasMetaChamp = Object.keys(p.pool).some(cid => {
+      const gr = p.pool[cid];
+      const isStrong = gr === 'A' || gr === 'S' || gr === 'S+';
+      if (isStrong && poolChecked < 4) {
+        const ch = BASE_CHAMPIONS.find(c => c.id === cid);
+        if (ch && Array.isArray(ch.items)) {
+          ch.items.forEach(itId => { itemFitDelta += getItemPatchPowerDelta(itId, patch) * 0.35; });
+          poolChecked++;
+        }
+      }
       const t = patch.champStates[cid]?.tier;
-      return (t === 'S+' || t === 'S') && (p.pool[cid] === 'A' || p.pool[cid] === 'S' || p.pool[cid] === 'S+');
+      return (t === 'S+' || t === 'S') && isStrong;
     });
     if (hasMetaChamp) score += 3;
+    score += clamp(itemFitDelta, -2.5, 2.5);
   });
   // Meta Analyst coach mitigates Meta Shock
   const metaCoach = team.coaches?.meta;
@@ -2877,6 +2949,7 @@ function ensureSaveIntegrity() {
   (G.freeAgents || []).forEach((p, idx) => initPlayerFields(p, true, idx));
   (G.legendsPool || []).forEach((p, idx) => initPlayerFields(p, true, idx));
   (G.academyProspects || []).forEach((p, idx) => initPlayerFields(p, true, idx));
+  if (!Array.isArray(G.transferHistory)) G.transferHistory = [];
 }
 
 function loadGame() {
@@ -5362,9 +5435,519 @@ function awardSplitMvp(splitName) {
   toast(`🏅 MVP ${splitName} (${G.playerRegion}): ${top.p.name} (${top.t.short})! ${gainStr ? `[${gainStr}]` : ''}`, '#FACC15');
 }
 
+// ============================================================================
+// LOGICAL AI TRANSFER MARKET ENGINE (STOVE LEAGUE & MID-SEASON WINDOWS)
+// ============================================================================
+const REGIONAL_ROOKIE_POOL = {
+  LCK: ['Siwoo', 'Zinie', 'Hype', 'Calix', 'Daystar', 'Vincenzo', 'Sharvel', 'HamBak', 'Guwon', 'Rooster', 'Cloud', 'Poby', 'Loki', 'Baut', 'Casting', 'Duro', 'Way', 'Kabbie', 'Reaper', 'Dal'],
+  LPL: ['Parukia', 'Starry', 'Moyan', 'Feather', 'JiaQi', 'Jwei', 'Milky', 'Heng', 'Naiyou', 'Leave', 'Xiaoxu', 'ShanksX', 'CremeX', 'Tangyuan', 'Solokill', 'AkiX', 'Niket', 'Vampire', 'BurdolX', 'Assum'],
+  LEC: ['NaakNako', 'SkewMond', 'Parus', 'Thayger', 'Jopa', 'Lyncas', 'Czajek', 'Stend', 'Kamiloo', 'Daglas', 'RKR', 'Czekolad', 'Exakick', 'Zoelys', 'Fresskowy', 'Isma', 'Carlsen', 'Keduii'],
+  LCS: ['Gryffinn', 'Zamudo', 'Yukino', 'DarkWings', 'Tomo', 'Zyko', 'Sheiden', 'Srtty', 'Toasty', 'Meech', 'eXyu', 'ScaryJerry', 'Chime', 'ZeyzalX', 'Kenvi', 'Bradley'],
+  LCP: ['Hizto', 'Puddin', 'Aress', 'Dire', 'Slowz', 'Kratos', 'Egoist', 'Taki', 'Hiro', 'Wako', 'JunJiaX', 'BettyX', 'YutaponX', 'EviX', 'Foce', 'SiuLoong', 'KatiX', 'HasmedX'],
+  CBLOL: ['Disamis', 'Grevthar', 'Aegis', 'Guigo', 'SuperCleber', 'Kaze', 'Micao', 'TitaNX', 'Makes', 'Fuuu', 'WizerX', 'Netuno', 'RedBert', 'Frosty', 'CarioK', 'JojoX']
+};
+
+function logTransferEvent(ev) {
+  if (!G) return;
+  if (!Array.isArray(G.transferHistory)) G.transferHistory = [];
+  G.transferHistory.unshift({
+    id: 'tr_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
+    season: G.season,
+    week: G.week,
+    kind: ev.kind || 'signing', // blockbuster | buyout | signing | resign | promote | retire | release
+    playerName: ev.playerName || 'Unknown',
+    role: ev.role || 'MID',
+    ovr: ev.ovr || 78,
+    fromTeam: ev.fromTeam || '',
+    toTeam: ev.toTeam || '',
+    region: ev.region || '',
+    fee: ev.fee || 0,
+    note: ev.note || ''
+  });
+  if (G.transferHistory.length > 150) G.transferHistory = G.transferHistory.slice(0, 150);
+}
+
+function makeRegionalRookie(role, region, baseOvr) {
+  const usedNames = new Set();
+  (G?.teams || []).forEach(t => (t.roster || []).forEach(p => usedNames.add(p.name.toLowerCase())));
+  (G?.freeAgents || []).forEach(p => usedNames.add(p.name.toLowerCase()));
+  const pool = REGIONAL_ROOKIE_POOL[region] || REGIONAL_ROOKIE_POOL.LCK;
+  let picked = pool.find(n => !usedNames.has(n.toLowerCase()));
+  if (!picked) {
+    const base = pool[randInt(0, pool.length - 1)];
+    picked = `${base}${randInt(2, 99)}`;
+  }
+  const rookieOvr = clamp(baseOvr, 68, 82);
+  const p = makePlayer(picked, role, region, rookieOvr, {
+    age: randInt(17, 19),
+    contractYears: 3,
+    seasonYear: (G?.season || 2026) + (G?.week >= 45 ? 1 : 0)
+  });
+  p.pot = clamp(rookieOvr + randInt(5, 13), rookieOvr + 3, 94);
+  return p;
+}
+
+function countTeamStarterImports(team, ignorePlayerId = null) {
+  return (team.roster || []).slice(0, 5).filter(p =>
+    p && p.id !== ignorePlayerId && p.originRegion && p.originRegion !== team.region
+  ).length;
+}
+
+function canTeamStartPlayerImportRule(team, candidate, replacingPlayer = null) {
+  if (!candidate || !candidate.originRegion || candidate.originRegion === team.region) return true;
+  const curImports = countTeamStarterImports(team, replacingPlayer?.id || null);
+  return curImports < 2; // Official Riot 2-Import Rule
+}
+
+function scoreTransferCandidateForTeam(team, candidate, strategy = 'balanced') {
+  const isDomestic = !candidate.originRegion || candidate.originRegion === team.region;
+  let score = candidate.ovr * 2.1 + Math.max(0, (candidate.pot || candidate.ovr) - candidate.ovr) * (strategy === 'rebuild' ? 1.5 : 0.75);
+  // Age curve preference: contenders want peak/proven stars, rebuilders love youth
+  if (strategy === 'rebuild') {
+    if (candidate.age <= 20) score += 10;
+    else if (candidate.age >= 27) score -= 12;
+  } else if (strategy === 'contender') {
+    if (candidate.age >= 21 && candidate.age <= 26) score += 4;
+    if (candidate.age >= 29) score -= 5;
+  }
+  // Regional culture & language synergy (realistic LCK domestic focus, LPL LCK-import appeal, etc.)
+  if (isDomestic) {
+    score += team.region === 'LCK' ? 16 : team.region === 'LPL' ? 9 : 6;
+  } else {
+    if (team.region === 'LCK') score -= 22; // LCK clubs almost exclusively build Korean rosters
+    else if (team.region === 'LPL' && candidate.originRegion === 'LCK' && candidate.ovr >= 84) score += 5;
+    else if (['LEC', 'LCS', 'CBLOL', 'LCP'].includes(team.region) && ['LCK', 'LPL', 'LEC'].includes(candidate.originRegion) && candidate.ovr >= 82) score += 3;
+    else score -= 4;
+  }
+  return score;
+}
+
+function normalizeTeamRosterOrder(team) {
+  if (!team || !Array.isArray(team.roster)) return;
+  const starters = [];
+  const used = new Set();
+  ROLES.forEach(role => {
+    const roleMatches = team.roster.filter(p => p && p.role === role && !used.has(p.id));
+    if (roleMatches.length) {
+      // Pick strongest starter for each role (slight youth/potential tiebreak)
+      roleMatches.sort((a, b) => (b.ovr + (b.pot || b.ovr) * 0.12) - (a.ovr + (a.pot || a.ovr) * 0.12));
+      starters.push(roleMatches[0]);
+      used.add(roleMatches[0].id);
+    }
+  });
+  const bench = team.roster.filter(p => p && !used.has(p.id)).sort((a, b) => b.ovr - a.ovr).slice(0, 5);
+  team.roster = [...starters, ...bench];
+  team.ovr = calcTeamOvr(team);
+}
+
+function evaluateAiTeamStrategies() {
+  const playerTeamId = G.playerTeamId;
+  const wd = G.intlBrackets?.WORLDS;
+  const worldsSet = new Set();
+  if (wd) {
+    (wd.swiss || []).forEach(x => { if (x?.teamId) worldsSet.add(x.teamId); });
+    const pi = Array.isArray(wd.playIn) ? wd.playIn : (wd.playIn ? [wd.playIn] : []);
+    pi.forEach(s => { if (s?.a) worldsSet.add(s.a); if (s?.b) worldsSet.add(s.b); });
+  }
+
+  REGIONS.forEach(r => {
+    const st = getSortedRegionStandings(r.id, 3);
+    const br = G.playoffs?.[3]?.[r.id];
+    const total = Math.max(1, st.length);
+    G.teams.filter(t => t.region === r.id && t.id !== playerTeamId).forEach(t => {
+      const rankIdx = st.findIndex(x => x.teamId === t.id);
+      const rank = rankIdx >= 0 ? rankIdx + 1 : Math.ceil(total / 2);
+      const isTopFinisher = br?.champion === t.id || br?.runnerUp === t.id || worldsSet.has(t.id) || rank <= 3;
+      const isBottom = rank > Math.ceil(total * 0.68) && !worldsSet.has(t.id);
+      t.offseasonStrategy = isTopFinisher ? 'contender' : isBottom ? 'rebuild' : 'balanced';
+      t.offseasonChanges = 0;
+
+      // Replenish AI club finances realistically for the upcoming Stove League
+      const prizeIncome = (wd?.champion === t.id ? 2600000 : worldsSet.has(t.id) ? 950000 : br?.champion === t.id ? 700000 : isTopFinisher ? 520000 : isBottom ? 280000 : 400000);
+      const salCost = Math.round(t.roster.reduce((s, p) => s + (p.salary || 180000), 0) * 0.42);
+      t.budget = clamp((t.budget || 1200000) + prizeIncome + Math.round((t.fame || 50) * 3200) - salCost, 380000, 9500000);
+    });
+  });
+}
+
+function fillAiTeamRoleLogically(team, role, opts = {}) {
+  const strategy = team.offseasonStrategy || 'balanced';
+  const nextSeasonEnd = G.season + (G.week >= 45 ? 2 : 1);
+  // 1. Check existing bench sub of the same role first
+  const benchSubs = team.roster.slice(5).filter(p => p.role === role && canTeamStartPlayerImportRule(team, p));
+  if (benchSubs.length) {
+    benchSubs.sort((a, b) => (b.ovr + (b.pot || b.ovr) * 0.25) - (a.ovr + (a.pot || a.ovr) * 0.25));
+    const bestSub = benchSubs[0];
+    if (bestSub.ovr >= Math.max(73, (team.ovr || 78) - 6) || (strategy === 'rebuild' && bestSub.age <= 21 && (bestSub.pot || 80) >= 82)) {
+      normalizeTeamRosterOrder(team);
+      logTransferEvent({
+        kind: 'promote',
+        playerName: bestSub.name,
+        role: bestSub.role,
+        ovr: bestSub.ovr,
+        fromTeam: `${team.short} Dự bị`,
+        toTeam: team.short,
+        region: team.region,
+        note: `Đôn từ đội dự bị lên đội hình chính ${team.short}`
+      });
+      team.offseasonChanges = (team.offseasonChanges || 0) + 1;
+      return bestSub;
+    }
+  }
+
+  // 2. Hunt best legal affordable Free Agent of the needed role
+  const budgetCap = (team.budget || 800000) + (opts.cashAvailable || 0);
+  const candidates = (G.freeAgents || [])
+    .map((p, idx) => ({ p, idx, fee: Math.round(p.ovr * p.ovr * 42) }))
+    .filter(x => x.p.role === role && x.fee <= budgetCap * 0.85 && canTeamStartPlayerImportRule(team, x.p));
+
+  if (candidates.length) {
+    candidates.sort((a, b) => scoreTransferCandidateForTeam(team, b.p, strategy) - scoreTransferCandidateForTeam(team, a.p, strategy));
+    const pick = candidates[0];
+    const minAcceptOvr = opts.requireStrong ? Math.max(76, (team.ovr || 78) - 4) : 68;
+    if (pick.p.ovr >= minAcceptOvr) {
+      G.freeAgents.splice(pick.idx, 1);
+      const prevShort = pick.p.prevTeamShort || 'Tự Do';
+      const yrs = pick.p.ovr >= 85 ? randInt(2, 3) : 2;
+      pick.p.contractYears = yrs;
+      pick.p.contractEndSeason = G.season + (G.week >= 45 ? yrs : Math.max(1, yrs - 1));
+      delete pick.p.prevTeamShort;
+      team.budget = Math.max(150000, (team.budget || 800000) - pick.fee);
+      team.roster.push(pick.p);
+      normalizeTeamRosterOrder(team);
+      team.offseasonChanges = (team.offseasonChanges || 0) + 1;
+      logTransferEvent({
+        kind: pick.p.ovr >= 86 ? 'blockbuster' : 'signing',
+        playerName: pick.p.name,
+        role: pick.p.role,
+        ovr: pick.p.ovr,
+        fromTeam: prevShort,
+        toTeam: team.short,
+        region: team.region,
+        fee: pick.fee,
+        note: opts.isReplacement
+          ? `${team.short} lập tức ký ${pick.p.name} thay thế vị trí vừa bán`
+          : `${team.short} chiêu mộ ${pick.p.name} (${yrs} mùa) cho vị trí ${role}`
+      });
+      return pick.p;
+    }
+  }
+
+  // 3. Fallback: Promote a realistic regionally-named Academy Rookie
+  const rookieBase = clamp((team.ovr || 78) - randInt(3, 6), 70, 81);
+  const rookie = makeRegionalRookie(role, team.region, rookieBase);
+  rookie.contractEndSeason = nextSeasonEnd + 1;
+  team.roster.push(rookie);
+  normalizeTeamRosterOrder(team);
+  team.offseasonChanges = (team.offseasonChanges || 0) + 1;
+  logTransferEvent({
+    kind: 'promote',
+    playerName: rookie.name,
+    role: rookie.role,
+    ovr: rookie.ovr,
+    fromTeam: `Học Viện ${team.short}`,
+    toTeam: team.short,
+    region: team.region,
+    note: `Tân binh trẻ ${rookie.age}t (POT ${rookie.pot}) được đôn lên đội 1`
+  });
+  return rookie;
+}
+
+function runAiTransferWave(phase = 'offseason_w2') {
+  if (!G || !G.teams) return [];
+  const playerTeamId = G.playerTeamId;
+  const aiTeams = G.teams.filter(t => t.id !== playerTeamId);
+  const waveHeadline = [];
+
+  // Sort AI teams by prestige & budget so Contenders negotiate first
+  const orderedTeams = [...aiTeams].sort((a, b) => {
+    const sRank = { contender: 3, balanced: 2, rebuild: 1 };
+    return (sRank[b.offseasonStrategy || 'balanced'] - sRank[a.offseasonStrategy || 'balanced'])
+      || ((b.budget || 0) - (a.budget || 0))
+      || (calcTeamOvr(b) - calcTeamOvr(a));
+  });
+
+  if (phase === 'midseason') {
+    // Mid-season (W13->14 & W28->29): 3–5 struggling AI clubs make targeted 1-role upgrades from Free Agents
+    const candidates = [...aiTeams].sort((a, b) => calcTeamOvr(a) - calcTeamOvr(b)).slice(0, 14).sort(() => Math.random() - 0.5);
+    let deals = 0;
+    for (const t of candidates) {
+      if (deals >= 4) break;
+      normalizeTeamRosterOrder(t);
+      const starters = t.roster.slice(0, 5);
+      const weakest = [...starters].sort((a, b) => a.ovr - b.ovr)[0];
+      if (!weakest) continue;
+      const faPool = G.freeAgents
+        .map((p, idx) => ({ p, idx, fee: Math.round(p.ovr * p.ovr * 42) }))
+        .filter(x => x.p.role === weakest.role && x.p.ovr >= weakest.ovr + 2 && x.fee <= (t.budget || 500000) * 0.72 && canTeamStartPlayerImportRule(t, x.p, weakest));
+      if (!faPool.length) continue;
+      faPool.sort((a, b) => scoreTransferCandidateForTeam(t, b.p, 'balanced') - scoreTransferCandidateForTeam(t, a.p, 'balanced'));
+      const best = faPool[0];
+      G.freeAgents.splice(best.idx, 1);
+      const prevShort = best.p.prevTeamShort || 'Tự Do';
+      best.p.contractYears = 2;
+      best.p.contractEndSeason = G.season + 1;
+      delete best.p.prevTeamShort;
+      t.budget = Math.max(150000, (t.budget || 600000) - best.fee);
+      t.roster.push(best.p);
+      normalizeTeamRosterOrder(t);
+      t.synergy = clamp((t.synergy || 72) - 4, 45, 96);
+      deals++;
+      const msg = `${t.short} ký ${best.p.name} (${best.p.role} ${best.p.ovr})`;
+      waveHeadline.push(msg);
+      logTransferEvent({
+        kind: best.p.ovr >= 86 ? 'blockbuster' : 'signing',
+        playerName: best.p.name,
+        role: best.p.role,
+        ovr: best.p.ovr,
+        fromTeam: prevShort,
+        toTeam: t.short,
+        region: t.region,
+        fee: best.fee,
+        note: `Bổ sung giữa mùa thay ${weakest.name} (${weakest.ovr})`
+      });
+    }
+    return waveHeadline;
+  }
+
+  // OFF-SEASON WAVE 1 (W45): ~25% of clubs with open holes promote subs or sign 1 urgent target (leaves top FAs for Player!)
+  if (phase === 'offseason_w1') {
+    const sample = orderedTeams.filter(() => Math.random() < 0.28);
+    sample.forEach(t => {
+      const missingRole = ROLES.find(r => !t.roster.some(p => p.role === r));
+      if (missingRole) {
+        const signed = fillAiTeamRoleLogically(t, missingRole, { requireStrong: true });
+        if (signed && signed.ovr >= 84) waveHeadline.push(`${signed.name} → ${t.short}`);
+      }
+    });
+    return waveHeadline;
+  }
+
+  // OFF-SEASON WAVE 2 (W45 -> W46): Main Stove League!
+  // Step A: Fill 70% of remaining vacant starter slots from real Free Agents & Bench
+  if (phase === 'offseason_w2') {
+    orderedTeams.forEach(t => {
+      ROLES.forEach(role => {
+        if (!t.roster.some(p => p.role === role) && Math.random() < 0.72) {
+          const signed = fillAiTeamRoleLogically(t, role);
+          if (signed && signed.ovr >= 85) waveHeadline.push(`${signed.name} (${signed.role} ${signed.ovr}) → ${t.short}`);
+        }
+      });
+    });
+
+    // Step B: Contenders & Balanced teams upgrade clear Weak Links from top Free Agents!
+    orderedTeams.filter(t => t.offseasonStrategy !== 'rebuild').forEach(t => {
+      if (t.roster.length < 5) return;
+      normalizeTeamRosterOrder(t);
+      const starters = t.roster.slice(0, 5);
+      const avgOvr = starters.reduce((s, p) => s + p.ovr, 0) / 5;
+      const weakest = [...starters].sort((a, b) => a.ovr - b.ovr)[0];
+      if (!weakest || weakest.ovr >= avgOvr - 1) return;
+      const faPool = G.freeAgents
+        .map((p, idx) => ({ p, idx, fee: Math.round(p.ovr * p.ovr * 42) }))
+        .filter(x => x.p.role === weakest.role && x.p.ovr >= weakest.ovr + 3 && x.fee <= (t.budget || 600000) * 0.72 && canTeamStartPlayerImportRule(t, x.p, weakest));
+      if (!faPool.length) return;
+      faPool.sort((a, b) => scoreTransferCandidateForTeam(t, b.p, t.offseasonStrategy) - scoreTransferCandidateForTeam(t, a.p, t.offseasonStrategy));
+      const best = faPool[0];
+      G.freeAgents.splice(best.idx, 1);
+      const prevShort = best.p.prevTeamShort || 'Tự Do';
+      const yrs = best.p.ovr >= 86 ? randInt(2, 3) : 2;
+      best.p.contractYears = yrs;
+      best.p.contractEndSeason = G.season + yrs;
+      delete best.p.prevTeamShort;
+      t.budget = Math.max(150000, (t.budget || 600000) - best.fee);
+      t.roster.push(best.p);
+      // Release displaced older starter into Free Agency if bench is crowded
+      if (t.roster.length > 7) {
+        const wIdx = t.roster.findIndex(x => x.id === weakest.id);
+        if (wIdx >= 0) {
+          const dropped = t.roster.splice(wIdx, 1)[0];
+          dropped.contractEndSeason = 0;
+          dropped.contractYears = 0;
+          dropped.prevTeamShort = t.short;
+          G.freeAgents.push(dropped);
+        }
+      }
+      normalizeTeamRosterOrder(t);
+      t.offseasonChanges = (t.offseasonChanges || 0) + 1;
+      if (best.p.ovr >= 85) waveHeadline.push(`${best.p.name} (${best.p.role} ${best.p.ovr}) → ${t.short}`);
+      logTransferEvent({
+        kind: best.p.ovr >= 86 ? 'blockbuster' : 'signing',
+        playerName: best.p.name,
+        role: best.p.role,
+        ovr: best.p.ovr,
+        fromTeam: prevShort,
+        toTeam: t.short,
+        region: t.region,
+        fee: best.fee,
+        note: `Nâng cấp vị trí yếu nhất (thay ${weakest.name} ${weakest.ovr})`
+      });
+    });
+
+    // Step C: 2–5 Realistic Club-to-Club Buyouts (Rich Contenders poaching stars from Rebuilding/Bottom teams!)
+    const buyers = orderedTeams.filter(t => t.offseasonStrategy === 'contender' && (t.budget || 0) >= 1400000).sort(() => Math.random() - 0.5);
+    const sellers = aiTeams.filter(t => t.offseasonStrategy === 'rebuild');
+    let buyouts = 0;
+    for (const buyer of buyers) {
+      if (buyouts >= 4) break;
+      normalizeTeamRosterOrder(buyer);
+      const bStarters = buyer.roster.slice(0, 5);
+      if (bStarters.length < 5) continue;
+      const weakSlot = [...bStarters].sort((a, b) => a.ovr - b.ovr)[0];
+      if (!weakSlot) continue;
+      let bestDeal = null;
+      for (const seller of sellers) {
+        if (seller.id === buyer.id) continue;
+        // Prefer same-region poaching or LPL poaching LCK star
+        const regionOk = seller.region === buyer.region
+          || (buyer.region === 'LPL' && seller.region === 'LCK')
+          || (['LCS', 'LEC', 'CBLOL', 'LCP'].includes(buyer.region) && ['LCK', 'LEC', 'LCS'].includes(seller.region));
+        if (!regionOk) continue;
+        const target = seller.roster.slice(0, 5).find(p =>
+          p.role === weakSlot.role
+          && p.ovr >= weakSlot.ovr + 4
+          && p.ovr >= 82
+          && canTeamStartPlayerImportRule(buyer, p, weakSlot)
+        );
+        if (!target) continue;
+        const fee = Math.round(target.ovr * target.ovr * 95);
+        if (fee > buyer.budget * 0.68) continue;
+        const sc = scoreTransferCandidateForTeam(buyer, target, 'contender');
+        if (!bestDeal || sc > bestDeal.sc) bestDeal = { seller, target, fee, sc };
+      }
+      if (bestDeal) {
+        const { seller, target, fee } = bestDeal;
+        const tIdx = seller.roster.findIndex(x => x.id === target.id);
+        if (tIdx >= 0) {
+          seller.roster.splice(tIdx, 1);
+          buyer.budget -= fee;
+          seller.budget = (seller.budget || 500000) + fee;
+          target.contractYears = 3;
+          target.contractEndSeason = G.season + 3;
+          buyer.roster.push(target);
+          normalizeTeamRosterOrder(buyer);
+          buyer.offseasonChanges = (buyer.offseasonChanges || 0) + 1;
+          // Seller logically replaces sold star using buyout cash or youth sub
+          fillAiTeamRoleLogically(seller, target.role, { isReplacement: true, cashAvailable: fee });
+          buyouts++;
+          const hl = `💰 ${buyer.short} mua đứt ${target.name} (${target.role} ${target.ovr}) từ ${seller.short} (${fmtMoney(fee)})`;
+          waveHeadline.push(hl);
+          logTransferEvent({
+            kind: target.ovr >= 86 ? 'blockbuster' : 'buyout',
+            playerName: target.name,
+            role: target.role,
+            ovr: target.ovr,
+            fromTeam: seller.short,
+            toTeam: buyer.short,
+            region: buyer.region,
+            fee,
+            note: `Bom tấn mua đứt giữa 2 CLB (${seller.short} → ${buyer.short})`
+          });
+        }
+      }
+    }
+    G.freeAgents.sort((a, b) => b.ovr - a.ovr);
+    return waveHeadline;
+  }
+
+  // OFF-SEASON WAVE 3 / DEADLINE FINALIZATION (W46 -> W47): Every AI club locks in complete logical 5-man roster + synergy update!
+  if (phase === 'offseason_final') {
+    orderedTeams.forEach(t => {
+      ROLES.forEach(role => {
+        if (!t.roster.some(p => p.role === role)) {
+          fillAiTeamRoleLogically(t, role);
+        }
+      });
+      // Ensure healthy bench (1-2 young subs) without bloating
+      normalizeTeamRosterOrder(t);
+      const changes = t.offseasonChanges || 0;
+      if (changes === 0) t.synergy = clamp((t.synergy || 75) + 4, 50, 96);
+      else if (changes === 1) t.synergy = clamp((t.synergy || 75) - 3, 50, 94);
+      else if (changes === 2) t.synergy = clamp((t.synergy || 75) - 7, 48, 92);
+      else t.synergy = clamp((t.synergy || 75) - 12, 44, 88);
+      t.ovr = calcTeamOvr(t);
+    });
+    // Trim excess low-OVR Free Agents so market stays crisp
+    G.freeAgents.sort((a, b) => b.ovr - a.ovr);
+    if (G.freeAgents.length > 52) G.freeAgents = G.freeAgents.slice(0, 52);
+    return waveHeadline;
+  }
+  return waveHeadline;
+}
+
+function applyOffseasonPlayerAgingAndProgression(playerTeam) {
+  const progressPlayer = (p) => {
+    p.age = (p.age || 21) + 1;
+    p.mvpPoints = 0;
+    p.seasonStatGain = 0;
+    p.seasonStats = { games: 0, wins: 0, k: 0, d: 0, a: 0 };
+    if (p.age >= 20) p.rookieNerves = false;
+    if (p.isLegend) return; // Legends maintain prime stats during legend contract
+
+    // Natural career curve: young talents grow toward POT, veterans gradually decline in raw mechanics
+    const keys = ['mec', 'lan', 'mac', 'tf', 'men'];
+    if (p.age <= 21 && p.ovr < (p.pot || 85)) {
+      const gap = (p.pot || 85) - p.ovr;
+      const bumps = gap >= 6 ? 3 : gap >= 3 ? 2 : 1;
+      for (let i = 0; i < bumps; i++) {
+        const k = keys[randInt(0, keys.length - 1)];
+        p.stats[k] = clamp(p.stats[k] + 1, 60, Math.min(99, p.pot || 95));
+      }
+      p.ovr = calcPlayerOvr(p);
+      p.salary = Math.round(p.ovr * p.ovr * 38);
+    } else if (p.age >= 27) {
+      const dropChance = p.age >= 30 ? 0.85 : p.age >= 28 ? 0.65 : 0.45;
+      if (Math.random() < dropChance) {
+        const physKeys = ['mec', 'lan', 'tf'];
+        const drops = p.age >= 30 ? 2 : 1;
+        for (let i = 0; i < drops; i++) {
+          const k = physKeys[randInt(0, physKeys.length - 1)];
+          p.stats[k] = clamp(p.stats[k] - 1, 62, 99);
+        }
+        // Veterans retain or slightly improve macro/mental wisdom
+        if (Math.random() < 0.35) p.stats.mac = clamp(p.stats.mac + 1, 62, 98);
+        p.ovr = calcPlayerOvr(p);
+        p.salary = Math.round(p.ovr * p.ovr * 38);
+      }
+    }
+  };
+
+  G.teams.forEach(t => {
+    t.roster.forEach(p => {
+      progressPlayer(p);
+      if (p.isLegend && G.legendMode === 'prime3' && t.id === playerTeam.id) {
+        p.legendSeasonsLeft--;
+        if (p.legendSeasonsLeft <= 0) {
+          toast(`Huyền thoại ${p.name} đã giải nghệ sau 3 mùa đỉnh cao!`, '#C8AA6E');
+        }
+      }
+    });
+    t.ovr = calcTeamOvr(t);
+  });
+
+  // Also age Free Agents & retire aging unemployed veterans (33+)
+  G.freeAgents = (G.freeAgents || []).filter(p => {
+    progressPlayer(p);
+    if (p.age >= 33 && !p.isLegend) {
+      logTransferEvent({
+        kind: 'retire',
+        playerName: p.name,
+        role: p.role,
+        ovr: p.ovr,
+        fromTeam: p.prevTeamShort || 'Tự Do',
+        toTeam: 'Giải Nghệ',
+        region: p.originRegion || '',
+        note: `Chính thức treo chuột ở tuổi ${p.age}`
+      });
+      return false;
+    }
+    return true;
+  });
+}
+
 function processEndOfSeasonAwardsAndContracts() {
   const playerTeam = getPlayerTeam();
-  // 1. Crown Global Season MVP (across all 50 teams) & Regional MVP
+  // 1. Crown Global Season MVP (across all 50+ teams)
   const allEntries = [];
   G.teams.forEach(t => t.roster.slice(0, 5).forEach(p => allEntries.push({ p, t })));
   allEntries.sort((a, b) => (b.p.mvpPoints || 0) - (a.p.mvpPoints || 0) || b.p.ovr - a.p.ovr);
@@ -5393,55 +5976,129 @@ function processEndOfSeasonAwardsAndContracts() {
     });
   }
 
-  // 2. AI Clubs Contract Expiration -> Expiring Stars hit the Free Agent Market for Off-Season W40-44!
-  let releasedStars = [];
+  // 2. Evaluate EVERY AI Club's Season Tier (Contender / Balanced / Rebuild) & Financial Health
+  evaluateAiTeamStrategies();
+
+  // 3. Logical AI Retirements, Franchise Re-Signings, Weak-Link Cuts & Star Free Agency!
+  const releasedStars = [];
+  const retiredList = [];
+  const resignedStars = [];
+
   G.teams.forEach(t => {
     if (t.id === playerTeam.id) return;
+    const strategy = t.offseasonStrategy || 'balanced';
+    const starters = t.roster.slice(0, 5);
+    const teamAvgOvr = starters.length ? starters.reduce((s, p) => s + p.ovr, 0) / starters.length : (t.ovr || 78);
+    const top2Ids = new Set([...starters].sort((a, b) => b.ovr - a.ovr).slice(0, 2).map(p => p.id));
+
     const kept = [];
     t.roster.forEach((p, idx) => {
+      const isStarter = idx < 5;
+      // Check logical veteran retirement first (age 30+ declining, or 33+)
+      if (!p.isLegend && p.age >= 30) {
+        const retireProb = p.age >= 34 ? 0.85 : p.age >= 32 ? 0.55 : (p.ovr <= 82 ? 0.35 : 0.12);
+        if (Math.random() < retireProb) {
+          retiredList.push(`${p.name} (${p.role}, ${p.age}t • ${t.short})`);
+          logTransferEvent({
+            kind: 'retire',
+            playerName: p.name,
+            role: p.role,
+            ovr: p.ovr,
+            fromTeam: t.short,
+            toTeam: 'Giải Nghệ',
+            region: t.region,
+            note: `Huyền thoại CLB giải nghệ ở tuổi ${p.age} (OVR ${p.ovr})`
+          });
+          return;
+        }
+      }
+
       if ((p.contractEndSeason || G.season) <= G.season) {
-        if (Math.random() < 0.48) {
-          // AI Club re-signs their player for 2-3 years
-          const ext = randInt(2, 3);
+        const ovrGap = p.ovr - teamAvgOvr;
+        const isFranchise = top2Ids.has(p.id) || (seasonMvp && seasonMvp.p.id === p.id);
+        const isYoungGem = p.age <= 21 && (p.pot || p.ovr) >= 84;
+        let resignChance = 0.55;
+
+        if (strategy === 'contender') {
+          if (isFranchise && p.ovr >= 85) resignChance = 0.86;
+          else if (ovrGap <= -3.5) resignChance = 0.22; // Cut weak link to upgrade!
+          else if (p.age >= 28 && ovrGap < 0) resignChance = 0.28;
+          else resignChance = isStarter ? 0.72 : 0.45;
+        } else if (strategy === 'balanced') {
+          if (isFranchise && p.ovr >= 87) resignChance = 0.62; // Top star may test FA for a Contender!
+          else if (isYoungGem) resignChance = 0.80;
+          else if (ovrGap <= -3) resignChance = 0.26;
+          else resignChance = isStarter ? 0.58 : 0.38;
+        } else {
+          // Rebuild club: keeps youth, parts ways with veterans & loses frustrated stars to FA
+          if (p.ovr >= 85 && isStarter) resignChance = 0.28; // Star wants out to a contender!
+          else if (isYoungGem) resignChance = 0.84;
+          else if (p.age >= 25) resignChance = 0.25;
+          else resignChance = 0.42;
+        }
+
+        if (Math.random() < resignChance) {
+          const ext = (isFranchise || isYoungGem) ? randInt(2, 3) : randInt(1, 2);
           p.contractYears = ext;
           p.contractEndSeason = G.season + ext;
           kept.push(p);
+          if (p.ovr >= 86) {
+            resignedStars.push(`${p.name} ở lại ${t.short} (${ext} mùa)`);
+            logTransferEvent({
+              kind: 'resign',
+              playerName: p.name,
+              role: p.role,
+              ovr: p.ovr,
+              fromTeam: t.short,
+              toTeam: t.short,
+              region: t.region,
+              note: `Gia hạn trụ cột thêm ${ext} mùa (đến ${p.contractEndSeason})`
+            });
+          }
         } else {
           // Player enters Open Free Agency!
           p.contractEndSeason = 0;
           p.contractYears = 0;
           p.prevTeamShort = t.short;
           G.freeAgents.unshift(p);
-          if (p.ovr >= 82) releasedStars.push(`${p.name} (${p.role}, OVR ${p.ovr} - từ ${t.short})`);
+          if (p.ovr >= 82) {
+            releasedStars.push(`${p.name} (${p.role}, OVR ${p.ovr} • rời ${t.short})`);
+            logTransferEvent({
+              kind: 'release',
+              playerName: p.name,
+              role: p.role,
+              ovr: p.ovr,
+              fromTeam: t.short,
+              toTeam: 'Tự Do',
+              region: t.region,
+              note: strategy === 'rebuild' && p.ovr >= 85
+                ? `Hết HĐ — rời đội tái thiết ${t.short} tìm bến đỗ vô địch`
+                : `Chính thức trở thành Tuyển Thủ Tự Do sau khi hết HĐ`
+            });
+          }
         }
       } else {
         kept.push(p);
       }
     });
-    // Ensure AI club keeps at least 5 starters across all 5 roles
-    ROLES.forEach(role => {
-      if (!kept.some(x => x.role === role)) {
-        const rep = makePlayer(`${t.short}_${role}${randInt(10, 99)}`, role, t.region, clamp(t.ovr - randInt(2, 5), 68, 86), { contractYears: 2, seasonYear: G.season + 1 });
-        kept.push(rep);
-      }
-    });
-    // Order first 5 by role cleanly
-    const starters = ROLES.map(role => kept.find(x => x.role === role)).filter(Boolean);
-    const bench = kept.filter(x => !starters.includes(x)).slice(0, 5);
-    t.roster = [...starters, ...bench];
+    t.roster = kept;
   });
-  // Cap Free Agents pool cleanly by OVR so the best stars stay visible
+
+  // Sort Free Agents by OVR so the best stars are at the top
   G.freeAgents.sort((a, b) => b.ovr - a.ovr);
-  if (G.freeAgents.length > 48) G.freeAgents = G.freeAgents.slice(0, 48);
+  if (G.freeAgents.length > 60) G.freeAgents = G.freeAgents.slice(0, 60);
+
+  // Run Off-Season Wave 1 (urgent sub promotions / early signings while leaving top FAs for Player in W45!)
+  const w1Moves = runAiTransferWave('offseason_w1');
 
   const myExpiring = playerTeam.roster.filter(p => (p.contractEndSeason || G.season) <= G.season);
 
-  // Show End-of-Season Awards & Transfer Window Opening Modal
+  // Show End-of-Season Awards & Stove League Opening Modal
   openModal(`
     <div class="flex items-center justify-between mb-2">
       <div>
         <span class="badge tag-legend">🏆 LỄ TRAO GIẢI CUỐI MÙA ${G.season}</span>
-        <h2 class="font-title text-gold-bright mt-1">MVP Mùa Giải & Mở Chuyển Nhượng Đầu Mùa (Tháng 12 • W45–47)</h2>
+        <h2 class="font-title text-gold-bright mt-1">MVP Mùa Giải & Khai Mạc Chợ Chuyển Nhượng (Tháng 12 • W45–47)</h2>
       </div>
       <button class="btn btn-sm btn-ghost" onclick="closeModal()">✖ Đóng</button>
     </div>
@@ -5459,10 +6116,13 @@ function processEndOfSeasonAwardsAndContracts() {
     </div>` : ''}
     <div class="grid grid-2 mb-3">
       <div class="card">
-        <div class="text-green mb-1" style="font-weight:700;">🟢 CHUYỂN NHƯỢNG ĐẦU MÙA (THÁNG 12) ĐÃ MỞ!</div>
-        <p class="text-muted" style="font-size:11.5px;">Bạn có <b>Tháng 12 (Tuần 45 → 47)</b> để mua sắm, ký cầu thủ hết hợp đồng, chiêu mộ Huyền Thoại và gia hạn đội hình trước khi đóng cửa và bước vào Split 1 Mùa ${G.season + 1}.</p>
-        <div class="mt-2" style="font-size:11.5px;"><b>🌟 Ngôi sao vừa hết hợp đồng lên sàn Tự Do:</b></div>
+        <div class="text-green mb-1" style="font-weight:700;">🟢 STOVE LEAGUE ĐÃ MỞ — CÁC CLB ĐANG CẠNH TRANH!</div>
+        <p class="text-muted" style="font-size:11.5px;">Từ <b>W45 → W47</b>, các CLB AI sẽ liên tục ký Tự Do, nâng cấp vị trí yếu, đôn Học Viện & mua đứt bom tấn (tuân thủ luật tối đa 2 ngoại binh). Hãy nhanh tay săn ngôi sao trước khi đội khác chốt!</p>
+        <div class="mt-2" style="font-size:11.5px;"><b>🌟 Ngôi sao vừa lên sàn Tự Do:</b></div>
         <div class="text-cyan mt-1" style="font-size:11px;line-height:1.45;">${releasedStars.slice(0, 6).join(' • ') || 'Nhiều tuyển thủ hết hợp đồng đã cập bến sàn Tự Do!'}</div>
+        ${resignedStars.length ? `<div class="mt-2 text-gold" style="font-size:10.5px;">✍️ <b>Trụ cột gia hạn:</b> ${resignedStars.slice(0, 4).join(' • ')}</div>` : ''}
+        ${retiredList.length ? `<div class="mt-1 text-muted" style="font-size:10.5px;">🎓 <b>Giải nghệ:</b> ${retiredList.slice(0, 3).join(' • ')}</div>` : ''}
+        ${w1Moves.length ? `<div class="mt-1 text-green" style="font-size:10.5px;">⚡ <b>Chốt sớm W45:</b> ${w1Moves.slice(0, 3).join(' • ')}</div>` : ''}
       </div>
       <div class="card" style="${myExpiring.length ? 'border-color:rgba(232,64,87,0.65);' : ''}">
         <div class="${myExpiring.length ? 'text-red' : 'text-cyan'} mb-1" style="font-weight:700;">📄 Hợp Đồng Đội Bạn (${playerTeam.short})</div>
@@ -5472,8 +6132,9 @@ function processEndOfSeasonAwardsAndContracts() {
         ` : `<p class="text-green" style="font-size:11.5px;">✅ Toàn bộ tuyển thủ của ${playerTeam.short} vẫn còn hạn hợp đồng sang mùa ${G.season + 1}!</p>`}
       </div>
     </div>
-    <div class="flex justify-center gap-2">
-      <button class="btn btn-cyan" onclick="closeModal(); transferSubTab='free'; switchTab('transfers');">💼 Vào Thị Trường Chuyển Nhượng</button>
+    <div class="flex flex-wrap justify-center gap-2">
+      <button class="btn btn-cyan" onclick="closeModal(); transferSubTab='free'; switchTab('transfers');">💼 Săn Tuyển Thủ Tự Do</button>
+      <button class="btn" onclick="closeModal(); transferSubTab='news'; switchTab('transfers');">📰 Xem Tin Chuyển Nhượng</button>
       ${myExpiring.length ? `<button class="btn" onclick="closeModal(); switchTab('roster');">✍️ Gia Hạn Hợp Đồng Đội Nhà</button>` : ''}
     </div>
   `);
@@ -5597,6 +6258,7 @@ function advanceWeek(playerWonLast = true, lastScoreBlue = null, lastScoreRed = 
       team.roster.forEach(p => {
         p.sta = clamp(p.sta + 8 + team.facilities.house * 2, 20, 100);
         p.tilt = Math.max(0, p.tilt - 10);
+        p.statUpgradeUndo = [];
       });
       G.weekSubMatch = 1;
       saveGame();
@@ -5616,6 +6278,7 @@ function advanceWeek(playerWonLast = true, lastScoreBlue = null, lastScoreRed = 
   team.roster.forEach(p => {
     p.sta = clamp(p.sta + 10 + team.facilities.house * 4, 20, 100);
     p.tilt = Math.max(0, p.tilt - 20);
+    p.statUpgradeUndo = [];
     if (p.retrain) {
       p.retrain.weeksLeft--;
       if (p.retrain.weeksLeft <= 0) {
@@ -5697,8 +6360,10 @@ function advanceWeek(playerWonLast = true, lastScoreBlue = null, lastScoreRed = 
     G.international = null;
     G.standings = initRegionStandings(G.teams);
     setupAllRegionsForSplit(2);
-    applyNewPatch(G.season, 2);
-    toast('🟢 Tháng 4 — Kỳ Chuyển Nhượng Giữa Mùa đã MỞ (Tuần 13–14)! Đã phân bảng & lịch thi đấu Split 2 cho 6 khu vực!', '#22C55E');
+    toast('🟢 Tháng 4 — Kỳ Chuyển Nhượng Giữa Mùa đã MỞ (Tuần 13–14, không cập nhật Patch)! Đã phân bảng & lịch thi đấu Split 2 cho 6 khu vực!', '#22C55E');
+  } else if (G.week === 13) {
+    const midMoves = runAiTransferWave('midseason');
+    if (midMoves.length) toast(`📰 Chuyển nhượng giữa mùa: ${midMoves.slice(0, 2).join(' • ')}!`, '#0AC8B9');
   } else if (G.week === 14) {
     toast(`🔒 Đã đóng Chuyển Nhượng Giữa Mùa — ${getRegionSplitMeta(G.playerRegion, 2).name} (Tháng 5–6) chính thức khởi tranh!`, '#0AC8B9');
   } else if (G.week === 23) {
@@ -5740,8 +6405,10 @@ function advanceWeek(playerWonLast = true, lastScoreBlue = null, lastScoreRed = 
     G.international = null;
     G.standings = initRegionStandings(G.teams);
     setupAllRegionsForSplit(3);
-    applyNewPatch(G.season, 3);
-    toast('🟢 Tháng 8 — Kỳ Chuyển Nhượng Cuối Mùa đã MỞ (Tuần 28–29)! Đã phân bảng & lịch thi đấu Split 3 cho 6 khu vực!', '#22C55E');
+    toast('🟢 Tháng 8 — Kỳ Chuyển Nhượng Cuối Mùa đã MỞ (Tuần 28–29, không cập nhật Patch)! Đã phân bảng & lịch thi đấu Split 3 cho 6 khu vực!', '#22C55E');
+  } else if (G.week === 28) {
+    const midMoves = runAiTransferWave('midseason');
+    if (midMoves.length) toast(`📰 Chuyển nhượng trước Split 3: ${midMoves.slice(0, 2).join(' • ')}!`, '#0AC8B9');
   } else if (G.week === 29) {
     toast(`🔒 Đã đóng Chuyển Nhượng Cuối Mùa — ${getRegionSplitMeta(G.playerRegion, 3).name} (Tháng 9–10) chính thức khởi tranh!`, '#0AC8B9');
   } else if (G.week === 38) {
@@ -5751,7 +6418,6 @@ function advanceWeek(playerWonLast = true, lastScoreBlue = null, lastScoreRed = 
     awardSplitMvp(sp3Name);
     const myBr = G.playoffs[3][G.playerRegion];
     if (myBr?.champion === G.playerTeamId) { G.trophies.regional++; G.seasonTitles.s3 = true; team.budget += 800000; }
-    applyNewPatch(G.season, 4);
     const wd = initWorldsBracket();
     const inSwiss = wd.swiss.some(x => x.teamId === G.playerTeamId);
     const piList = Array.isArray(wd.playIn) ? wd.playIn : (wd.playIn ? [wd.playIn] : []);
@@ -5801,8 +6467,19 @@ function advanceWeek(playerWonLast = true, lastScoreBlue = null, lastScoreRed = 
     updateTopBar();
     switchTab(currentTab);
     return;
+  } else if (G.week === 45) {
+    // Off-Season Wave 2 (W45 -> W46): AI Contenders & Balanced clubs actively sign FAs, upgrade weak links & pull buyouts!
+    const w2Moves = runAiTransferWave('offseason_w2');
+    if (w2Moves.length) {
+      toast(`🔥 BOM TẤN STOVE LEAGUE (W46): ${w2Moves.slice(0, 2).join(' • ')}! (Xem thêm ở Tin Chuyển Nhượng)`, '#F59E0B');
+    }
+  } else if (G.week === 46) {
+    // Off-Season Deadline Wave (W46 -> W47): Finalize all remaining AI rosters cleanly before Season + 1!
+    runAiTransferWave('offseason_final');
+    toast(`⏰ Tuần cuối Chuyển Nhượng (W47)! Các CLB đối thủ đã chốt đội hình — hãy hoàn tất gia hạn & mua sắm!`, '#F97316');
   } else if (G.week === 47) {
-    // New Season! Enforce un-renewed expired contracts on Player's team before Season + 1 starts
+    // New Season! Safety finalization for any AI team still missing a starter + enforce player expired contracts
+    runAiTransferWave('offseason_final');
     const prevSeason = G.season;
     G.season++;
     G.week = 1;
@@ -5830,14 +6507,24 @@ function advanceWeek(playerWonLast = true, lastScoreBlue = null, lastScoreRed = 
         p.prevTeamShort = team.short;
         G.freeAgents.unshift(p);
         departed.push(p.name);
+        logTransferEvent({
+          kind: 'release',
+          playerName: p.name,
+          role: p.role,
+          ovr: p.ovr,
+          fromTeam: team.short,
+          toTeam: 'Tự Do',
+          region: team.region,
+          note: `Hết hợp đồng không gia hạn với ${team.short}`
+        });
       } else {
         kept.push(p);
       }
     });
-    // Auto-fill any vacant starter role from bench or Academy emergency signing
+    // Auto-fill any vacant starter role from bench or realistic regional Academy rookie
     ROLES.forEach(role => {
       if (!kept.some(x => x.role === role)) {
-        kept.push(makePlayer(`Academy_${role}${randInt(10, 99)}`, role, team.region, 74, { age: 18, contractYears: 2, seasonYear: G.season }));
+        kept.push(makeRegionalRookie(role, team.region, 74));
       }
     });
     const starters = ROLES.map(role => kept.find(x => x.role === role)).filter(Boolean);
@@ -5847,22 +6534,8 @@ function advanceWeek(playerWonLast = true, lastScoreBlue = null, lastScoreRed = 
       toast(`📄 Hết hạn hợp đồng không gia hạn: ${departed.join(', ')} đã rời ${team.short} ra thị trường Tự Do!`, '#F97316');
     }
 
-    // Aging, Legend prime3 mode, and reset per-season MVP/growth counters across ALL 50 teams
-    G.teams.forEach(t => {
-      t.roster.forEach(p => {
-        p.age++;
-        p.mvpPoints = 0;
-        p.seasonStatGain = 0;
-        p.seasonStats = { games: 0, wins: 0, k: 0, d: 0, a: 0 };
-        if (p.age >= 20) p.rookieNerves = false;
-        if (p.isLegend && G.legendMode === 'prime3' && t.id === team.id) {
-          p.legendSeasonsLeft--;
-          if (p.legendSeasonsLeft <= 0) {
-            toast(`Huyền thoại ${p.name} đã giải nghệ sau 3 mùa đỉnh cao!`, '#C8AA6E');
-          }
-        }
-      });
-    });
+    // Natural career curve: aging, youth progression, veteran decline, Legend prime3 & stat resets
+    applyOffseasonPlayerAgingAndProgression(team);
 
     applyNewPatch(G.season, 1);
     saveGame();
@@ -5872,13 +6545,19 @@ function advanceWeek(playerWonLast = true, lastScoreBlue = null, lastScoreRed = 
   }
 
   G.week++;
+  G.weeklyTacticDrill = null;
+  // Monthly Patch Cadence: Every competition month gets its own Patch (skips Transfer Months: Tháng 4, Tháng 8, Tháng 12)
+  if (MONTHLY_PATCH_WEEKS[G.week]) {
+    applyNewPatch(G.season, MONTHLY_PATCH_WEEKS[G.week]);
+  }
   saveGame();
   updateTopBar();
   switchTab(currentTab);
 }
 
 function applyNewPatch(season, sub) {
-  G.patch = createInitialPatch(season, sub);
+  const prevPatch = G?.patch || null;
+  G.patch = createInitialPatch(season, sub, prevPatch);
   G.patchHistory.push(G.patch.version);
   G.telemetry[G.patch.version] = initTelemetry(G.patch.version)[G.patch.version];
   openPatchNotesModal();
@@ -5901,14 +6580,21 @@ function openPatchNotesModal(activeTab = 'champs') {
         <span class="badge tier-${c.tier === 'S+' ? 'Sp' : c.tier}">${c.tier}</span>
       </div>`).join('')}</div>`;
   } else if (activeTab === 'items') {
-    body = `<div class="grid grid-2">${P.itemChanges.map(it => `
+    body = `<div class="grid grid-2">${P.itemChanges.map(it => {
+      const badgeCls = it.status.includes('Nerf') ? 'tier-D' : it.status.includes('Làm lại') ? 'tier-Sp' : 'tier-S';
+      const aff = Array.isArray(it.affectedChamps) && it.affectedChamps.length
+        ? `<div style="font-size:10.5px;color:#38BDF8;margin-top:2px;">Ảnh hưởng trực tiếp: <b>${it.affectedChamps.join(', ')}</b></div>`
+        : '';
+      return `
       <div class="card flex items-center gap-2">
         ${renderAsset('items', it.id, it.name, '#C8AA6E', 'asset-md')}
         <div>
-          <div class="flex items-center gap-2"><b>${it.name}</b> <span class="badge tier-S">${it.status}</span></div>
+          <div class="flex items-center gap-2"><b>${it.name}</b> <span class="badge ${badgeCls}">${it.status}</span></div>
           <div class="text-muted" style="font-size:11px;">${it.detail}</div>
+          ${aff}
         </div>
-      </div>`).join('')}</div>`;
+      </div>`;
+    }).join('')}</div>`;
   } else if (activeTab === 'spells') {
     body = P.spellChanges.length ? `<div class="grid grid-2">${P.spellChanges.map(sp => `
       <div class="card flex items-center gap-2">
@@ -5920,14 +6606,15 @@ function openPatchNotesModal(activeTab = 'champs') {
       <div class="panel-cyan">
         <h4 class="font-title text-gold" style="font-size:16px;">🗺️ ${P.mapMeta.name}</h4>
         <p class="mt-1">${P.mapMeta.desc}</p>
-        <div class="mt-2 text-green" style="font-size:12px;">✅ Độ tương thích Meta hiện tại của đội bạn: <b>${calcMetaFit(getPlayerTeam(), P)}%</b></div>
+        <div class="mt-2 text-green" style="font-size:12px;">✅ Độ tương thích Meta hiện tại của đội bạn (gồm Lối chơi + Bể tướng + Trang bị bản vá): <b>${calcMetaFit(getPlayerTeam(), P)}%</b></div>
+        <div class="text-muted mt-2" style="font-size:11px;">📅 Lịch cập nhật: Bản vá mới ra mắt đầu mỗi tháng thi đấu (Tháng 1, 2, 3, 5, 6, 7, 9, 10, 11) — nghỉ cập nhật trong 3 tháng Chuyển Nhượng (Tháng 4, 8, 12).</div>
       </div>`;
   }
 
   openModal(`
     <div class="flex items-center justify-between mb-3">
       <div>
-        <span class="badge tier-S">CẬP NHẬT PHIÊN BẢN CHÍNH THỨC</span>
+        <span class="badge ${P.isMajor ? 'tier-Sp' : 'tier-S'}">${P.title || 'CẬP NHẬT PHIÊN BẢN HÀNG THÁNG'}</span>
         <h2 class="font-title text-gold-bright mt-1">PATCH NOTES ${P.version} — ${P.mapMeta.name}</h2>
       </div>
       <button class="btn btn-sm btn-ghost" onclick="closeModal()">✖ Đóng</button>
@@ -6473,20 +7160,98 @@ function renderDashboard(el) {
   </div>`;
 }
 
+const PLAYER_STAT_GUIDE = {
+  core: [
+    { key: 'mec', code: 'MEC', name: 'Kỹ Năng Cá Nhân (Mechanics)', short: 'Kỹ năng 1v1 & xử lý tay', desc: 'Chiếm 45% sức mạnh Đầu trận & 15% Giữa trận. Quyết định thắng thua Solo Kill 1v1, Solo Chọn Bên (65% MEC + 35% LAN), cướp rừng đối đầu và trao đổi chiêu thức.' },
+    { key: 'lan', code: 'LAN', name: 'Đi Đường (Laning)', short: 'Đẩy lính & đè đường', desc: 'Chiếm 55% sức mạnh Đầu trận. Quyết định lực đẩy lính, áp lực bào trụ, tốc độ farm đầu game và tỉ lệ gank / chống gank giai đoạn đi đường.' },
+    { key: 'mac', code: 'MAC', name: 'Kiểm Soát Bản Đồ (Macro)', short: 'Gank, cướp rừng & mục tiêu', desc: 'Chiếm 50% sức mạnh Giữa trận & 20% Cuối trận. Quyết định tỉ lệ thành công khi đi gank, phản gank, phục kích Rồng/Baron và cướp rừng chéo cánh.' },
+    { key: 'tf', code: 'TF', name: 'Giao Tranh Tổng (Teamfight)', short: 'Giao tranh 5v5 quyết định', desc: 'Chiếm 35% Giữa trận & 50% sức mạnh Cuối trận. Ảnh hưởng trực tiếp đến thắng thua các pha 5v5 quanh Rồng, Baron và giao tranh cuối trận.' },
+    { key: 'men', code: 'MEN', name: 'Tâm Lý & Bản Lĩnh (Mental)', short: 'Chống gank & chống Tilt', desc: 'Chiếm 30% sức mạnh Cuối trận. Giúp giảm tỉ lệ bị địch gank thành công, hạn chế tụt tâm lý (Tilt) khi bị bắt lẻ và giữ phong độ ổn định ở chuỗi BO3/BO5.' }
+  ],
+  extra: [
+    { code: 'OVR', name: 'Tổng Lực (Overall)', desc: 'Trung bình cộng của 5 chỉ số chính: (MEC + LAN + MAC + TF + MEN) / 5.' },
+    { code: 'POT', name: 'Tiềm Năng (Potential)', desc: 'Ngưỡng phát triển tự nhiên tối đa của tuyển thủ trẻ. Tuyển thủ ≤ 21 tuổi tự tăng chỉ số cuối mùa hướng về mốc POT.' },
+    { code: 'ADP', name: 'Thích Nghi (Adaptability)', desc: 'Quyết định tốc độ chuyển hóa lối chơi: nếu Tuổi ≤ 22 và ADP ≥ 75, thời gian học lối chơi mới giảm từ 7 tuần xuống còn 4 tuần (giảm thêm nhờ HLV Kỹ Năng).' },
+    { code: 'STA', name: 'Thể Lực (Stamina)', desc: 'Nếu STA tụt dưới 60%, tuyển thủ bị trừ phạt toàn bộ sức mạnh Đầu/Giữa/Cuối trận. Tập luyện nặng làm giảm STA — hãy dùng Nghỉ Ngơi để hồi.' },
+    { code: 'CLUTCH', name: 'Bản Lĩnh Sân Khấu Lớn', desc: 'Cộng thêm sức mạnh Cuối trận khi thi đấu tại Giải Quốc Tế (First Stand / MSI / CKTG) hoặc từ Ván 3 trở đi trong chuỗi BO3/BO5.' }
+  ]
+};
+
+function getPlayerStatInfo(key) {
+  return PLAYER_STAT_GUIDE.core.find(s => s.key === key) || { code: key.toUpperCase(), name: key.toUpperCase(), short: '', desc: '' };
+}
+
+function getPlayerWeekUndoList(p) {
+  if (!p || !Array.isArray(p.statUpgradeUndo) || !G) return [];
+  return p.statUpgradeUndo.filter(u => u.season === G.season && u.week === G.week);
+}
+
+function openStatGuideModal() {
+  openModal(`
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="font-title text-gold">📖 Giải Thích Chi Tiết Chỉ Số Tuyển Thủ</h3>
+      <button class="btn btn-sm btn-ghost" onclick="closeModal()">✖</button>
+    </div>
+    <div class="mb-3">
+      <div class="text-cyan mb-2" style="font-size:12px;font-weight:700;">1. Năm Chỉ Số Chính (Dùng TP để nâng • Có thể bấm ↩️ hoàn lại 100% TP trong tuần nếu nâng nhầm)</div>
+      <div class="flex-col gap-2">
+        ${PLAYER_STAT_GUIDE.core.map(s => `
+          <div class="card" style="padding:8px 10px;">
+            <div class="flex items-center justify-between gap-2">
+              <strong class="text-gold">${s.code} — ${s.name}</strong>
+              <span class="badge tier-A">${s.short}</span>
+            </div>
+            <div class="text-muted mt-1" style="font-size:11.5px;line-height:1.45;">${s.desc}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+    <div class="mb-3">
+      <div class="text-cyan mb-2" style="font-size:12px;font-weight:700;">2. Chỉ Số Phụ, Tiềm Năng & Trạng Thái</div>
+      <div class="grid grid-2" style="gap:8px;">
+        ${PLAYER_STAT_GUIDE.extra.map(s => `
+          <div class="card" style="padding:8px 10px;">
+            <strong class="text-gold" style="font-size:12px;">${s.code} — ${s.name}</strong>
+            <div class="text-muted mt-1" style="font-size:11px;line-height:1.45;">${s.desc}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+    <div class="card mb-3" style="padding:8px 10px;border-color:rgba(10,200,185,0.45);background:rgba(10,200,185,0.06);font-size:11.5px;">
+      <b class="text-cyan">💡 Chi phí nâng chỉ số bằng TP & cơ chế Hoàn Lại:</b>
+      Công thức: <b>80 TP</b> (khi chỉ số ≤ 75), mỗi mốc trên 75 tăng thêm <b>+10 TP</b>. Nếu nâng nhầm chỉ số trong tuần hiện tại, bạn có thể bấm nút <b class="text-gold">↩️</b> ngay dưới chỉ số đó (hoặc nút <b>↩️ Hoàn TP</b> trên thẻ tuyển thủ) để hoàn lại <b>100% TP</b> trước khi sang tuần mới.
+    </div>
+    <div class="text-center">
+      <button class="btn btn-sm btn-cyan" onclick="closeModal()">Đã Hiểu</button>
+    </div>
+  `);
+}
+
 function renderRoster(el) {
   const team = getPlayerTeam();
   const resBal = getTeamResourceBalance(team);
   const expiringMine = team.roster.filter(p => (p.contractEndSeason || G.season) <= G.season);
   const tw = getTransferWindowInfo();
   const winOpen = tw.open;
+  const totalWeekUndo = team.roster.reduce((sum, p) => sum + getPlayerWeekUndoList(p).length, 0);
   el.innerHTML = `
   <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
     <div>
       <h2 class="font-title text-gold-bright">Đội Hình CLB (${team.roster.length} / 10 Tuyển Thủ)</h2>
-      <div class="text-muted" style="font-size:12px;">${resBal.label} • Ngoại binh ra sân: <b>${countImports(team)}/2</b> • Huyền thoại ra sân: <b>${countLegends(team)}/2</b> • Quỹ: <b class="text-gold">${fmtMoney(team.budget)}</b></div>
+      <div class="text-muted" style="font-size:12px;">${resBal.label} • Ngoại binh ra sân: <b>${countImports(team)}/2</b> • Huyền thoại ra sân: <b>${countLegends(team)}/2</b> • Quỹ: <b class="text-gold">${fmtMoney(team.budget)}</b> • Điểm TP: <b class="text-cyan">${G.tp}</b></div>
     </div>
-    <button class="btn btn-sm btn-ghost" onclick="switchTab('calendar')">📅 Lịch Mùa Giải & Hợp Đồng</button>
+    <div class="flex flex-wrap gap-1">
+      <button class="btn btn-sm btn-cyan" onclick="openStatGuideModal()">📖 Giải Thích Chỉ Số</button>
+      <button class="btn btn-sm btn-ghost" onclick="switchTab('calendar')">📅 Lịch Mùa Giải & Hợp Đồng</button>
+    </div>
   </div>
+
+  ${totalWeekUndo > 0 ? `
+    <div class="panel mb-3" style="border-color:rgba(10,200,185,0.55);background:rgba(10,200,185,0.08);padding:8px 12px;">
+      <div class="flex flex-wrap items-center justify-between gap-2" style="font-size:12px;">
+        <span>↩️ <b>Đang có ${totalWeekUndo} lượt nâng chỉ số trong Tuần ${G.week}</b> — Bấm nút <b class="text-gold">↩️</b> dưới từng chỉ số (hoặc nút Hoàn TP trên thẻ tuyển thủ) để hoàn lại <b>100% TP</b> nếu nâng nhầm trước khi qua tuần.</span>
+      </div>
+    </div>` : ''}
 
   ${expiringMine.length ? `
     <div class="panel mb-3" style="border-color:rgba(245,158,11,0.7);background:rgba(245,158,11,0.08);">
@@ -6532,6 +7297,8 @@ function renderPlayerDetailCard(p, idx, isStarter) {
   ].filter(Boolean).join('');
   const tw = getTransferWindowInfo();
   const winOpen = tw.open;
+  const weekUndos = getPlayerWeekUndoList(p);
+  const totalRefundTp = weekUndos.reduce((s, u) => s + u.cost, 0);
 
   return `
   <div class="panel flex-col gap-2" style="${isExpiring ? 'border-color:rgba(245,158,11,0.55);' : ''}">
@@ -6545,37 +7312,53 @@ function renderPlayerDetailCard(p, idx, isStarter) {
             ${p.isLegend ? '<span class="badge tag-legend">PRIME</span>' : ''}
             <span class="${isExpiring ? 'contract-exp' : 'contract-ok'}">${isExpiring ? `⚠️ Hết HĐ cuối ${endS}` : `📄 HĐ đến ${endS} (${yrsLeft} mùa)`}</span>
           </div>
-          <div class="text-muted" style="font-size:11px;">${p.originRegion} • ${p.age} tuổi • ADP: ${p.adp} • POT: ${p.pot} • Lương: ${fmtMoney(p.salary)}/mùa</div>
+          <div class="text-muted" style="font-size:11px;">
+            ${p.originRegion} • ${p.age} tuổi •
+            <span title="Thích nghi (Adaptability): ≥75 & tuổi ≤22 rút ngắn thời gian chuyển hóa lối chơi từ 7w xuống 4w" style="cursor:help;border-bottom:1px dotted rgba(148,163,184,0.5);">ADP: ${p.adp}</span> •
+            <span title="Tiềm năng (Potential): Trần phát triển tự nhiên tối đa của tuyển thủ trẻ (≤21t) qua các mùa" style="cursor:help;border-bottom:1px dotted rgba(148,163,184,0.5);">POT: ${p.pot}</span> •
+            <span title="Bản lĩnh sân khấu lớn: Cộng thêm sức mạnh Cuối trận tại giải Quốc tế hoặc từ Ván 3 BO3/BO5" style="cursor:help;border-bottom:1px dotted rgba(148,163,184,0.5);">CLU: ${p.clutch || 75}</span> •
+            Lương: ${fmtMoney(p.salary)}/mùa
+          </div>
         </div>
       </div>
       <div class="text-right">
-        <div class="font-num text-gold" style="font-size:22px;">${p.ovr}</div>
-        <div class="text-muted" style="font-size:10px;">STA ${p.sta}%</div>
+        <div class="font-num text-gold" style="font-size:22px;cursor:help;" title="OVR (Tổng lực) = Trung bình cộng 5 chỉ số (MEC, LAN, MAC, TF, MEN)">${p.ovr}</div>
+        <div class="${p.sta < 60 ? 'text-red' : 'text-muted'}" style="font-size:10px;cursor:help;" title="Thể lực (Stamina): Dưới 60% bị phạt sức mạnh toàn diện trong trận">STA ${p.sta}%</div>
       </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-1">
       <span class="badge tag-${ps.res}">${ps.name}</span>
-      ${p.rookieNerves ? '<span class="badge tier-D">⚠️ Tân binh run tay</span>' : ''}
+      ${p.rookieNerves ? '<span class="badge tier-D" title="Tân binh bị trừ nhẹ Đầu trận tại giải Quốc tế — xóa bằng buổi Phân Tích VOD">⚠️ Tân binh run tay</span>' : ''}
       <span class="text-muted" style="font-size:10.5px;margin-left:auto;">📈 Tiến bộ mùa này: <b class="text-cyan">${p.seasonStatGain || 0}/12</b> • MVP Pts: <b class="text-gold">${Math.round(p.mvpPoints || 0)}</b></span>
     </div>
     ${awardPills ? `<div class="flex flex-wrap items-center gap-1">${awardPills}</div>` : ''}
     ${p.legacyTrait ? `<div class="text-gold" style="font-size:11px;">🌟 ${p.legacyTrait}</div>` : ''}
 
     <div class="grid grid-5 text-center" style="gap:4px;">
-      ${['mec','lan','mac','tf','men'].map(k => `
-        <div class="card" style="padding:4px;">
-          <div class="text-muted" style="font-size:9px;">${k.toUpperCase()}</div>
+      ${['mec','lan','mac','tf','men'].map(k => {
+        const info = getPlayerStatInfo(k);
+        const nextCost = 80 + Math.max(0, p.stats[k] - 75) * 10;
+        const kUndos = weekUndos.filter(u => u.key === k);
+        const lastUndo = kUndos[kUndos.length - 1];
+        return `
+        <div class="card" style="padding:4px;" title="${info.code} — ${info.name}: ${info.desc}">
+          <div class="text-muted" style="font-size:9px;cursor:help;border-bottom:1px dotted rgba(148,163,184,0.35);display:inline-block;">${info.code} ⓘ</div>
           <div class="font-num text-cyan">${p.stats[k]}</div>
-          <button class="btn btn-sm btn-ghost w-full mt-1" style="padding:1px 0;font-size:10px;" onclick="upgradeStatDirect(${idx},'${k}')">+1</button>
-        </div>
-      `).join('')}
+          <div class="flex gap-1 mt-1">
+            <button class="btn btn-sm btn-ghost w-full" style="padding:1px 0;font-size:10px;" ${p.stats[k] >= 99 ? 'disabled' : ''} title="${p.stats[k] >= 99 ? 'Đã đạt tối đa 99' : `Nâng +1 ${info.code} (Tốn ${nextCost} TP)`}" onclick="upgradeStatDirect(${idx},'${k}')">+1</button>
+            ${lastUndo ? `<button class="btn btn-sm" style="padding:1px 4px;font-size:10px;border-color:rgba(245,158,11,0.7);color:#FBBF24;background:rgba(245,158,11,0.14);" title="Hoàn lại -1 ${info.code} vừa nâng tuần này (+${lastUndo.cost} TP)" onclick="refundStatUpgrade(${idx},'${k}')">↩</button>` : ''}
+          </div>
+          <div class="text-muted" style="font-size:8.5px;margin-top:2px;">${p.stats[k] >= 99 ? 'MAX' : `${nextCost} TP`}</div>
+        </div>`;
+      }).join('')}
     </div>
 
     <div style="font-size:11px;"><span class="text-muted">Bể tướng:</span> ${poolHtml}</div>
 
     <div class="flex flex-wrap gap-1 mt-1">
       ${!isStarter ? `<button class="btn btn-sm btn-cyan" onclick="swapStarter(${idx})">⬆️ Đưa Lên Chính (${p.role})</button>` : ''}
+      ${weekUndos.length > 0 ? `<button class="btn btn-sm" style="border-color:rgba(245,158,11,0.7);color:#FBBF24;background:rgba(245,158,11,0.12);" onclick="refundAllPlayerStatUpgrades(${idx})" title="Hoàn lại toàn bộ ${weekUndos.length} lần nâng chỉ số của ${p.name} trong Tuần ${G.week}">↩️ Hoàn TP (+${totalRefundTp})</button>` : ''}
       <button class="btn btn-sm ${isExpiring ? 'btn-cyan' : 'btn-ghost'}" onclick="openRenewContractModal(${idx})">✍️ Gia Hạn HĐ</button>
       <button class="btn btn-sm btn-ghost" onclick="openRetrainModal(${idx})">🎯 Đổi Lối Chơi / Tập Tướng</button>
       ${!isStarter ? `<button class="btn btn-sm ${winOpen ? 'btn-red' : 'btn-ghost'}" onclick="sellOrReleasePlayer(${idx})" title="${winOpen ? 'Bán cầu thủ trong kỳ chuyển nhượng' : `Mở kế tiếp: ${tw.nextLabel}`}">${winOpen ? '💰 Bán / Thanh Lý' : `🔒 Bán (${tw.short})`}</button>` : ''}
@@ -6640,14 +7423,57 @@ function confirmRenewContract(idx, addYears, bonus) {
 function upgradeStatDirect(idx, key) {
   const team = getPlayerTeam();
   const p = team.roster[idx];
+  if (!p || typeof p.stats?.[key] !== 'number') return;
   const costTP = 80 + Math.max(0, p.stats[key] - 75) * 10;
   if (p.stats[key] >= 99) return toast('Chỉ số đã đạt tối đa 99!');
   if (G.tp < costTP) return toast(`Cần ${costTP} TP để nâng +1 ${key.toUpperCase()}!`, '#E84057');
   G.tp -= costTP;
   p.stats[key]++;
   p.ovr = calcPlayerOvr(p);
+  if (!Array.isArray(p.statUpgradeUndo)) p.statUpgradeUndo = [];
+  p.statUpgradeUndo.push({ key, cost: costTP, season: G.season, week: G.week });
   saveGame(); updateTopBar(); switchTab('roster');
-  toast(`${p.name} tăng +1 ${key.toUpperCase()} (-${costTP} TP)!`, '#22C55E');
+  toast(`${p.name} tăng +1 ${key.toUpperCase()} (-${costTP} TP) • Bấm ↩ để hoàn lại nếu nâng nhầm!`, '#22C55E');
+}
+
+function refundStatUpgrade(idx, key) {
+  const team = getPlayerTeam();
+  const p = team.roster[idx];
+  if (!p || !Array.isArray(p.statUpgradeUndo)) return;
+  // Find most recent refundable upgrade for this stat in the current week (LIFO order for exact cost fairness)
+  let foundIdx = -1;
+  for (let i = p.statUpgradeUndo.length - 1; i >= 0; i--) {
+    const u = p.statUpgradeUndo[i];
+    if (u.key === key && u.season === G.season && u.week === G.week) {
+      foundIdx = i;
+      break;
+    }
+  }
+  if (foundIdx < 0) return toast('Không có lượt nâng gần đây nào của chỉ số này trong tuần hiện tại để hoàn lại!', '#F97316');
+  const entry = p.statUpgradeUndo.splice(foundIdx, 1)[0];
+  p.stats[key] = clamp(p.stats[key] - 1, 1, 99);
+  p.ovr = calcPlayerOvr(p);
+  G.tp += entry.cost;
+  saveGame(); updateTopBar(); switchTab('roster');
+  toast(`↩️ Đã hoàn lại -1 ${key.toUpperCase()} cho ${p.name} (+${entry.cost} TP)!`, '#FBBF24');
+}
+
+function refundAllPlayerStatUpgrades(idx) {
+  const team = getPlayerTeam();
+  const p = team.roster[idx];
+  if (!p || !Array.isArray(p.statUpgradeUndo)) return;
+  const weekUndos = getPlayerWeekUndoList(p);
+  if (!weekUndos.length) return toast('Không có lượt nâng chỉ số nào trong tuần này để hoàn lại!', '#F97316');
+  let totalRefund = 0;
+  weekUndos.forEach(u => {
+    p.stats[u.key] = clamp(p.stats[u.key] - 1, 1, 99);
+    totalRefund += u.cost;
+  });
+  p.statUpgradeUndo = p.statUpgradeUndo.filter(u => !(u.season === G.season && u.week === G.week));
+  p.ovr = calcPlayerOvr(p);
+  G.tp += totalRefund;
+  saveGame(); updateTopBar(); switchTab('roster');
+  toast(`↩️ Đã hoàn lại toàn bộ ${weekUndos.length} lượt nâng chỉ số của ${p.name} (+${totalRefund} TP)!`, '#FBBF24');
 }
 
 function swapStarter(benchIdx) {
@@ -6697,6 +7523,7 @@ function confirmSellPlayer(idx, price) {
   }
   const team = getPlayerTeam();
   const p = team.roster.splice(idx, 1)[0];
+  p.statUpgradeUndo = [];
   p.contractYears = 0;
   p.contractEndSeason = G.season;
   p.prevTeamShort = team.short;
@@ -6706,18 +7533,117 @@ function confirmSellPlayer(idx, price) {
   toast(`Đã bán ${p.name} thu về ${fmtMoney(price)}!`, '#22C55E');
 }
 
+const TRAINING_INTENSITIES = {
+  light:    { id: 'light',    name: '🌿 Nhẹ (Giữ Thể Lực)',  statMult: 0.75, tpMult: 0.75, staMult: 0.65, desc: '-35% tốn STA • -6 Tilt mỗi buổi • Tăng chỉ số & TP chậm hơn (-25%)' },
+  standard: { id: 'standard', name: '⚖️ Tiêu Chuẩn',         statMult: 1.00, tpMult: 1.00, staMult: 1.00, desc: 'Cân bằng 100% giữa tăng chỉ số, TP và tiêu hao Thể lực' },
+  crunch:   { id: 'crunch',   name: '🔥 Ép Khung (Crunch)',  statMult: 1.45, tpMult: 1.35, staMult: 1.55, desc: '+45% tỉ lệ tăng chỉ số • +35% TP • 35% rút ngắn 1w giáo án • Đánh đổi +55% tốn STA & nguy cơ Tilt nếu STA < 40%' }
+};
+
+const WEEKLY_TACTIC_DRILLS = {
+  split131:    { id: 'split131',    icon: '🔱', name: 'Đẩy Lẻ 1-3-1 & TP Bọc Hậu', desc: '+12⚡ Năng lượng mở trận • +2.4 sức mạnh khi kích hoạt Đẩy Lẻ 1-3-1 / TP Bọc Hậu tuần này' },
+  obj_bait:    { id: 'obj_bait',    icon: '🪤', name: 'Bẫy Rồng / Baron & Soi Sông', desc: '+12⚡ Năng lượng mở trận • +2.4 sức mạnh khi giăng Bẫy Mục Tiêu hoặc thắng tầm nhìn tuần này' },
+  protect_5v5: { id: 'protect_5v5', icon: '🛡️', name: 'Bảo Kê Xạ Thủ & Giao Tranh 5v5', desc: '+12⚡ Năng lượng mở trận • +2.2 sức mạnh giao tranh tổng 5v5 xuyên suốt tuần này' }
+};
+
+function setTrainingIntensity(mode) {
+  if (!TRAINING_INTENSITIES[mode]) return;
+  G.trainingIntensity = mode;
+  saveGame();
+  switchTab('training');
+}
+
+function previewResourceBalanceWithStyle(team, playerIdx, newStyleId) {
+  if (playerIdx >= 5) return null;
+  let greedy = 0, weakside = 0;
+  team.roster.slice(0, 5).forEach((pl, i) => {
+    const stId = i === playerIdx ? newStyleId : pl.primaryStyle;
+    const ps = getPlaystyleObj(pl.role, stId);
+    if (ps.res === 'greedy') greedy++;
+    if (ps.res === 'weakside') weakside++;
+  });
+  if (greedy >= 4) return { status: 'starved', text: '⚠️ Cảnh báo: Đội sẽ bị Đói Tài Nguyên (-10% Vàng, -8% Macro)', color: '#F87171' };
+  if (greedy >= 1 && greedy <= 2 && weakside >= 1) return { status: 'perfect', text: '✨ Cấu Trúc Hoàn Hảo (+6% Synergy, +5% Vàng)', color: '#4ADE80' };
+  return { status: 'normal', text: '⚖️ Cấu trúc tài nguyên Cân bằng', color: '#94A3B8' };
+}
+
+function formatRetrainSummary(p) {
+  if (!p?.retrain) return null;
+  const rt = p.retrain;
+  const done = Math.max(0, (rt.totalWeeks || rt.weeksLeft) - rt.weeksLeft);
+  const pct = Math.min(100, Math.round((done / Math.max(1, rt.totalWeeks || 1)) * 100));
+  if (rt.type === 'style') {
+    const stObj = getPlaystyleObj(p.role, rt.target);
+    return {
+      icon: '🔄',
+      label: `Lối chơi: ${stObj.name}`,
+      sub: `${rt.weeksLeft}/${rt.totalWeeks || rt.weeksLeft} tuần còn lại`,
+      pct
+    };
+  }
+  const ch = BASE_CHAMPIONS.find(c => c.id === rt.target);
+  const order = ['C', 'B', 'A', 'S', 'S+'];
+  const cur = p.pool[rt.target] || 'C';
+  const nxt = order[Math.min(order.length - 1, order.indexOf(cur) + 1)];
+  return {
+    icon: '🎭',
+    label: `Tướng: ${ch ? ch.name : rt.target} (${cur} → ${nxt})`,
+    sub: `${rt.weeksLeft}/${rt.totalWeeks || rt.weeksLeft} tuần còn lại`,
+    pct
+  };
+}
+
+function completePlayerRetrainStep(p, steps = 1) {
+  if (!p?.retrain) return null;
+  p.retrain.weeksLeft -= steps;
+  if (p.retrain.weeksLeft <= 0) {
+    let msg = '';
+    if (p.retrain.type === 'style') {
+      p.secondaryStyle = p.primaryStyle;
+      p.primaryStyle = p.retrain.target;
+      msg = `${p.name} hoàn tất lối chơi ${getPlaystyleObj(p.role, p.primaryStyle).name}`;
+    } else if (p.retrain.type === 'champ') {
+      const order = ['C', 'B', 'A', 'S', 'S+'];
+      const cur = p.pool[p.retrain.target] || 'C';
+      const nxt = order[Math.min(order.length - 1, order.indexOf(cur) + 1)];
+      p.pool[p.retrain.target] = nxt;
+      const chName = BASE_CHAMPIONS.find(c => c.id === p.retrain.target)?.name || p.retrain.target;
+      msg = `${p.name} nâng ${chName} lên bậc ${nxt}`;
+    }
+    p.retrain = null;
+    return msg;
+  }
+  return null;
+}
+
+function cancelRetrain(idx) {
+  const team = getPlayerTeam();
+  const p = team.roster[idx];
+  if (!p || !p.retrain) return;
+  p.retrain = null;
+  saveGame();
+  switchTab(currentTab);
+  toast(`Đã hủy giáo án đang chạy của ${p.name}.`, '#94A3B8');
+}
+
 function openRetrainModal(idx) {
   const team = getPlayerTeam();
   const p = team.roster[idx];
+  if (!p) return;
   const mechCoach = team.coaches.mech;
   const speedReduction = mechCoach ? (mechCoach.tier === 'SS' ? 2 : 1) : 0;
   const styleWeeks = Math.max(2, (p.age <= 22 && p.adp >= 75 ? 4 : 7) - speedReduction);
   const roleChamps = BASE_CHAMPIONS.filter(c => c.role === p.role);
   const champWeeks = Math.max(1, 2 - (speedReduction > 0 ? 1 : 0));
+  const mapMeta = G.patch?.mapMeta || { name: '', favor: [], disfavor: [] };
+  const isStarter = idx < 5;
+  const curBal = getTeamResourceBalance(team);
 
   openModal(`
     <div class="flex items-center justify-between mb-3">
-      <h3 class="font-title text-gold">Giáo Án Cá Nhân: ${p.name} (${p.role})</h3>
+      <div>
+        <h3 class="font-title text-gold">Giáo Án Cá Nhân: ${p.name} (${p.role}${isStarter ? ' • Chính' : ' • Dự bị'})</h3>
+        <div class="text-muted" style="font-size:11px;">Meta Patch ${G.patch.version}: <b class="text-cyan">${mapMeta.name}</b> • Cấu trúc đội hiện tại: <b>${curBal.label}</b></div>
+      </div>
       <button class="btn btn-sm btn-ghost" onclick="closeModal()">✖</button>
     </div>
     <div class="grid grid-2">
@@ -6725,21 +7651,41 @@ function openRetrainModal(idx) {
         <h4 class="text-cyan mb-2">1. Chuyển Hóa Lối Chơi (${styleWeeks} tuần)</h4>
         <p class="text-muted mb-2" style="font-size:11px;">Tốc độ phụ thuộc Tuổi (${p.age}), ADP (${p.adp}) & HLV Kỹ Năng.</p>
         <div class="flex-col gap-2">
-          ${PLAYSTYLES[p.role].map(st => `
-            <button class="btn btn-sm ${p.primaryStyle === st.id ? 'btn-ghost' : ''}" ${p.primaryStyle === st.id ? 'disabled' : ''} onclick="startRetrain(${idx},'style','${st.id}',${styleWeeks})">
-              ${st.name} ${p.primaryStyle === st.id ? '(Đang sở trường)' : `— Chuyển (${styleWeeks}w)`}
-            </button>
-          `).join('')}
+          ${PLAYSTYLES[p.role].map(st => {
+            const isCur = p.primaryStyle === st.id;
+            const metaTag = mapMeta.favor.includes(st.id)
+              ? `<span class="badge tier-S" style="font-size:9.5px;">🔥 Hợp Meta</span>`
+              : mapMeta.disfavor.includes(st.id)
+                ? `<span class="badge tier-D" style="font-size:9.5px;">❄️ Lệch Meta</span>`
+                : `<span class="badge tier-B" style="font-size:9.5px;">➖ Trung lập</span>`;
+            const resPrev = (!isCur && isStarter) ? previewResourceBalanceWithStyle(team, idx, st.id) : null;
+            return `
+            <div class="card" style="padding:7px 8px;border-color:${isCur ? 'rgba(10,200,185,0.5)' : 'rgba(148,163,184,0.2)'};">
+              <div class="flex flex-wrap items-center justify-between gap-1 mb-1">
+                <b style="font-size:12px;">${st.name}</b>
+                <div class="flex items-center gap-1">
+                  <span class="badge tag-${st.res}" style="font-size:9.5px;">${st.res === 'greedy' ? 'Greedy' : st.res === 'weakside' ? 'Weakside' : 'Cân bằng'}</span>
+                  ${metaTag}
+                </div>
+              </div>
+              ${resPrev ? `<div style="font-size:10.5px;color:${resPrev.color};margin-bottom:5px;">${resPrev.text}</div>` : ''}
+              <button class="btn btn-sm w-full ${isCur ? 'btn-ghost' : 'btn-cyan'}" ${isCur ? 'disabled' : ''} onclick="startRetrain(${idx},'style','${st.id}',${styleWeeks})">
+                ${isCur ? '✓ Đang là lối chơi sở trường' : `Chuyển sang lối chơi này (${styleWeeks}w)`}
+              </button>
+            </div>`;
+          }).join('')}
         </div>
       </div>
       <div class="card">
         <h4 class="text-gold mb-2">2. Mở Rộng Bể Tướng (${champWeeks}w/bậc • ${roleChamps.length} tướng ${p.role})</h4>
         <input type="text" class="w-full mb-2" placeholder="Tìm nhanh tướng ${p.role}..." oninput="filterRetrainChamps(this.value)">
-        <div id="retrainChampList" class="flex flex-wrap gap-1" style="max-height:260px;overflow-y:auto;align-content:flex-start;">
+        <div id="retrainChampList" class="flex flex-wrap gap-1" style="max-height:290px;overflow-y:auto;align-content:flex-start;">
           ${roleChamps.map(c => {
             const gr = p.pool[c.id] || 'Chưa biết';
-            return `<button class="btn btn-sm btn-ghost" data-champ="${c.name.toLowerCase()} ${c.id}" onclick="startRetrain(${idx},'champ','${c.id}',${champWeeks})">
-              ${c.icon} ${c.name} (${gr})
+            const tier = G.patch?.champStates?.[c.id]?.tier || 'A';
+            const hot = (tier === 'S+' || tier === 'S') ? '🔥' : '';
+            return `<button class="btn btn-sm btn-ghost" data-champ="${c.name.toLowerCase()} ${c.id}" title="Meta Patch ${G.patch.version}: Tier ${tier}" onclick="startRetrain(${idx},'champ','${c.id}',${champWeeks})">
+              ${c.icon} ${c.name} (${gr})${hot ? ' ' + hot : ''}
             </button>`;
           }).join('')}
         </div>
@@ -6759,48 +7705,193 @@ function filterRetrainChamps(q) {
 
 function startRetrain(idx, type, target, weeks) {
   const p = getPlayerTeam().roster[idx];
+  if (!p) return;
   p.retrain = { type, target, weeksLeft: weeks, totalWeeks: weeks };
   closeModal(); saveGame(); switchTab(currentTab);
-  toast(`Đã giao giáo án luyện tập (${weeks} tuần) cho ${p.name}!`, '#0AC8B9');
+  const sum = formatRetrainSummary(p);
+  toast(`Đã giao giáo án ${sum ? sum.label : ''} (${weeks} tuần) cho ${p.name}!`, '#0AC8B9');
+}
+
+// POT & Age-aware realistic stat progression for group training (prevents instant 99-all-stats & includes bench!)
+function applySmartTrainingStat(p, key, baseGain, intensityMult = 1.0, isBench = false) {
+  const cur = p.stats[key] || 70;
+  if (cur >= 99) return 0;
+  const pot = p.pot || 85;
+  let prob = 0.92;
+  if (cur < pot && cur < 88) {
+    prob = 0.96 + (p.age <= 21 ? 0.14 : 0);
+  } else if (cur < 90) {
+    prob = 0.72;
+  } else if (cur < 95) {
+    prob = 0.36;
+  } else {
+    prob = 0.18;
+  }
+  prob *= intensityMult * (isBench ? 0.75 : 1.0);
+  let gained = 0;
+  for (let i = 0; i < baseGain; i++) {
+    if (p.stats[key] >= 99) break;
+    if (prob >= 1 || Math.random() < prob) {
+      p.stats[key] = clamp(p.stats[key] + 1, 1, 99);
+      gained++;
+      prob *= 0.55;
+    }
+  }
+  return gained;
 }
 
 function renderTraining(el) {
+  const team = getPlayerTeam();
+  const intensity = TRAINING_INTENSITIES[G.trainingIntensity] || TRAINING_INTENSITIES.standard;
+  const drillActive = G.weeklyTacticDrill ? WEEKLY_TACTIC_DRILLS[G.weeklyTacticDrill] : null;
+  const resBal = getTeamResourceBalance(team);
+  const scaleSta = (v) => Math.max(4, Math.round(v * intensity.staMult));
+  const scaleTp = (v) => Math.round(v * intensity.tpMult);
+
   const sessions = [
-    { id:'soloq', name:'Leo Rank Đơn (SoloQ)', desc:'+1 MEC, +1 LAN toàn đội • +200 TP • -16% STA', icon:'🎮' },
-    { id:'scrim', name:'Đấu Tập Scrim Quốc Tế', desc:'+1 MAC, +1 TF • +6% Synergy • +280 TP • -20% STA', icon:'⚔️' },
-    { id:'vod', name:'Phân Tích VOD & Meta', desc:'+1 MAC, +1 MEN • +220 TP • Giảm Run tay • -8% STA', icon:'📼' },
-    { id:'rest', name:'Nghỉ Ngơi & Tâm Lý', desc:'+40% STA • Xóa Tilt • +4% Synergy', icon:'☕' }
+    { id: 'soloq', name: 'Leo Rank Đơn (SoloQ)', desc: `Tăng MEC & LAN (theo POT/Tuổi, gồm cả dự bị) • +${scaleTp(200 + team.facilities.training * 25)} TP • -${scaleSta(16)}% STA`, icon: '🎮' },
+    { id: 'scrim_mid', name: 'Scrim Tiêu Chuẩn (Hạng Trung)', desc: `Tăng MAC & TF an toàn • +6% Synergy • +${scaleTp(260 + team.facilities.training * 28)} TP • -${scaleSta(16)}% STA`, icon: '⚔️' },
+    { id: 'scrim_top', name: 'Scrim Đội Top / Quốc Tế', desc: `Cơ hội +2 MAC/TF cực cao • +9% Synergy • +${scaleTp(340 + team.facilities.training * 32)} TP • -${scaleSta(24)}% STA (Thua Scrim có thể +7 Tilt)`, icon: '🏆' },
+    { id: 'vod', name: 'Phân Tích VOD & Meta', desc: `Tăng MAC & MEN • Xóa Run tay tân binh • +${scaleTp(220 + team.facilities.training * 25)} TP • -${scaleSta(8)}% STA`, icon: '📼' },
+    { id: 'fearless_bootcamp', name: 'Tập Bể Tướng Fearless (Bootcamp)', desc: `Rút ngắn 1 tuần toàn bộ giáo án tập tướng + nâng bậc 1 tướng B/A cho 2–3 trụ cột • +${scaleTp(140)} TP • -${scaleSta(14)}% STA`, icon: '🎭' },
+    { id: 'rest', name: 'Nghỉ Ngơi & Tâm Lý', desc: `+40% STA toàn đội (gồm dự bị) • Xóa sạch Tilt • +4% Synergy`, icon: '☕' }
   ];
+
+  const renderRetrainCard = (p, i, isBench) => {
+    const sum = formatRetrainSummary(p);
+    const ps = getPlaystyleObj(p.role, p.primaryStyle);
+    const fitMeta = G.patch?.mapMeta?.favor?.includes(p.primaryStyle);
+    const disMeta = G.patch?.mapMeta?.disfavor?.includes(p.primaryStyle);
+    return `
+      <div class="card flex-col justify-between gap-2" style="${isBench ? 'border-color:rgba(148,163,184,0.28);' : ''}">
+        <div>
+          <div class="flex items-center justify-between gap-1">
+            <b style="font-size:12.5px;">${p.name}</b>
+            <span class="badge ${isBench ? 'tier-B' : 'tier-A'}" style="font-size:9.5px;">${p.role}${isBench ? ' • Sub' : ''}</span>
+          </div>
+          <div class="text-muted" style="font-size:10px;">OVR ${p.ovr} • POT ${p.pot} • STA <b class="${p.sta < 60 ? 'text-red' : 'text-green'}">${p.sta}%</b></div>
+          <div style="font-size:10px;margin-top:2px;">
+            <span class="badge tag-${ps.res}" style="font-size:9px;">${ps.name}</span>
+            ${fitMeta ? '<span style="color:#4ADE80;font-size:9.5px;"> 🔥Meta</span>' : disMeta ? '<span style="color:#F87171;font-size:9.5px;"> ❄️Lệch</span>' : ''}
+          </div>
+          ${sum ? `
+            <div class="mt-2" style="background:rgba(10,200,185,0.08);border:1px solid rgba(10,200,185,0.35);border-radius:6px;padding:5px 6px;">
+              <div class="text-cyan" style="font-size:10.5px;font-weight:700;">${sum.icon} ${sum.label}</div>
+              <div class="text-muted" style="font-size:10px;">${sum.sub}</div>
+              <div style="height:4px;background:rgba(148,163,184,0.2);border-radius:3px;margin-top:4px;overflow:hidden;">
+                <div style="height:100%;width:${sum.pct}%;background:#0AC8B9;"></div>
+              </div>
+            </div>` : `<div class="text-muted mt-2" style="font-size:10.5px;">Chưa giao giáo án cá nhân</div>`}
+        </div>
+        <div class="flex gap-1">
+          <button class="btn btn-sm w-full" onclick="openRetrainModal(${i})">🎯 ${sum ? 'Đổi' : 'Chọn Giáo Án'}</button>
+          ${sum ? `<button class="btn btn-sm btn-ghost" style="padding:2px 6px;color:#F87171;" title="Hủy giáo án đang chạy" onclick="cancelRetrain(${i})">✕</button>` : ''}
+        </div>
+      </div>`;
+  };
+
   el.innerHTML = `
-    <div class="flex items-center justify-between mb-3">
-      <div><h2 class="font-title text-gold-bright">Trung Tâm Huấn Luyện Tuần ${G.week}</h2><p class="text-muted">Dùng AP hàng tuần để cày chỉ số, tăng Synergy hoặc mở giáo án chuyển hóa lối chơi từng cá nhân.</p></div>
-      <span class="badge tier-S" style="font-size:13px;">AP Còn Lại: ${G.ap} / ${G.maxAp}</span>
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <div>
+        <h2 class="font-title text-gold-bright">Trung Tâm Huấn Luyện Tuần ${G.week}</h2>
+        <p class="text-muted" style="font-size:12px;">Patch <b>${G.patch.version}</b> (${G.patch.mapMeta.name}) • ${resBal.label} • Toàn bộ đội chính & dự bị đều được tập luyện!</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button class="btn btn-sm btn-cyan" onclick="openStatGuideModal()">📖 Giải Thích Chỉ Số</button>
+        <span class="badge tier-S" style="font-size:13px;">AP Còn Lại: ${G.ap} / ${G.maxAp}</span>
+      </div>
     </div>
-    <div class="grid grid-2 mb-3">
+
+    <div class="panel mb-3" style="padding:10px 12px;">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <strong class="text-gold" style="font-size:12.5px;">⚙️ Cường Độ Tập Luyện:</strong>
+          <span class="text-muted" style="font-size:11.5px;margin-left:6px;">${intensity.desc}</span>
+        </div>
+        <div class="flex flex-wrap gap-1">
+          ${Object.values(TRAINING_INTENSITIES).map(it => `
+            <button class="btn btn-sm ${intensity.id === it.id ? 'btn-cyan' : 'btn-ghost'}" onclick="setTrainingIntensity('${it.id}')">${it.name}</button>
+          `).join('')}
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-3 mb-3">
       ${sessions.map(s => `
         <div class="panel flex-col justify-between gap-2">
           <div>
-            <div style="font-size:16px;font-weight:700;">${s.icon} ${s.name}</div>
-            <div class="text-cyan mt-1" style="font-size:12px;">${s.desc}</div>
+            <div style="font-size:14.5px;font-weight:700;">${s.icon} ${s.name}</div>
+            <div class="text-cyan mt-1" style="font-size:11.5px;line-height:1.4;">${s.desc}</div>
           </div>
-          <button class="btn w-full" ${G.ap <= 0 ? 'disabled' : ''} onclick="runTraining('${s.id}')">Thực Hiện (-1 AP)</button>
+          <button class="btn btn-sm w-full" ${G.ap <= 0 ? 'disabled' : ''} onclick="runTraining('${s.id}')">Thực Hiện (-1 AP)</button>
         </div>
       `).join('')}
     </div>
-    <div class="panel">
-      <h3 class="font-title text-gold mb-2">Giáo Án Chuyển Hóa Lối Chơi & Bể Tướng Đang Chạy</h3>
-      <div class="grid grid-5">
-        ${getPlayerTeam().roster.slice(0, 5).map((p, i) => `
-          <div class="card flex-col justify-between gap-2">
-            <div>
-              <b>${p.name}</b> <span class="text-muted">(${p.role})</span>
-              <div class="text-cyan mt-1" style="font-size:11px;">${p.retrain ? `Đang luyện (${p.retrain.weeksLeft}w còn lại)` : 'Chưa giao giáo án'}</div>
-            </div>
-            <button class="btn btn-sm w-full" onclick="openRetrainModal(${i})">🎯 Chọn Giáo Án</button>
-          </div>
-        `).join('')}
+
+    <div class="panel mb-3" style="border-color:rgba(168,85,247,0.45);background:rgba(168,85,247,0.05);">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div>
+          <h3 class="font-title text-gold" style="font-size:14px;">🧭 Diễn Tập Chiến Thuật Tuần ${G.week} (-1 AP • -${scaleSta(12)}% STA • +${scaleTp(160)} TP • +4% Synergy)</h3>
+          <div class="text-muted" style="font-size:11px;">Chọn 1 bài đánh trọng tâm để tăng <b>+12⚡ Năng lượng mở trận</b> & thưởng thực chiến cho toàn bộ các trận đấu trong tuần này.</div>
+        </div>
+        ${drillActive ? `<span class="badge tier-Sp">✅ Đang kích hoạt: ${drillActive.icon} ${drillActive.name}</span>` : `<span class="badge tier-B">Chưa diễn tập tuần này</span>`}
       </div>
-    </div>`;
+      <div class="grid grid-3">
+        ${Object.values(WEEKLY_TACTIC_DRILLS).map(d => {
+          const active = G.weeklyTacticDrill === d.id;
+          return `
+          <div class="card flex-col justify-between gap-2" style="${active ? 'border-color:#A855F7;background:rgba(168,85,247,0.12);' : ''}">
+            <div>
+              <strong style="font-size:12.5px;">${d.icon} ${d.name}</strong>
+              <div class="text-muted mt-1" style="font-size:11px;">${d.desc}</div>
+            </div>
+            <button class="btn btn-sm w-full ${active ? 'btn-ghost' : 'btn-cyan'}" ${(G.ap <= 0 || active) ? 'disabled' : ''} onclick="runTacticalDrill('${d.id}')">
+              ${active ? '✓ Đã chuẩn bị cho tuần này' : 'Diễn Tập Bài Này (-1 AP)'}
+            </button>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+
+    <div class="panel mb-3">
+      <h3 class="font-title text-gold mb-2">Giáo Án Chuyển Hóa Lối Chơi & Bể Tướng — Đội Hình Chính (5)</h3>
+      <div class="grid grid-5">
+        ${team.roster.slice(0, 5).map((p, i) => renderRetrainCard(p, i, false)).join('')}
+      </div>
+    </div>
+
+    ${team.roster.length > 5 ? `
+    <div class="panel">
+      <h3 class="font-title text-cyan mb-2">Giáo Án Cá Nhân — Đội Dự Bị / Ươm Mầm (${team.roster.length - 5})</h3>
+      <div class="grid grid-5">
+        ${team.roster.slice(5).map((p, bIdx) => renderRetrainCard(p, bIdx + 5, true)).join('')}
+      </div>
+    </div>` : ''}`;
+}
+
+function runTacticalDrill(drillId) {
+  if (G.ap <= 0) return toast('Hết AP tuần này!', '#E84057');
+  const drill = WEEKLY_TACTIC_DRILLS[drillId];
+  if (!drill) return;
+  const team = getPlayerTeam();
+  const intensity = TRAINING_INTENSITIES[G.trainingIntensity] || TRAINING_INTENSITIES.standard;
+  G.ap--;
+  G.weeklyTacticDrill = drillId;
+  const staCost = Math.max(4, Math.round(12 * intensity.staMult));
+  const tpGain = Math.round((160 + team.facilities.training * 20) * intensity.tpMult);
+  let burnedOut = [];
+  team.roster.forEach((p, idx) => {
+    const isBench = idx >= 5;
+    p.sta = clamp(p.sta - Math.round(staCost * (isBench ? 0.7 : 1)), 15, 100);
+    if (intensity.id === 'light') p.tilt = Math.max(0, (p.tilt || 0) - 6);
+    if (intensity.id === 'crunch' && p.sta < 40) { p.tilt = clamp((p.tilt || 0) + 12, 0, 100); burnedOut.push(p.name); }
+    applySmartTrainingStat(p, 'mac', 1, intensity.statMult * 0.65, isBench);
+    p.ovr = calcPlayerOvr(p);
+  });
+  G.tp += tpGain;
+  team.synergy = clamp(team.synergy + 4, 0, 100);
+  saveGame(); updateTopBar(); switchTab('training');
+  toast(`🧭 Đã diễn tập ${drill.name} (+${tpGain} TP, +4% Synergy, +12⚡ năng lượng mở trận tuần này)!${burnedOut.length ? ` ⚠️ Quá tải: ${burnedOut.join(', ')}` : ''}`, '#A855F7');
 }
 
 function runTraining(type) {
@@ -6808,20 +7899,114 @@ function runTraining(type) {
   const team = getPlayerTeam();
   const trLv = team.facilities.training;
   const mechBonus = team.coaches.mech ? 1 : 0;
+  const intensity = TRAINING_INTENSITIES[G.trainingIntensity] || TRAINING_INTENSITIES.standard;
   G.ap--;
-  team.roster.slice(0, 5).forEach(p => {
-    if (type === 'soloq') { p.stats.mec = clamp(p.stats.mec + 1 + mechBonus, 1, 99); p.stats.lan = clamp(p.stats.lan + 1, 1, 99); p.sta = clamp(p.sta - 16, 15, 100); }
-    if (type === 'scrim') { p.stats.mac = clamp(p.stats.mac + 1, 1, 99); p.stats.tf = clamp(p.stats.tf + 1, 1, 99); p.sta = clamp(p.sta - 20, 15, 100); }
-    if (type === 'vod') { p.stats.mac = clamp(p.stats.mac + 1, 1, 99); p.stats.men = clamp(p.stats.men + 1, 1, 99); p.rookieNerves = false; p.sta = clamp(p.sta - 8, 15, 100); }
-    if (type === 'rest') { p.sta = clamp(p.sta + 40, 15, 100); p.tilt = 0; }
+
+  let statGainsTotal = 0;
+  const burnedOut = [];
+  const completedRetrains = [];
+  const upgradedChamps = [];
+
+  if (type === 'rest') {
+    team.roster.forEach(p => {
+      p.sta = clamp(p.sta + 40, 15, 100);
+      p.tilt = 0;
+    });
+    team.synergy = clamp(team.synergy + 4, 0, 100);
+    saveGame(); updateTopBar(); switchTab('training');
+    return toast('☕ Toàn đội (gồm cả dự bị) đã hồi +40% Thể lực, xóa sạch Tilt & +4% Synergy!', '#22C55E');
+  }
+
+  let scrimResultMsg = '';
+  let scrimLost = false;
+  if (type === 'scrim_top') {
+    const topPools = G.teams.filter(t => t.id !== team.id).sort((a, b) => calcTeamOvr(b) - calcTeamOvr(a)).slice(0, 10);
+    const partner = topPools[randInt(0, Math.max(0, topPools.length - 1))];
+    const myPow = calcTeamOvr(team) + (team.synergy || 70) * 0.08 + randInt(-5, 5);
+    const oppPow = (partner ? calcTeamOvr(partner) : 85) + randInt(-4, 5);
+    if (myPow >= oppPow) {
+      scrimResultMsg = `Thắng Scrim trước ${partner ? partner.short : 'Top Team'}! Tinh thần dâng cao!`;
+    } else {
+      scrimLost = true;
+      scrimResultMsg = `Thua Scrim trước ${partner ? partner.short : 'Top Team'} (rút ra nhiều bài học MAC/TF, nhưng hơi áp lực +7 Tilt).`;
+    }
+  }
+
+  const baseSta = type === 'soloq' ? 16 : type === 'scrim_top' ? 24 : type === 'scrim_mid' ? 16 : type === 'scrim' ? 18 : type === 'fearless_bootcamp' ? 14 : 8;
+  const staLoss = Math.max(4, Math.round(baseSta * intensity.staMult));
+
+  team.roster.forEach((p, idx) => {
+    const isBench = idx >= 5;
+    const drain = Math.round(staLoss * (isBench ? 0.7 : 1));
+    p.sta = clamp(p.sta - drain, 15, 100);
+
+    if (type === 'soloq') {
+      statGainsTotal += applySmartTrainingStat(p, 'mec', 1 + mechBonus, intensity.statMult, isBench);
+      statGainsTotal += applySmartTrainingStat(p, 'lan', 1, intensity.statMult, isBench);
+    } else if (type === 'scrim_top') {
+      statGainsTotal += applySmartTrainingStat(p, 'mac', 2, intensity.statMult, isBench);
+      statGainsTotal += applySmartTrainingStat(p, 'tf', 2, intensity.statMult, isBench);
+      if (scrimLost && !isBench) p.tilt = clamp((p.tilt || 0) + 7, 0, 100);
+      else p.tilt = Math.max(0, (p.tilt || 0) - 8);
+    } else if (type === 'scrim_mid' || type === 'scrim') {
+      statGainsTotal += applySmartTrainingStat(p, 'mac', 1, intensity.statMult, isBench);
+      statGainsTotal += applySmartTrainingStat(p, 'tf', 1, intensity.statMult, isBench);
+    } else if (type === 'vod') {
+      statGainsTotal += applySmartTrainingStat(p, 'mac', 1, intensity.statMult, isBench);
+      statGainsTotal += applySmartTrainingStat(p, 'men', 1, intensity.statMult, isBench);
+      p.rookieNerves = false;
+    } else if (type === 'fearless_bootcamp') {
+      if (p.retrain && p.retrain.type === 'champ') {
+        const doneMsg = completePlayerRetrainStep(p, 1);
+        if (doneMsg) completedRetrains.push(doneMsg);
+      }
+      if (!isBench && Math.random() < (0.6 * intensity.statMult)) {
+        const order = ['C', 'B', 'A', 'S', 'S+'];
+        const cands = Object.entries(p.pool).filter(([, gr]) => gr === 'C' || gr === 'B' || gr === 'A');
+        if (cands.length) {
+          const [cid, curGr] = cands[randInt(0, cands.length - 1)];
+          const nxt = order[Math.min(order.length - 1, order.indexOf(curGr) + 1)];
+          p.pool[cid] = nxt;
+          const chName = BASE_CHAMPIONS.find(c => c.id === cid)?.name || cid;
+          upgradedChamps.push(`${p.name}: ${chName}→${nxt}`);
+        }
+      }
+    }
+
+    // Intensity side-effects (Light eases tilt; Crunch can speed up active retrain OR cause burnout if STA < 40%)
+    if (intensity.id === 'light') {
+      p.tilt = Math.max(0, (p.tilt || 0) - 6);
+    } else if (intensity.id === 'crunch') {
+      if (p.retrain && type !== 'fearless_bootcamp' && Math.random() < 0.35) {
+        const doneMsg = completePlayerRetrainStep(p, 1);
+        if (doneMsg) completedRetrains.push(doneMsg);
+      }
+      if (p.sta < 40) {
+        p.tilt = clamp((p.tilt || 0) + 12, 0, 100);
+        burnedOut.push(p.name);
+      }
+    }
     p.ovr = calcPlayerOvr(p);
   });
-  if (type === 'soloq') G.tp += 200 + trLv * 25;
-  if (type === 'scrim') { G.tp += 280 + trLv * 30; team.synergy = clamp(team.synergy + 6 + (team.coaches.draft ? 3 : 0), 0, 100); }
-  if (type === 'vod') G.tp += 220 + trLv * 25;
-  if (type === 'rest') team.synergy = clamp(team.synergy + 4, 0, 100);
+
+  let tpGain = 0;
+  if (type === 'soloq') tpGain = Math.round((200 + trLv * 25) * intensity.tpMult);
+  else if (type === 'scrim_top') { tpGain = Math.round((340 + trLv * 32) * intensity.tpMult); team.synergy = clamp(team.synergy + 9 + (team.coaches.draft ? 3 : 0), 0, 100); }
+  else if (type === 'scrim_mid' || type === 'scrim') { tpGain = Math.round((260 + trLv * 28) * intensity.tpMult); team.synergy = clamp(team.synergy + 6 + (team.coaches.draft ? 3 : 0), 0, 100); }
+  else if (type === 'vod') tpGain = Math.round((220 + trLv * 25) * intensity.tpMult);
+  else if (type === 'fearless_bootcamp') { tpGain = Math.round((140 + trLv * 18) * intensity.tpMult); team.synergy = clamp(team.synergy + 2, 0, 100); }
+  G.tp += tpGain;
+
   saveGame(); updateTopBar(); switchTab('training');
-  toast('Hoàn tất buổi huấn luyện!', '#22C55E');
+  const extras = [
+    statGainsTotal > 0 ? `+${statGainsTotal} điểm chỉ số` : '',
+    tpGain > 0 ? `+${tpGain} TP` : '',
+    scrimResultMsg,
+    upgradedChamps.length ? `🎭 Mở rộng bể tướng: ${upgradedChamps.slice(0, 3).join(', ')}` : '',
+    completedRetrains.length ? `✅ Xong giáo án: ${completedRetrains.join(', ')}` : '',
+    burnedOut.length ? `⚠️ Quá tải STA <40%: ${burnedOut.slice(0, 3).join(', ')}` : ''
+  ].filter(Boolean).join(' • ');
+  toast(`Hoàn tất buổi huấn luyện! ${extras}`, scrimLost || burnedOut.length ? '#F59E0B' : '#22C55E');
 }
 
 /* ============================================================================
@@ -6877,6 +8062,7 @@ function renderTransfers(el) {
       <button class="subtab ${transferSubTab === 'expiring' ? 'active' : ''}" onclick="transferSubTab='expiring';switchTab('transfers')">🔥 Sắp Hết Hợp Đồng (${expiringCount})</button>
       <button class="subtab ${transferSubTab === 'free' ? 'active' : ''}" onclick="transferSubTab='free';switchTab('transfers')">🌐 Tự Do (${G.freeAgents.length})</button>
       <button class="subtab ${transferSubTab === 'buyout' ? 'active' : ''}" onclick="transferSubTab='buyout';switchTab('transfers')">🤝 Mua Đứt CLB Khác</button>
+      <button class="subtab ${transferSubTab === 'news' ? 'active' : ''}" onclick="transferSubTab='news';switchTab('transfers')">📰 Tin Chuyển Nhượng (${(G.transferHistory || []).length})</button>
       <button class="subtab ${transferSubTab === 'legends' ? 'active' : ''}" onclick="transferSubTab='legends';switchTab('transfers')">👑 21 Huyền Thoại Đỉnh Cao</button>
       <button class="subtab ${transferSubTab === 'academy' ? 'active' : ''}" onclick="transferSubTab='academy';switchTab('transfers')">🌱 Học Viện Trẻ (${G.academyProspects.length})</button>
     </div>
@@ -6955,6 +8141,55 @@ function renderTransfers(el) {
           </button>
         </div>`;
       }).join('')}</div>`;
+  } else if (transferSubTab === 'news') {
+    const allNews = G.transferHistory || [];
+    const filtered = allNews.filter(ev => {
+      if (transferNewsFilter === 'blockbuster') return ev.kind === 'blockbuster' || ev.kind === 'buyout' || ev.ovr >= 86;
+      if (transferNewsFilter === 'region') return ev.region === G.playerRegion;
+      if (transferNewsFilter === 'moves') return ['blockbuster', 'buyout', 'signing', 'promote'].includes(ev.kind);
+      if (transferNewsFilter === 'retire') return ev.kind === 'retire';
+      return true;
+    });
+    const kindMeta = {
+      blockbuster: { badge: '🔥 BOM TẤN', cls: 'tag-legend', col: '#F59E0B' },
+      buyout: { badge: '💰 MUA ĐỨT', cls: 'tier-S', col: '#FACC15' },
+      signing: { badge: '✍️ KÝ TỰ DO', cls: 'tier-A', col: '#0AC8B9' },
+      resign: { badge: '🔒 GIA HẠN', cls: 'tier-A', col: '#22C55E' },
+      promote: { badge: '🌱 ĐÔN ĐỘI 1', cls: 'tier-B', col: '#38BDF8' },
+      release: { badge: '🌐 LÊN TỰ DO', cls: 'tier-C', col: '#94A3B8' },
+      retire: { badge: '🎓 GIẢI NGHỆ', cls: 'tier-D', col: '#FB7185' }
+    };
+    body.innerHTML = `
+      <div class="panel flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div class="flex flex-wrap gap-1">
+          <button class="btn btn-sm ${transferNewsFilter === 'all' ? 'btn-cyan' : 'btn-ghost'}" onclick="transferNewsFilter='all';switchTab('transfers')">Tất cả (${allNews.length})</button>
+          <button class="btn btn-sm ${transferNewsFilter === 'blockbuster' ? 'btn-cyan' : 'btn-ghost'}" onclick="transferNewsFilter='blockbuster';switchTab('transfers')">🔥 Bom Tấn & Mua Đứt</button>
+          <button class="btn btn-sm ${transferNewsFilter === 'region' ? 'btn-cyan' : 'btn-ghost'}" onclick="transferNewsFilter='region';switchTab('transfers')">🏛️ Khu vực ${G.playerRegion}</button>
+          <button class="btn btn-sm ${transferNewsFilter === 'moves' ? 'btn-cyan' : 'btn-ghost'}" onclick="transferNewsFilter='moves';switchTab('transfers')">✍️ Thương Vụ Mới</button>
+          <button class="btn btn-sm ${transferNewsFilter === 'retire' ? 'btn-cyan' : 'btn-ghost'}" onclick="transferNewsFilter='retire';switchTab('transfers')">🎓 Giải Nghệ</button>
+        </div>
+        <span class="text-muted" style="font-size:11px;">Cập nhật tự động theo từng đợt Chuyển Nhượng Giữa Mùa & Stove League</span>
+      </div>
+      <div class="flex-col gap-2">
+        ${filtered.length ? filtered.slice(0, 60).map(ev => {
+          const km = kindMeta[ev.kind] || kindMeta.signing;
+          return `<div class="panel flex flex-wrap items-center justify-between gap-2" style="padding:9px 12px;border-left:3px solid ${km.col};">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="badge ${km.cls}" style="font-size:9.5px;">${km.badge}</span>
+              <span class="badge tier-B" style="font-size:9.5px;">${ev.role}</span>
+              <b style="font-size:13px;">${escHtml(ev.playerName)}</b>
+              <span class="font-num text-gold" style="font-size:12px;">OVR ${ev.ovr}</span>
+              <span class="text-cyan" style="font-size:12px;">${escHtml(ev.fromTeam || 'Tự Do')} ➔ <b>${escHtml(ev.toTeam || '—')}</b></span>
+              ${ev.region ? `<span class="badge tier-C" style="font-size:9px;">${ev.region}</span>` : ''}
+            </div>
+            <div class="text-right" style="font-size:11px;">
+              ${ev.fee ? `<span class="text-gold font-num" style="margin-right:8px;">${fmtMoney(ev.fee)}</span>` : ''}
+              <span class="text-muted">Mùa ${ev.season} • W${ev.week}</span>
+              ${ev.note ? `<div class="text-muted" style="font-size:10.5px;">${escHtml(ev.note)}</div>` : ''}
+            </div>
+          </div>`;
+        }).join('') : `<div class="panel text-muted text-center">Chưa có thương vụ nào được ghi nhận ở bộ lọc này. Khi bước vào kỳ Chuyển Nhượng Giữa Mùa (W13, W28) và Stove League Cuối Mùa (W45–47), toàn bộ bom tấn của 6 khu vực sẽ hiện tại đây!</div>`}
+      </div>`;
   } else {
     body.innerHTML = `<div class="grid grid-3">${G.academyProspects.map((p, i) => {
       const locked = !winOpen || capFull;
@@ -7080,10 +8315,22 @@ function signFreeAgent(idx, fee) {
   if (team.roster.length >= 10) return toast('Đội đã đạt giới hạn 10 người!', '#E84057');
   if (team.budget < fee) return toast('Không đủ ngân sách!', '#E84057');
   const p = G.freeAgents.splice(idx, 1)[0];
+  const prevShort = p.prevTeamShort || 'Tự Do';
   p.contractYears = 2;
   p.contractEndSeason = G.season + (G.week >= 45 ? 2 : 1);
   delete p.prevTeamShort;
   team.budget -= fee; team.roster.push(p);
+  logTransferEvent({
+    kind: p.ovr >= 86 ? 'blockbuster' : 'signing',
+    playerName: p.name,
+    role: p.role,
+    ovr: p.ovr,
+    fromTeam: prevShort,
+    toTeam: team.short,
+    region: team.region,
+    fee,
+    note: `CLB của bạn ký hợp đồng 2 mùa (đến ${p.contractEndSeason})`
+  });
   saveGame(); updateTopBar(); switchTab('transfers');
   toast(`Đã ký hợp đồng 2 mùa với ${p.name} (đến cuối ${p.contractEndSeason})!`, '#22C55E');
 }
@@ -7098,13 +8345,27 @@ function buyoutPlayer(fromTeamId, pId, fee) {
   const pIdx = fromTeam.roster.findIndex(x => x.id === pId);
   if (pIdx === -1) return;
   const p = fromTeam.roster.splice(pIdx, 1)[0];
-  const rep = makePlayer(`${fromTeam.short}_New`, p.role, fromTeam.region, 78);
-  rep.contractYears = 2; rep.contractEndSeason = G.season + (G.week >= 45 ? 2 : 1);
-  fromTeam.roster.push(rep);
   p.contractYears = 2;
   p.contractEndSeason = G.season + (G.week >= 45 ? 2 : 1);
   team.budget -= fee; fromTeam.budget += fee;
   team.roster.push(p);
+  logTransferEvent({
+    kind: p.ovr >= 86 ? 'blockbuster' : 'buyout',
+    playerName: p.name,
+    role: p.role,
+    ovr: p.ovr,
+    fromTeam: fromTeam.short,
+    toTeam: team.short,
+    region: team.region,
+    fee,
+    note: `CLB của bạn mua đứt từ ${fromTeam.name}`
+  });
+  // Selling AI club logically replaces the departed player (promote sub -> sign legal FA -> regional rookie)
+  if (!fromTeam.roster.some(x => x.role === p.role)) {
+    fillAiTeamRoleLogically(fromTeam, p.role, { isReplacement: true, cashAvailable: fee });
+  } else {
+    normalizeTeamRosterOrder(fromTeam);
+  }
   saveGame(); updateTopBar(); switchTab('transfers');
   toast(`Đã chiêu mộ ${p.name} từ ${fromTeam.name} (HĐ đến cuối ${p.contractEndSeason})!`, '#C8AA6E');
 }
@@ -10698,14 +11959,18 @@ function getWardZoneCoords(side, zone) {
 }
 
 // Physically place a ward ONLY when a real champion arrives at (wx, wy)!
-function placeWardAtPoint(side, zone, wx, wy, isControl = false, placer = null) {
+function placeWardAtPoint(side, zone, wx, wy, isControl = false, placer = null, extra = {}) {
   const L = M?.live;
   if (!L) return null;
-  const teamWards = L.wards.filter(w => w.side === side && w.expiresAt > L.sec);
-  if (teamWards.length >= 5) {
+  const isFlank = !!extra.isFlank;
+  const teamWards = L.wards.filter(w => w.side === side && w.expiresAt > L.sec && !w.isFlank);
+  if (!isFlank && teamWards.length >= 5) {
     const oldest = teamWards.sort((a, b) => a.expiresAt - b.expiresAt)[0];
     const idx = L.wards.indexOf(oldest);
     if (idx >= 0) L.wards.splice(idx, 1);
+  }
+  if (isFlank) {
+    L.wards = L.wards.filter(w => !(w.side === side && w.isFlank));
   }
   const ward = {
     id: `w_${side}_${Math.floor(L.sec)}_${randInt(100, 999)}`,
@@ -10713,23 +11978,28 @@ function placeWardAtPoint(side, zone, wx, wy, isControl = false, placer = null) 
     zone,
     x: clamp(wx, 0.14, 0.86),
     y: clamp(wy, 0.14, 0.86),
-    r: isControl ? 0.125 : 0.112,
+    r: isFlank ? 0.118 : isControl ? 0.125 : 0.112,
     control: isControl,
+    isFlank,
     placedBy: placer ? placer.p.name : '',
     placedAt: L.sec,
-    expiresAt: L.sec + (isControl ? 210 : 120),
+    expiresAt: L.sec + (isFlank ? 140 : isControl ? 210 : 120),
     revealedUntil: 0
   };
   L.wards.push(ward);
   if (side === 'blue') L.bVision += isControl ? 3 : 2;
   else L.rVision += isControl ? 3 : 2;
-  L.fx.push({ type: 'ring', x: ward.x, y: ward.y, r: 3, maxR: 16, color: isControl ? '#EC4899' : (side === 'blue' ? '#38BDF8' : '#FB7185'), a: 0.85 });
+  L.fx.push({ type: 'ring', x: ward.x, y: ward.y, r: 3, maxR: isFlank ? 24 : 16, color: isFlank ? '#C084FC' : isControl ? '#EC4899' : (side === 'blue' ? '#38BDF8' : '#FB7185'), a: 0.9 });
 
   // Control Ward placed near enemy ward immediately reveals & destroys it!
   if (isControl) {
     const enemySide = side === 'blue' ? 'red' : 'blue';
     const cleared = L.wards.filter(w => w.side === enemySide && Math.hypot(w.x - ward.x, w.y - ward.y) <= ward.r);
     if (cleared.length) {
+      if (enemySide === 'blue' && cleared.some(w => w.isFlank)) {
+        if (L.splitPush) L.splitPush.flankWardId = null;
+        addLiveLog(`⚠️ ${M.red.short} đã cắm Mắt Kiểm Soát phá mất MẮT BỌC HẬU TP của bạn!`, '#F97316');
+      }
       L.wards = L.wards.filter(w => !cleared.includes(w));
       if (side === 'blue') {
         L.bVision += cleared.length * 2;
@@ -10902,7 +12172,26 @@ function getStagePower(side) {
     return s + (ms >= 35 ? 1.8 : ms <= -35 ? -1.6 : 0);
   }, 0);
 
-  return (base + goldMod + dragMod + soulMod + elderMod + baronMod + ultMod + visionMod + tacticMod + antiHealMod + mentalMod) * (0.48 + 0.52 * aliveRatio);
+  // Patch Item Buff/Nerf/Rework Live Combat Impact (completed items actually scale teamfight power!)
+  const itemPatchMod = sideUnits.filter(u => u.alive).reduce((sum, u) => {
+    const order = (u.buildOrder && u.buildOrder.length) ? u.buildOrder : (u.ch?.items || []);
+    let uMod = 0;
+    for (let k = 0; k < Math.min(u.itemsBuilt || 0, order.length); k++) {
+      uMod += getItemPatchPowerDelta(order[k], G?.patch);
+    }
+    return sum + clamp(uMod, -2.5, 3.2);
+  }, 0);
+
+  // Weekly Tactical Drill Bonus (from Training Tab)
+  let drillMod = 0;
+  if (side === 'blue' && L.weeklyDrill) {
+    if (L.weeklyDrill === 'protect_5v5') drillMod = 2.2;
+    else if (L.weeklyDrill === 'obj_bait' && (L.objBait?.active || visDiff >= 1)) drillMod = 2.4;
+    else if (L.weeklyDrill === 'split131' && L.splitPush?.active) drillMod = 2.4;
+    else drillMod = 0.8;
+  }
+
+  return (base + goldMod + dragMod + soulMod + elderMod + baronMod + ultMod + visionMod + tacticMod + antiHealMod + mentalMod + itemPatchMod + drillMod) * (0.48 + 0.52 * aliveRatio);
 }
 
 function startLiveRiftGame() {
@@ -10970,6 +12259,17 @@ function startLiveRiftGame() {
     redAntiHeal: false,
     calmMentalCdUntil: 0, // Cooldown for Coach Calm-Tilt intervention
     gaPickerOpen: false,
+    splitPush: {
+      active: false,
+      roleIdx: 0, // 0 TOP or 2 MID
+      lane: 'bot', // opposite of Baron/Dragon
+      targetObj: 'baron',
+      flankWardId: null,
+      redMatchIdx: null,
+      pickerOpen: false,
+      tpFlankCdUntil: 0,
+      riskTimer: 26
+    },
     roamLanes: [], // subset of ['top', 'mid', 'bot'] — cross-map gank assist & TP ganks
     laneOrders: {
       TOP: { mode: 'farm', target: 'mid' },
@@ -10981,7 +12281,8 @@ function startLiveRiftGame() {
     laneTpPlayCd: { TOP: 0, MID: 0 },
     laneOrderCd: { TOP: 0, JGL: 0, MID: 0, ADC: 0, SUP: 0 },
     buildCdUntil: 0,
-    energy: 45, maxEnergy,
+    weeklyDrill: G?.weeklyTacticDrill || null,
+    energy: Math.min(maxEnergy, 45 + (G?.weeklyTacticDrill ? 12 : 0)), maxEnergy,
     analysis,
     structs: createMapStructures(),
     jungleCamps: createJungleCamps(),
@@ -11623,6 +12924,217 @@ function buyGuardianAngel(roleIdx) {
   renderCounterItemsBar();
 }
 
+// 🔱 1-3-1 Split Push & 🌀 Flank Ward Teleport Collapse (5v4)
+function getNextMajorObjectiveForSplit() {
+  const L = M?.live;
+  if (!L) return { obj: 'dragon', objName: 'Rồng', splitLane: 'top', pitX: 0.665, pitY: 0.695, flankX: 0.77, flankY: 0.56 };
+  const min = L.sec / 60;
+  const baronSoon = min >= 18.5 && (L.obj.baron.spawnAt - L.sec <= Math.max(45, L.obj.dragon.spawnAt - L.sec));
+  if (baronSoon) {
+    return { obj: 'baron', objName: 'Baron Nashor', splitLane: 'bot', pitX: 0.335, pitY: 0.305, flankX: 0.455, flankY: 0.215 };
+  }
+  return {
+    obj: 'dragon',
+    objName: L.obj.dragon.isElder ? 'Rồng Ngàn Tuổi' : `Rồng ${L.obj.dragon.type?.name || ''}`.trim(),
+    splitLane: 'top',
+    pitX: 0.665,
+    pitY: 0.695,
+    flankX: 0.775,
+    flankY: 0.565
+  };
+}
+
+function getActiveFlankWard() {
+  const L = M?.live;
+  if (!L) return null;
+  return L.wards.find(w => w.side === 'blue' && w.isFlank && w.expiresAt > L.sec) || null;
+}
+
+function getUnitTpSlotIdx(u) {
+  if (!u || !Array.isArray(u.spells)) return -1;
+  return u.spells.indexOf('teleport');
+}
+
+function isSplitPushUnlocked() {
+  const L = M?.live;
+  if (!L) return false;
+  return (L.sec / 60) >= 14 || (L.bTow || 0) >= 1 || (L.rTow || 0) >= 1;
+}
+
+function toggleSplitPushPicker() {
+  const L = M?.live;
+  if (!L || L.ended) return;
+  if (!isSplitPushUnlocked()) {
+    toast('🔱 Chiến thuật Đẩy Lẻ 1-3-1 mở khóa từ phút 14:00 (hoặc khi có trụ T1 đầu tiên bị phá)!', '#F97316');
+    return;
+  }
+  L.splitPush.pickerOpen = !L.splitPush.pickerOpen;
+  SFX.play('click');
+  renderCounterItemsBar();
+}
+
+function activateSplitPush(roleIdx) {
+  const L = M?.live;
+  if (!L || L.ended) return;
+  if (!isSplitPushUnlocked()) {
+    toast('🔱 Mở khóa 1-3-1 từ phút 14:00 hoặc sau trụ T1 đầu tiên!', '#F97316');
+    return;
+  }
+  const u = L.units.find(x => x.side === 'blue' && x.idx === roleIdx);
+  if (!u || !u.alive) return toast('Tướng đẩy lẻ đang lên bảng đếm số!', '#EF4444');
+  const alreadySame = L.splitPush.active && L.splitPush.roleIdx === roleIdx;
+  if (alreadySame) { L.splitPush.pickerOpen = false; renderCounterItemsBar(); return; }
+  if (!L.splitPush.active && L.energy < 6) {
+    toast('Cần 6⚡ năng lượng chiến thuật để kích hoạt bài Đẩy Lẻ 1-3-1!', '#EF4444');
+    return;
+  }
+  if (!L.splitPush.active) L.energy -= 6;
+  const info = getNextMajorObjectiveForSplit();
+  L.splitPush.active = true;
+  L.splitPush.roleIdx = roleIdx;
+  L.splitPush.lane = info.splitLane;
+  L.splitPush.targetObj = info.obj;
+  L.splitPush.pickerOpen = false;
+  L.splitPush.riskTimer = 24;
+  // Red AI evaluates whether to send an enemy laner to match the split!
+  const redDef = L.units.find(x => x.side === 'red' && x.idx === roleIdx && x.alive)
+    || L.units.find(x => x.side === 'red' && (x.idx === 0 || x.idx === 2) && x.alive);
+  L.splitPush.redMatchIdx = redDef ? redDef.idx : null;
+  SFX.play('click');
+  const hasTp = getUnitTpSlotIdx(u) >= 0;
+  addLiveLog(
+    `🔱 [CHIẾN THUẬT 1-3-1] Chỉ định ${u.p.name} (${u.ch.name}) đẩy lẻ cánh ${info.splitLane.toUpperCase()} đối diện ${info.objName} (-6⚡)!${redDef ? ` ${M.red.short} buộc phải cử ${redDef.p.name} (${redDef.ch.name}) về thủ cánh!` : ''}${hasTp ? ' — Hãy cài 👁️ Mắt Bọc Hậu để sẵn sàng TP 5v4!' : ' (⚠️ Tướng này không mang Dịch Chuyển!)'}`,
+    '#A855F7'
+  );
+  updateLiveHudAndBoard();
+  renderCounterItemsBar();
+}
+
+function cancelSplitPush(silent = false) {
+  const L = M?.live;
+  if (!L || !L.splitPush?.active) return;
+  L.splitPush.active = false;
+  L.splitPush.redMatchIdx = null;
+  L.splitPush.pickerOpen = false;
+  if (!silent) {
+    SFX.play('click');
+    addLiveLog(`🔱 Thu quân 1-3-1 — cả 5 thành viên ${M.blue.short} tái hợp đội hình chính.`, '#94A3B8');
+  }
+  updateLiveHudAndBoard();
+  renderCounterItemsBar();
+}
+
+function orderPlaceFlankWard() {
+  const L = M?.live;
+  if (!L || L.ended) return;
+  if (!L.splitPush?.active) return toast('Hãy bật Đẩy Lẻ 1-3-1 trước khi cài Mắt Bọc Hậu TP!', '#F97316');
+  if (L.energy < 6) return toast('Cần 6⚡ để cử Hỗ Trợ/Rừng đi cài Mắt Bọc Hậu TP!', '#EF4444');
+  const info = getNextMajorObjectiveForSplit();
+  const walker = [4, 1].map(idx => L.units.find(u => u.side === 'blue' && u.idx === idx && u.alive && u.idx !== L.splitPush.roleIdx)).find(Boolean);
+  if (!walker) return toast('Hỗ Trợ và Rừng đều đang hồi sinh, chưa thể đi cài Mắt Bọc Hậu!', '#EF4444');
+  L.energy -= 6;
+  walker.wardTask = {
+    zone: info.obj,
+    x: info.flankX,
+    y: info.flankY,
+    control: false,
+    isFlank: true,
+    startedAt: L.sec
+  };
+  SFX.play('click');
+  addLiveLog(`👁️ [MẮT BỌC HẬU TP] Cử ${walker.p.name} (${walker.ch.name}) lẻn ra sau hang ${info.objName} cài Mắt Dịch Chuyển Bọc Hậu (-6⚡)!`, '#C084FC');
+  updateLiveHudAndBoard();
+  renderCounterItemsBar();
+}
+
+function executeTpFlankCollapse(playObj = null) {
+  const L = M?.live;
+  if (!L || L.ended) return { winner: 'red', executed: false };
+  const sp = L.splitPush;
+  const spUnit = L.units.find(u => u.side === 'blue' && u.idx === sp.roleIdx && u.alive);
+  if (!spUnit) return { winner: 'red', executed: false };
+  const tpIdx = getUnitTpSlotIdx(spUnit);
+  if (tpIdx < 0 || spUnit.spellCd[tpIdx] > 0) return { winner: 'red', executed: false };
+
+  const info = playObj
+    ? { obj: playObj.kind, objName: playObj.title, splitLane: playObj.kind === 'dragon' ? 'top' : 'bot', pitX: playObj.x, pitY: playObj.y, flankX: playObj.kind === 'dragon' ? 0.775 : 0.455, flankY: playObj.kind === 'dragon' ? 0.565 : 0.215 }
+    : getNextMajorObjectiveForSplit();
+
+  const flankWard = getActiveFlankWard();
+  const hasFlankWard = !!flankWard;
+  const destX = flankWard ? flankWard.x : clamp(info.pitX + 0.08, 0.14, 0.86);
+  const destY = flankWard ? flankWard.y : clamp(info.pitY - 0.08, 0.14, 0.86);
+
+  // Spend Split-Pusher's Teleport & render purple TP Beam from sidelane to behind enemy pit!
+  const origX = spUnit.x, origY = spUnit.y;
+  spUnit.spellCd[tpIdx] = SPELL_COOLDOWNS.teleport || 300;
+  spUnit.x = destX; spUnit.y = destY;
+  spUnit.tx = info.pitX; spUnit.ty = info.pitY;
+  L.fx.push({ type: 'line', x1: origX, y1: origY, x2: destX, y2: destY, color: '#C084FC', a: 1 });
+  L.fx.push({ type: 'ring', x: destX, y: destY, r: 8, maxR: 54, color: '#A855F7', a: 1 });
+  SFX.play('skillGlobal');
+
+  const bUnits = L.units.filter(u => u.side === 'blue' && u.alive);
+  const rUnitsAll = L.units.filter(u => u.side === 'red' && u.alive);
+  const redMatcher = sp.redMatchIdx !== null ? rUnitsAll.find(u => u.idx === sp.redMatchIdx) : null;
+  let rFightGroup = rUnitsAll;
+  let bonusBlue = hasFlankWard ? 5.8 : 3.2;
+  let outcomeLog = '';
+
+  if (redMatcher) {
+    const rTpIdx = getUnitTpSlotIdx(redMatcher);
+    const redCanMatchTp = rTpIdx >= 0 && redMatcher.spellCd[rTpIdx] <= 0;
+    if (!redCanMatchTp) {
+      // TRUE 5v4 COLLAPSE! Enemy split defender is stranded on the opposite lane!
+      rFightGroup = rUnitsAll.filter(u => u.id !== redMatcher.id);
+      bonusBlue = hasFlankWard ? 6.5 : 4.0;
+      outcomeLog = `🌀 [TP BỌC HẬU 5v4 HOÀN HẢO!] ${spUnit.p.name} (${spUnit.ch.name}) Dịch Chuyển ${hasFlankWard ? 'thẳng vào Mắt Bọc Hậu sau lưng địch' : 'ra sông'} trong khi ${redMatcher.p.name} bị kẹt ở cánh ${info.splitLane.toUpperCase()} không có TP — ÉP GIAO TRANH ${bUnits.length}v${rFightGroup.length} cực áp đảo!`;
+    } else {
+      // Enemy defender spends TP to match — turns into 5v5, Blue keeps flank positional advantage!
+      redMatcher.spellCd[rTpIdx] = SPELL_COOLDOWNS.teleport || 300;
+      redMatcher.x = clamp(info.pitX + 0.04, 0.14, 0.86);
+      redMatcher.y = clamp(info.pitY + 0.04, 0.14, 0.86);
+      bonusBlue = hasFlankWard ? 3.5 : 1.4;
+      outcomeLog = `🌀 [TP BỌC HẬU vs TP PHẢN ỨNG] ${spUnit.p.name} Dịch Chuyển bọc hậu ${hasFlankWard ? 'qua Mắt Tím' : ''} nhưng ${redMatcher.p.name} (${M.red.short}) kịp bấm TP theo cứu bồ! ${M.blue.short} vẫn giữ lợi thế góc mở giao tranh!`;
+    }
+  } else {
+    // Enemy had ignored the split -> split-pusher chunks their sidelane turret BEFORE arriving!
+    damageStructure('red', info.splitLane, 1050, [spUnit], `(Đẩy lẻ ${info.splitLane.toUpperCase()} trước khi TP)`);
+    bonusBlue = hasFlankWard ? 4.2 : 2.0;
+    outcomeLog = `🌀 [ĐẨY LẺ → TP BỌC HẬU] ${spUnit.p.name} bào sâu trụ ${info.splitLane.toUpperCase()} rồi Dịch Chuyển ${hasFlankWard ? 'vào Mắt Bọc Hậu' : ''} bọc sau đội hình ${M.red.short}!`;
+  }
+
+  addLiveLog(outcomeLog, '#C084FC');
+  const tf = simulateTeamfight(info.pitX, info.pitY, bUnits, rFightGroup, `🌀 TP Bọc Hậu (${info.objName})`, bonusBlue);
+  if (tf.winner === 'blue') {
+    L.energy = Math.min(L.maxEnergy, L.energy + 5);
+    adjustUnitMental(spUnit, 22, 'TP Bọc Hậu 5v4 thành công');
+    bUnits.filter(u => u.alive && u !== spUnit).forEach(u => adjustUnitMental(u, 10, 'Phối hợp TP Bọc Hậu'));
+  }
+  L.splitPush.tpFlankCdUntil = L.sec + 90;
+  cancelSplitPush(true);
+  return { winner: tf.winner, executed: true, is5v4: rFightGroup.length < rUnitsAll.length };
+}
+
+function triggerManualTpFlank() {
+  const L = M?.live;
+  if (!L || L.ended) return;
+  const sp = L.splitPush;
+  if (!sp?.active) return toast('Hãy kích hoạt Đẩy Lẻ 1-3-1 trước!', '#F97316');
+  const cdLeft = Math.max(0, Math.ceil((sp.tpFlankCdUntil || 0) - L.sec));
+  if (cdLeft > 0) return toast(`🌀 TP Bọc Hậu đang hồi (${cdLeft}s)!`, '#F97316');
+  const spUnit = L.units.find(u => u.side === 'blue' && u.idx === sp.roleIdx && u.alive);
+  if (!spUnit) return toast('Tướng đẩy lẻ đang hồi sinh!', '#EF4444');
+  const tpIdx = getUnitTpSlotIdx(spUnit);
+  if (tpIdx < 0) return toast(`${spUnit.p.name} (${spUnit.ch.name}) không mang phép Dịch Chuyển (TP)!`, '#EF4444');
+  if (spUnit.spellCd[tpIdx] > 0) return toast(`Dịch Chuyển của ${spUnit.p.name} đang hồi (${Math.ceil(spUnit.spellCd[tpIdx])}s)!`, '#F97316');
+  if (L.energy < 10) return toast('Cần 10⚡ năng lượng chiến thuật để gọi TP Bọc Hậu 5v4!', '#EF4444');
+  L.energy -= 10;
+  executeTpFlankCollapse(null);
+  updateLiveHudAndBoard();
+  renderCounterItemsBar();
+}
+
 function renderCounterItemsBar() {
   const mount = $('counterItemsMount');
   const L = M?.live;
@@ -11660,12 +13172,61 @@ function renderCounterItemsBar() {
     </div>`;
   }
 
+  // 🔱 1-3-1 Split Push & TP Flank Bar
+  const sp = L.splitPush || { active: false };
+  const spUnlocked = isSplitPushUnlocked();
+  const spInfo = getNextMajorObjectiveForSplit();
+  const spUnit = sp.active ? bUnits.find(u => u.idx === sp.roleIdx) : null;
+  const redMatcher = (sp.active && sp.redMatchIdx !== null) ? L.units.find(u => u.side === 'red' && u.idx === sp.redMatchIdx && u.alive) : null;
+  const flankWard = getActiveFlankWard();
+  const walkingFlank = L.units.some(u => u.side === 'blue' && u.alive && u.wardTask?.isFlank);
+  const spTpIdx = spUnit ? getUnitTpSlotIdx(spUnit) : -1;
+  const spTpReady = spUnit && spUnit.alive && spTpIdx >= 0 && spUnit.spellCd[spTpIdx] <= 0;
+  const flankCd = Math.max(0, Math.ceil((sp.tpFlankCdUntil || 0) - L.sec));
+
+  let splitControlsHtml = '';
+  if (!sp.active) {
+    splitControlsHtml = `<button class="counter-item-btn" style="border-color:rgba(168,85,247,0.45);color:#D8B4FE;" ${(L.ended || !spUnlocked) ? 'disabled' : ''} onclick="toggleSplitPushPicker()" title="Chỉ định TOP hoặc MID đẩy lẻ cánh đối diện Baron/Rồng, ép địch tách người về thủ rồi TP bọc hậu 5v4!">${spUnlocked ? `🔱 Đẩy Lẻ 1-3-1 (6⚡ • Đẩy ${spInfo.splitLane.toUpperCase()})` : '🔱 Đẩy Lẻ 1-3-1 (14:00 / T1)'}</button>`;
+  } else {
+    const fwLbl = flankWard
+      ? `👁️ Mắt TP: Sẵn (${Math.ceil(flankWard.expiresAt - L.sec)}s)`
+      : walkingFlank
+        ? `👁️ Đang đi cài Mắt TP...`
+        : `👁️ Cài Mắt Bọc Hậu (6⚡)`;
+    const tpBtnDisabled = L.ended || !spTpReady || flankCd > 0 || L.energy < 10;
+    const tpLbl = flankCd > 0
+      ? `🌀 TP Bọc Hậu (${flankCd}s)`
+      : !spTpReady
+        ? (spTpIdx < 0 ? `🌀 Không có TP` : `🌀 TP hồi ${Math.ceil(spUnit?.spellCd[spTpIdx] || 0)}s`)
+        : `🌀 TP Bọc Hậu ${redMatcher ? '5v4!' : '5v5'} (10⚡)`;
+    splitControlsHtml = `
+      <button class="counter-item-btn is-active" style="border-color:#A855F7;color:#E9D5FF;background:rgba(168,85,247,0.18);" onclick="cancelSplitPush()" title="Đang đẩy lẻ 1-3-1 (Bấm để thu quân 5 người)">🔱 1-3-1: ${escHtml(spUnit?.ch.name || '')} → ${sp.lane.toUpperCase()}${redMatcher ? ` (Ép ${escHtml(redMatcher.ch.name)} thủ)` : ' (Địch bỏ cánh!)'} ✕</button>
+      <button class="counter-item-btn" style="border-color:${flankWard ? '#C084FC' : 'rgba(192,132,252,0.45)'};color:#E9D5FF;" ${(L.ended || !!flankWard || walkingFlank || L.energy < 6) ? 'disabled' : ''} onclick="orderPlaceFlankWard()" title="Cử Hỗ Trợ/Rừng ra sau hang ${spInfo.objName} cài Mắt Bọc Hậu tăng mạnh lực combat khi TP!">${fwLbl}</button>
+      <button class="counter-item-btn" style="border-color:#F59E0B;color:#FEF08A;background:${!tpBtnDisabled ? 'rgba(168,85,247,0.28)' : 'rgba(15,23,42,0.5)'};" ${tpBtnDisabled ? 'disabled' : ''} onclick="triggerManualTpFlank()" title="Dịch Chuyển tức thì từ cánh đẩy lẻ ra sau lưng địch mở giao tranh 5v4!">${tpLbl}</button>`;
+  }
+
+  let splitPickerHtml = '';
+  if (sp.pickerOpen && spUnlocked) {
+    const candidates = [bUnits[0], bUnits[2]].filter(Boolean);
+    splitPickerHtml = `<div class="lane-target-bar" style="margin-top:4px;border-color:rgba(168,85,247,0.5);background:rgba(168,85,247,0.10);">
+      <span style="color:#E9D5FF;font-weight:800;">🔱 Chọn tướng Đẩy Lẻ cánh ${spInfo.splitLane.toUpperCase()} (đối diện ${spInfo.objName} • 6⚡):</span>
+      ${candidates.map(u => {
+        const hasTp = getUnitTpSlotIdx(u) >= 0;
+        const tpCd = hasTp ? Math.ceil(u.spellCd[getUnitTpSlotIdx(u)] || 0) : 0;
+        return `<button class="lane-target-btn" ${(!u.alive || L.energy < 6) ? 'disabled' : ''} onclick="activateSplitPush(${u.idx})">${ROLES[u.idx]} ${escHtml(u.ch.name)} ${hasTp ? (tpCd > 0 ? `(TP ${tpCd}s)` : '🌀TP Sẵn') : '(Không TP)'}</button>`;
+      }).join('')}
+      <button class="lane-target-btn" onclick="toggleSplitPushPicker()">✕</button>
+    </div>`;
+  }
+
   mount.innerHTML = `<div class="counter-items-bar">
-    <span class="text-muted" style="font-weight:800;">🛡️ Đồ Khắc Chế & Tâm Lý:</span>
+    <span class="text-muted" style="font-weight:800;">🛡️ Đồ Khắc Chế, 1-3-1 & Tâm Lý:</span>
     <button class="counter-item-btn ${L.blueAntiHeal ? 'is-active' : ''}" ${ahDisabled ? 'disabled' : ''} onclick="buyTeamAntiHeal()" title="Giảm -45% toàn bộ hồi máu của địch cả trận (8⚡ + 500G đầu tư MID/ADC)">${ahLbl}</button>
     <button class="counter-item-btn is-ga" ${gaDisabled ? 'disabled' : ''} onclick="toggleGaPicker()" title="Chỉ đạo 1 tướng lên Giáp Thiên Thần tự động Hồi Sinh trong giao tranh (10⚡ + 500G, hồi 240s)">${gaLbl}</button>
+    ${splitControlsHtml}
     ${calmHtml}
     ${gaPickerHtml}
+    ${splitPickerHtml}
   </div>`;
 }
 
@@ -13182,9 +14743,16 @@ function renderKeyMomentBar() {
       </div>`;
   } else {
     const baitLabel = km.kind === 'baron' ? 'Bẫy Baron' : km.kind === 'dragon' ? 'Bẫy Rồng' : 'Bẫy Mục Tiêu';
+    const sp = M.live?.splitPush;
+    const spU = sp?.active ? M.live.units.find(u => u.side === 'blue' && u.idx === sp.roleIdx && u.alive) : null;
+    const spTpIdx = spU ? getUnitTpSlotIdx(spU) : -1;
+    const canTpFlank = !!(spU && spTpIdx >= 0 && spU.spellCd[spTpIdx] <= 0 && (km.kind === 'baron' || km.kind === 'dragon'));
+    const hasFW = !!getActiveFlankWard();
+    const tpFlankProb = clamp(km.fightProb + (sp?.redMatchIdx !== null ? 16 : 6) + (hasFW ? 10 : 4), 25, 93);
     bodyHtml = `
       <div class="km-actions-grid">
         <button class="btn btn-sm btn-cyan" onclick="resolveKeyMoment('contest')">⚔️ Tranh Chấp 5v5 (~${km.fightProb}%)</button>
+        ${canTpFlank ? `<button class="btn btn-sm" style="border-color:#C084FC;color:#F3E8FF;background:rgba(168,85,247,0.28);" onclick="resolveKeyMoment('tp_flank')" title="${escHtml(spU.p.name)} Dịch Chuyển từ cánh đẩy lẻ ${hasFW ? 'vào Mắt Bọc Hậu ' : ''}mở giao tranh 5v4!">🌀 TP Bọc Hậu 5v4 (~${tpFlankProb}%)${hasFW ? ' 👁️' : ''}</button>` : ''}
         <button class="btn btn-sm" style="border-color:rgba(250,204,21,0.55);color:#FDE047;" onclick="resolveKeyMoment('bait')" title="Giả vờ đánh ${km.title} để dụ địch bước vào hang thiếu tầm nhìn rồi quay ngược úp sọt!${km.redHasScout ? ' ⚠️ Cảnh báo: Địch có kỹ năng soi tầm nhìn từ xa sẵn sàng!' : ''}">🪤 ${baitLabel} (~${km.baitProb ?? km.ambushProb}%)${km.redHasScout ? ' ⚠️' : ''}</button>
         <button class="btn btn-sm" onclick="resolveKeyMoment('ambush')">🕵️ Phục Kích Bắt Lẻ (~${km.ambushProb}%)</button>
         <button class="btn btn-sm" onclick="selectKeyMomentSub('push_group')" title="Nhường mục tiêu cho địch, cả 5 người tập trung đẩy trụ 1 đường tự chọn">🏰 Nhường & Tập Trung Đẩy Trụ ▸</button>
@@ -13238,6 +14806,7 @@ function resolveKeyMoment(choice, pushLanes = null) {
   const lanesLabel = resolvedPushLanes.map(l => l.toUpperCase()).join(' + ');
   const callTxt = {
     contest: `📣 HLV gọi TRANH CHẤP 5v5 tại ${km.title}! Cả 2 đội đang tập hợp!`,
+    tp_flank: `📣 HLV gọi 🌀 TP BỌC HẬU 5v4 tại ${km.title}! Tướng đẩy lẻ đang chuẩn bị Dịch Chuyển ra sau lưng địch!`,
     bait: `📣 HLV gọi BẪY ${km.title.toUpperCase()} — giả đánh mục tiêu dụ địch tiến vào hang rồi quay ngược mở giao tranh!`,
     ambush: `📣 HLV gọi PHỤC KÍCH BẮT LẺ ven sông trước ${km.title}!`,
     trade: `📣 HLV gọi ĐÁNH ĐỔI CHÉO BẢN ĐỒ — dồn quân đẩy trụ cánh ${crossLane.toUpperCase()}!`,
@@ -13298,6 +14867,14 @@ function executeResolvedPlay(play) {
     const tradeDmg = Math.round((1350 + (L.grubsBuff === 'blue' ? 350 : 0)) * earlyScale);
     L.lanePush[play.crossLane] = clampLanePush(play.crossLane, L.lanePush[play.crossLane] + 0.10);
     damageStructure('red', play.crossLane, tradeDmg, bUnits.filter(u => u.alive), '(Đánh đổi mục tiêu)');
+  } else if (play.choice === 'tp_flank') {
+    const res = executeTpFlankCollapse(play);
+    if (res.executed) {
+      winner = res.winner;
+    } else {
+      const tf = simulateTeamfight(play.x, play.y, bUnits, rUnits, play.title, 0);
+      winner = tf.winner;
+    }
   } else if (play.choice === 'bait') {
     const bAlive = bUnits.filter(u => u.alive);
     const rAlive = rUnits.filter(u => u.alive);
@@ -14141,6 +15718,25 @@ function liveMatchTick() {
       u.ty = u.wardTask.y;
       u.state = 'ward';
       moveLerp = 0.16;
+    } else if (L.splitPush?.active && u.side === 'blue' && u.idx === L.splitPush.roleIdx) {
+      // 🔱 Blue Split-Pusher actively pressures the sidelane opposite Baron/Dragon!
+      const spLn = L.splitPush.lane || 'bot';
+      const { minPush, maxPush } = getLanePushBounds(spLn);
+      const spPush = clamp(L.lanePush[spLn], minPush, maxPush);
+      const spCoord = laneCoord(spLn, clamp(spPush - 0.01, minPush, maxPush));
+      u.tx = clamp(spCoord.x, 0.08, 0.92);
+      u.ty = clamp(spCoord.y, 0.08, 0.92);
+      u.state = 'split';
+      moveLerp = 0.15;
+    } else if (L.splitPush?.active && u.side === 'red' && u.idx === L.splitPush.redMatchIdx) {
+      // Enemy split defender rotates to match the Blue split-pusher on the opposite sidelane!
+      const spLn = L.splitPush.lane || 'bot';
+      const { minPush, maxPush } = getLanePushBounds(spLn);
+      const spPush = clamp(L.lanePush[spLn], minPush, maxPush);
+      const defCoord = laneCoord(spLn, clamp(spPush + 0.03, minPush, maxPush));
+      u.tx = clamp(defCoord.x, 0.08, 0.92);
+      u.ty = clamp(defCoord.y, 0.08, 0.92);
+      moveLerp = 0.14;
     } else if (min >= 22 && ((u.side === 'blue' && rBaseThreat) || (u.side === 'red' && bBaseThreat))) {
       const siegeX = u.side === 'blue' ? 0.80 : 0.20;
       const siegeY = u.side === 'blue' ? 0.20 : 0.80;
@@ -14242,12 +15838,64 @@ function liveMatchTick() {
       const task = u.wardTask;
       u.wardTask = null;
       u.state = 'lane';
-      const w = placeWardAtPoint(u.side, task.zone, task.x, task.y, task.control, u);
+      const w = placeWardAtPoint(u.side, task.zone, task.x, task.y, task.control, u, { isFlank: !!task.isFlank });
       if (w && u.side === 'blue') {
-        addLiveLog(`👁️ ${u.p.name} đã di chuyển tới ${zNames[task.zone] || task.zone} & cắm ${task.control ? 'Mắt Kiểm Soát' : 'Mắt Tím/Vàng'}!`, '#38BDF8');
+        if (task.isFlank) {
+          if (L.splitPush) L.splitPush.flankWardId = w.id;
+          addLiveLog(`👁️ [MẮT BỌC HẬU TP SẴN SÀNG!] ${u.p.name} đã cài thành công Mắt Tím Bọc Hậu sau lưng địch (140s) — Sẵn sàng bấm 🌀 TP Bọc Hậu 5v4!`, '#C084FC');
+        } else {
+          addLiveLog(`👁️ ${u.p.name} đã di chuyển tới ${zNames[task.zone] || task.zone} & cắm ${task.control ? 'Mắt Kiểm Soát' : 'Mắt Tím/Vàng'}!`, '#38BDF8');
+        }
       }
     }
   });
+
+  // 🔱 Active 1-3-1 Split Push Macro Tick (Dynamic opposite-lane tracking, enemy response & 5v4 hard-engage counterplay!)
+  if (L.splitPush?.active && !L.activePlay && !L.keyMoment) {
+    const sp = L.splitPush;
+    const spUnit = L.units.find(u => u.side === 'blue' && u.idx === sp.roleIdx && u.alive);
+    if (!spUnit) {
+      cancelSplitPush(true);
+    } else {
+      const info = getNextMajorObjectiveForSplit();
+      sp.lane = info.splitLane;
+      sp.targetObj = info.obj;
+      // Split-pusher pushes sidelane harder & earns extra solo farm/siege pressure
+      L.lanePush[sp.lane] = clampLanePush(sp.lane, L.lanePush[sp.lane] + 0.0032 * step);
+      spUnit.gold += Math.round(6 * step);
+      // Maintain or reassign Red split-defender (persist an "ignore split" call for 28s so 5v4 risk genuinely plays out!)
+      const curMatcher = sp.redMatchIdx !== null ? L.units.find(u => u.side === 'red' && u.idx === sp.redMatchIdx && u.alive) : null;
+      if (!curMatcher && L.sec >= (sp.redIgnoreUntil || 0)) {
+        const nextDef = L.units.find(u => u.side === 'red' && u.idx === sp.roleIdx && u.alive)
+          || L.units.find(u => u.side === 'red' && (u.idx === 0 || u.idx === 2) && u.alive);
+        // 80% Red matches the split, 20% Red groups 5-man for 28s to try punishing Blue's 4-man squad!
+        if (nextDef && Math.random() < 0.80) {
+          sp.redMatchIdx = nextDef.idx;
+        } else {
+          sp.redMatchIdx = null;
+          sp.redIgnoreUntil = L.sec + 28;
+        }
+      }
+      // Authentic Trade-Off: if Red ignores the split (5v4) AND Blue split-pusher has NO ready TP, Red can punish Blue's 4-man squad!
+      sp.riskTimer = (sp.riskTimer ?? 26) - step;
+      if (sp.riskTimer <= 0) {
+        sp.riskTimer = randInt(28, 42);
+        const tpIdx = getUnitTpSlotIdx(spUnit);
+        const spHasReadyTp = tpIdx >= 0 && spUnit.spellCd[tpIdx] <= 0;
+        if (sp.redMatchIdx === null && !spHasReadyTp && Math.random() < 0.42) {
+          // Red forces a 5v4 engage at Mid while Blue's split-pusher trades heavy sidelane turret damage!
+          const blueFour = L.units.filter(u => u.side === 'blue' && u.alive && u.id !== spUnit.id);
+          const redFive = L.units.filter(u => u.side === 'red' && u.alive);
+          damageStructure('red', sp.lane, 1150, [spUnit], `(Đẩy lẻ đổi trụ khi địch ép 5v4)`);
+          addLiveLog(`⚠️ [RỦI RO 1-3-1] ${M.red.short} bỏ cánh ép giao tranh 5v4 khi ${spUnit.p.name} chưa hồi TP! (${spUnit.p.name} đẩy bù mạnh vào trụ ${sp.lane.toUpperCase()}!)`, '#F97316');
+          simulateTeamfight(0.50, 0.50, blueFour, redFive, 'Ép 5v4 chống đẩy lẻ', -2.5);
+        } else if (sp.redMatchIdx === null) {
+          // Uncontested split push chunks the sidelane turret!
+          damageStructure('red', sp.lane, 820, [spUnit], `(Đẩy lẻ 1-3-1 không người thủ)`);
+        }
+      }
+    }
+  }
 
   // Update Fog-of-War last-seen tracking for Red champions
   const visSources = getBlueVisionSources();
@@ -14939,6 +16587,18 @@ function updateLiveHudAndBoard() {
     const pU = L.units.find(x => x.side === 'blue' && x.idx === L.protectAllyIdx);
     if (pU) buffs.push(`<span class="badge tier-A" style="border-color:#22C55E;color:#4ADE80;">🛡️ Bảo Kê: ${pU.ch.name}</span>`);
   }
+  if (L.splitPush?.active) {
+    const spU = L.units.find(x => x.side === 'blue' && x.idx === L.splitPush.roleIdx);
+    if (spU) buffs.push(`<span class="badge tier-A" style="border-color:#A855F7;color:#E9D5FF;">🔱 1-3-1: ${spU.ch.name} (${L.splitPush.lane.toUpperCase()})</span>`);
+  }
+  const activeFW = getActiveFlankWard();
+  if (activeFW) {
+    buffs.push(`<span class="badge tier-A" style="border-color:#C084FC;color:#F3E8FF;">👁️ Mắt TP Bọc Hậu (${Math.ceil(activeFW.expiresAt - L.sec)}s)</span>`);
+  }
+  if (L.weeklyDrill && WEEKLY_TACTIC_DRILLS[L.weeklyDrill]) {
+    const dr = WEEKLY_TACTIC_DRILLS[L.weeklyDrill];
+    buffs.push(`<span class="badge tier-A" style="border-color:#A855F7;color:#E9D5FF;">🧭 Diễn tập: ${dr.icon} ${dr.name}</span>`);
+  }
   const frozenLanes = ['TOP', 'MID', 'ADC'].filter(r => L.laneOrders?.[r]?.mode === 'freeze').map(r => r === 'ADC' ? 'BOT' : r);
   if (frozenLanes.length) buffs.push(`<span class="badge tier-A" style="border-color:#38BDF8;color:#7DD3FC;">🧊 Đóng Băng: ${frozenLanes.join(', ')}</span>`);
   if (L.blueAntiHeal) buffs.push(`<span class="badge tier-D" style="border-color:#F43F5E;color:#FDA4AF;">🩸 Chống Hồi Máu (-45%)</span>`);
@@ -15007,7 +16667,10 @@ function updateLiveHudAndBoard() {
         const itId = order[k];
         const itObj = BASE_ITEMS.find(x => x.id === itId);
         const url = AssetDB.get('items', itId);
-        return `<div class="bc-item-slot filled" title="${itObj ? `${itObj.name} (${G.patch.itemStates[itId]?.cost || itObj.cost}G)` : itId}">${url ? `<img src="${url}" alt="${itId}">` : '⚔'}</div>`;
+        const pst = G.patch.itemStates[itId];
+        const pTag = pst?.status === 'rework' ? ' • ⚡ Làm lại (+1.5)' : pst?.status === 'buff' ? ' • ▲ Buff (+0.85)' : pst?.status === 'nerf' ? ' • ▼ Nerf (-0.85)' : pst?.status === 'new' ? ' • ★ Mới (+1.1)' : '';
+        const borderGlow = pst?.status === 'rework' ? 'border-color:#A855F7;' : pst?.status === 'buff' ? 'border-color:#22C55E;' : pst?.status === 'nerf' ? 'border-color:#EF4444;' : '';
+        return `<div class="bc-item-slot filled" style="${borderGlow}" title="${itObj ? `${itObj.name} (${pst?.cost || itObj.cost}G${pTag})` : itId}">${url ? `<img src="${url}" alt="${itId}">` : '⚔'}</div>`;
       }
       return `<div class="bc-item-slot"></div>`;
     }).join('');
@@ -15392,16 +17055,35 @@ function drawLiveRift() {
       || activeWards.some(bw => bw.side === 'blue' && bw.control && Math.hypot(bw.x - wd.x, bw.y - wd.y) <= bw.r));
     if (wd.side === 'red' && !redRevealed) return;
     const wx = wd.x * w, wy = wd.y * h;
-    const lifeRatio = clamp((wd.expiresAt - L.sec) / (wd.control ? 210 : 120), 0, 1);
+    const lifeRatio = clamp((wd.expiresAt - L.sec) / (wd.isFlank ? 140 : wd.control ? 210 : 120), 0, 1);
     ctx.save();
-    ctx.strokeStyle = wd.control ? '#EC4899' : (wd.side === 'blue' ? '#38BDF8' : '#FB7185');
-    ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.arc(wx, wy, 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * lifeRatio); ctx.stroke();
-    ctx.fillStyle = wd.control ? '#F472B6' : (wd.side === 'blue' ? '#38BDF8' : '#E84057');
-    ctx.beginPath();
-    ctx.moveTo(wx, wy - 5.5); ctx.lineTo(wx + 4.5, wy); ctx.lineTo(wx, wy + 5.5); ctx.lineTo(wx - 4.5, wy);
-    ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#050b14'; ctx.lineWidth = 1; ctx.stroke();
+    if (wd.isFlank) {
+      // Glowing Violet TP Flank Ward Beacon!
+      const pR = 11 + (L.tickCount % 6) * 1.4;
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.85)';
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([3, 2]);
+      ctx.beginPath(); ctx.arc(wx, wy, pR, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#C084FC';
+      ctx.beginPath();
+      ctx.moveTo(wx, wy - 6.5); ctx.lineTo(wx + 5.5, wy); ctx.lineTo(wx, wy + 6.5); ctx.lineTo(wx - 5.5, wy);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#050b14'; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.fillStyle = '#F3E8FF';
+      ctx.font = 'bold 8px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('TP MẮT', wx, wy + 16);
+    } else {
+      ctx.strokeStyle = wd.control ? '#EC4899' : (wd.side === 'blue' ? '#38BDF8' : '#FB7185');
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(wx, wy, 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * lifeRatio); ctx.stroke();
+      ctx.fillStyle = wd.control ? '#F472B6' : (wd.side === 'blue' ? '#38BDF8' : '#E84057');
+      ctx.beginPath();
+      ctx.moveTo(wx, wy - 5.5); ctx.lineTo(wx + 4.5, wy); ctx.lineTo(wx, wy + 5.5); ctx.lineTo(wx - 4.5, wy);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#050b14'; ctx.lineWidth = 1; ctx.stroke();
+    }
     ctx.restore();
   });
 
