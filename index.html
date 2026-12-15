@@ -1856,7 +1856,7 @@ const MAP_METAS = [
   { id:'midcarry', name:'Meta Đường Giữa Độc Tôn', desc:'Lính Đường Giữa nhiều kinh nghiệm hơn. Sát thủ & Pháp sư Mid gánh cả bản đồ.', favor:['mid_assassin','mid_control','jgl_macro'], disfavor:['sup_enchanter'] }
 ];
 
-// 53 Tuyển Thủ Huyền Thoại Đỉnh Cao (Prime Icons — LCK • LPL • LEC • LCS • LCP/VCS • CBLOL)
+// 65 Tuyển Thủ Huyền Thoại Đỉnh Cao (Prime Icons & Thánh SoloQ — LCK • LPL • LEC • LCS • LCP/VCS • CBLOL)
 const PRIME_LEGENDS = [
   // === TOP LANE LEGENDS ===
   { id:'marin', name:'MaRin (2015)', role:'TOP', region:'LCK', ovr:95, style:'top_bruiser', trait:'Đội Trưởng Vô Địch: +10% giao tranh mục tiêu & +5% MAC toàn đội', sig:'rumble' },
@@ -1871,6 +1871,7 @@ const PRIME_LEGENDS = [
 
   // === JUNGLE LEGENDS ===
   { id:'bengi', name:'Bengi (2015)', role:'JGL', region:'LCK', ovr:94, style:'jgl_macro', trait:'Cánh Tay Phải Của Chúa: +8 OVR ở ván quyết định (Ván 3/Ván 5)', sig:'leesin' },
+  { id:'insec', name:'InSec (2013)', role:'JGL', region:'LCK', ovr:94, style:'jgl_carry', trait:'Khai Sinh Kỹ Thuật InSec: +18% hiệu quả Lee Sin & đá ngược chủ lực địch mở giao tranh thần tốc', sig:'leesin' },
   { id:'score_l', name:'Score (2018)', role:'JGL', region:'LCK', ovr:94, style:'jgl_macro', trait:'Trùm Kiểm Soát Rừng: +14% kiểm soát bản đồ & Trừng Phạt mục tiêu lớn', sig:'gragas' },
   { id:'sofm', name:'SofM (2020)', role:'JGL', region:'LCP', ovr:93, style:'jgl_carry', trait:'Duy Cầu Giấy: +14% cướp rừng, tầm nhìn & thành thạo mọi lối Rừng', sig:'leesin' },
   { id:'clearlove', name:'Clearlove (2015)', role:'JGL', region:'LPL', ovr:93, style:'jgl_macro', trait:'Thống Trị MSI: +12% Trừng Phạt Rồng/Baron & phản gank', sig:'sejuani' },
@@ -1936,7 +1937,18 @@ const PRIME_LEGENDS = [
   { id:'ratirl', name:'RatIRL (Thánh Twitch EUW)', role:'ADC', region:'LEC', ovr:89, style:'adc_hyper', isSoloQLegend:true, trait:'Sát Thủ Tàng Hình Đường Dưới: +16% đột kích mở giao tranh & dọn dẹp 5v5', sig:'twitch' },
   { id:'drututt', name:'Drututt (Thách Đấu Đa Tướng EUW)', role:'TOP', region:'LEC', ovr:89, style:'top_split', isSoloQLegend:true, trait:'Kho Vũ Khí Dị Biệt: Miễn phạt Pocket Pick & +14% áp lực cánh trên', sig:'camille' },
   { id:'solarbacca', name:'Solarbacca (Đệ Nhất Gangplank)', role:'TOP', region:'LCS', ovr:89, style:'top_bruiser', isSoloQLegend:true, trait:'Vua Thùng Thuốc Súng: +17% sát thương giao tranh tổng diện rộng cuối trận', sig:'gangplank' },
-  { id:'sinerias', name:'Sinerias (Rank 1 EUW Jungle)', role:'JGL', region:'LEC', ovr:89, style:'jgl_carry', isSoloQLegend:true, trait:'Cỗ Máy Gánh Rừng Late Game: +16% bùng nổ sát thương giao tranh sau phút 20', sig:'masteryi' }
+  { id:'sinerias', name:'Sinerias (Rank 1 EUW Jungle)', role:'JGL', region:'LEC', ovr:89, style:'jgl_carry', isSoloQLegend:true, trait:'Cỗ Máy Gánh Rừng Late Game: +16% bùng nổ sát thương giao tranh sau phút 20', sig:'masteryi' },
+  { id:'tyler1', name:'Tyler1 (Thách Đấu 5 Vị Trí)', role:'ADC', region:'LCS', ovr:91, style:'adc_lane', isSoloQLegend:true, trait:'Chinh Phục 5 Đường Thách Đấu: +16% MEC đè đường Draven, miễn nhiễm Tilt & +18% thu nhập tài trợ', sig:'draven' },
+  { id:'yassuo', name:'Yassuo (Thánh Yasuo NA)', role:'MID', region:'LCS', ovr:89, style:'mid_assassin', isSoloQLegend:true, trait:'Gió Lốc Đường Giữa NA: +16% Solo Kill đi đường & lăn cầu tuyết giao tranh nhỏ', sig:'yasuo' },
+  { id:'cowsep', name:'Cowsep (Thánh Master Yi KR)', role:'JGL', region:'LCS', ovr:89, style:'jgl_carry', isSoloQLegend:true, trait:'Tuyệt Kỹ Alpha Né Chiêu: +16% né khống chế & dọn dẹp giao tranh tổng cuối trận', sig:'masteryi' },
+  { id:'trick2g', name:'Trick2g (Mở Cổng Udyr)', role:'JGL', region:'LCS', ovr:89, style:'jgl_macro', isSoloQLegend:true, trait:'Chiến Thuật Mở Cổng Phá Trụ: +20% tốc độ đẩy lẻ phá nhà & hút áp lực rừng đối phương', sig:'udyr' },
+  { id:'hatieuphu', name:'Hà Tiều Phu (Đệ Nhất Olaf)', role:'TOP', region:'LCP', ovr:89, style:'top_bruiser', isSoloQLegend:true, trait:'Chiến Binh Cuồng Nộ Top 1 Olaf: +17% thắng kèo 1v1, miễn nhiễm khống chế càn lướt giao tranh', sig:'olaf' },
+  { id:'thaygiaoba', name:'Thầy Giáo Ba (Baroibeo)', role:'SUP', region:'LCP', ovr:88, style:'sup_engage', isSoloQLegend:true, trait:'Giáo Án SBTC Quốc Dân: +25% Fan CLB & thu nhập tài trợ, +12% tạo đột biến mở giao tranh', sig:'thresh' },
+  { id:'sivhd', name:'Siv HD (Ảo Thuật Gia LeBlanc)', role:'MID', region:'LEC', ovr:88, style:'mid_assassin', isSoloQLegend:true, trait:'Bậc Thầy Đánh Lừa & Giải Trí: +16% né bắt lẻ, +22% thu nhập tài trợ & thu hút Fan', sig:'leblanc' },
+  { id:'trau', name:'Trâu (Best Udyr Việt Nam)', role:'JGL', region:'LCP', ovr:88, style:'jgl_carry', isSoloQLegend:true, trait:'Bá Chủ Rừng Việt Nam: +15% kiểm soát mục tiêu rừng & đè nát nhịp độ đầu trận', sig:'udyr' },
+  { id:'bunnyfufuu', name:'BunnyFuFuu (Thánh Thresh NA)', role:'SUP', region:'LCS', ovr:88, style:'sup_engage', isSoloQLegend:true, trait:'Án Tử Thần Sầu: +17% mở giao tranh thắng lợi & cứu đồng đội bằng Lồng Đèn', sig:'thresh' },
+  { id:'pinkward', name:'Pink Ward (Ảo Thuật Shaco AP)', role:'TOP', region:'LCS', ovr:88, style:'top_split', isSoloQLegend:true, trait:'Bẫy Hộp Hề Hack Não: +16% hiệu quả Pocket Pick & khiến đối thủ tự hủy trong giao tranh', sig:'shaco' },
+  { id:'midbeast', name:'Midbeast (Thách Đấu OCE)', role:'MID', region:'LCP', ovr:88, style:'mid_roam', isSoloQLegend:true, trait:'Thợ Săn Ngôi Sao Đường Giữa: +14% đảo đường tạo lợi thế & đọc chiến thuật đối thủ', sig:'twistedfate' }
 ];
 
 // Bảng Quy Đổi Thăng Hoa Huyền Thoại Đỉnh Cao (Lấy chỉ số & vị trí có phong độ cao nhất trong lịch sử khi giải nghệ!)
@@ -3428,7 +3440,13 @@ function ensureFearlessPoolDepth(p) {
 }
 
 function normalizeEntityKey(name) {
-  return String(name || '').toLowerCase().replace(/\s*\(.*?\)/g, '').replace(/[^a-z0-9]/g, '');
+  return String(name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .replace(/\s*\(.*?\)/g, '')
+    .replace(/[^a-z0-9]/g, '');
 }
 
 function getLegendMaxSeasons(mode = (typeof G !== 'undefined' && G ? G.legendMode : 'cycle4')) {
@@ -3536,7 +3554,10 @@ const KNOWN_PLAYER_FANS = {
   smeb: 125000, marin: 130000, pray: 118000, score: 108000, clearlove: 145000,
   weixiao: 125000, mlxg: 122000, toyz: 115000, westdoor: 112000, froggen: 120000,
   dyrus: 118000, aphromoo: 105000, scarra: 110000, celebrity: 95000, noway: 105000,
-  slayder: 88000, stark: 85000, palette: 82000, karsa: 105000, kingen: 92000, duro: 76000
+  slayder: 88000, stark: 85000, palette: 82000, karsa: 105000, kingen: 92000, duro: 76000,
+  insec: 155000, tyler1: 215000, thaygiaoba: 185000, sivhd: 145000, hatieuphu: 135000,
+  trick2g: 132000, yassuo: 128000, cowsep: 125000, trau: 115000, bunnyfufuu: 112000,
+  midbeast: 105000, pinkward: 98000
 };
 
 const KNOWN_CLUB_FANS = {
