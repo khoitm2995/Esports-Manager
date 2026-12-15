@@ -7586,6 +7586,9 @@ function formatRetrainSummary(p) {
   const nxt = order[Math.min(order.length - 1, order.indexOf(cur) + 1)];
   return {
     icon: '🎭',
+    champId: ch ? ch.id : rt.target,
+    champName: ch ? ch.name : rt.target,
+    champColor: ch?.color || '#0AC8B9',
     label: `Tướng: ${ch ? ch.name : rt.target} (${cur} → ${nxt})`,
     sub: `${rt.weeksLeft}/${rt.totalWeeks || rt.weeksLeft} tuần còn lại`,
     pct
@@ -7679,13 +7682,25 @@ function openRetrainModal(idx) {
       <div class="card">
         <h4 class="text-gold mb-2">2. Mở Rộng Bể Tướng (${champWeeks}w/bậc • ${roleChamps.length} tướng ${p.role})</h4>
         <input type="text" class="w-full mb-2" placeholder="Tìm nhanh tướng ${p.role}..." oninput="filterRetrainChamps(this.value)">
-        <div id="retrainChampList" class="flex flex-wrap gap-1" style="max-height:290px;overflow-y:auto;align-content:flex-start;">
+        <div id="retrainChampList" class="grid grid-2" style="gap:6px;max-height:310px;overflow-y:auto;align-content:flex-start;padding-right:2px;">
           ${roleChamps.map(c => {
             const gr = p.pool[c.id] || 'Chưa biết';
+            const isMax = gr === 'S+';
+            const gradeCls = gr === 'S+' ? 'tier-Sp' : gr === 'Chưa biết' ? 'tier-D' : `tier-${gr}`;
             const tier = G.patch?.champStates?.[c.id]?.tier || 'A';
-            const hot = (tier === 'S+' || tier === 'S') ? '🔥' : '';
-            return `<button class="btn btn-sm btn-ghost" data-champ="${c.name.toLowerCase()} ${c.id}" title="Meta Patch ${G.patch.version}: Tier ${tier}" onclick="startRetrain(${idx},'champ','${c.id}',${champWeeks})">
-              ${c.icon} ${c.name} (${gr})${hot ? ' ' + hot : ''}
+            const hot = (tier === 'S+' || tier === 'S') ? `<span title="Tướng mạnh Meta Patch ${G.patch.version} (Tier ${tier})" style="color:#F59E0B;font-size:10px;">🔥${tier}</span>` : '';
+            return `<button class="btn btn-sm btn-ghost flex items-center gap-2 text-left" style="padding:5px 7px;justify-content:flex-start;width:100%;" ${isMax ? 'disabled' : ''} data-champ="${c.name.toLowerCase()} ${c.id}" title="${isMax ? `${c.name} đã đạt thông thạo tối đa S+` : `Tập ${c.name} (${champWeeks}w/bậc) • Meta Patch ${G.patch.version}: Tier ${tier}`}" onclick="startRetrain(${idx},'champ','${c.id}',${champWeeks})">
+              ${renderAsset('champions', c.id, c.name, c.color || '#0AC8B9', 'asset-sm')}
+              <div style="min-width:0;flex:1;">
+                <div class="flex items-center justify-between gap-1">
+                  <span style="font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.name}</span>
+                  ${hot}
+                </div>
+                <div class="flex items-center gap-1 mt-1" style="font-size:9.5px;">
+                  <span class="badge ${gradeCls}" style="font-size:9px;padding:1px 4px;">${gr}</span>
+                  <span class="text-muted">${isMax ? 'Tối đa' : `Tier ${tier}`}</span>
+                </div>
+              </div>
             </button>`;
           }).join('')}
         </div>
@@ -7776,8 +7791,13 @@ function renderTraining(el) {
           </div>
           ${sum ? `
             <div class="mt-2" style="background:rgba(10,200,185,0.08);border:1px solid rgba(10,200,185,0.35);border-radius:6px;padding:5px 6px;">
-              <div class="text-cyan" style="font-size:10.5px;font-weight:700;">${sum.icon} ${sum.label}</div>
-              <div class="text-muted" style="font-size:10px;">${sum.sub}</div>
+              <div class="flex items-center gap-2">
+                ${sum.champId ? renderAsset('champions', sum.champId, sum.champName, sum.champColor, 'asset-sm') : ''}
+                <div style="min-width:0;flex:1;">
+                  <div class="text-cyan" style="font-size:10.5px;font-weight:700;">${sum.champId ? sum.label : `${sum.icon} ${sum.label}`}</div>
+                  <div class="text-muted" style="font-size:10px;">${sum.sub}</div>
+                </div>
+              </div>
               <div style="height:4px;background:rgba(148,163,184,0.2);border-radius:3px;margin-top:4px;overflow:hidden;">
                 <div style="height:100%;width:${sum.pct}%;background:#0AC8B9;"></div>
               </div>
