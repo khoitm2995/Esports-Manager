@@ -1979,6 +1979,196 @@ function getChampStyleFit(player, champ, roleIdx = -1) {
   return 0;
 }
 
+// Độ mạnh cơ bản theo từng đường cho các tướng Đa Vị Trí:
+// Cùng 1 tướng có thể rất mạnh (S/S+) ở đường này nhưng yếu (B/C) ở đường khác!
+const CHAMP_ROLE_BIAS = {
+  // === Pháp Sư Đường Dưới (APC) & Đa Vị Trí ===
+  ziggs: { ADC: 1.7, MID: -1.3 },
+  seraphine: { ADC: 1.6, SUP: 0.7, MID: -1.4 },
+  karthus: { JGL: 1.4, ADC: 0.9 },
+  swain: { ADC: 1.3, SUP: 0.5, MID: -0.6, TOP: -1.7 },
+  hwei: { MID: 1.2, ADC: 0.9, SUP: -1.2 },
+  syndra: { MID: 1.4, ADC: -0.7 },
+  brand: { JGL: 1.3, SUP: 0.5, ADC: 0.3, MID: -1.3 },
+  cassiopeia: { MID: 1.1, TOP: 0.6, ADC: -0.6 },
+  veigar: { ADC: 0.8, MID: 0.3, SUP: -1.5 },
+  viktor: { MID: 1.3, ADC: -0.8 },
+  mel: { MID: 1.2, ADC: 0.9, SUP: -1.0 },
+  lux: { SUP: 0.9, MID: 0.4, ADC: -0.9 },
+  heimerdinger: { TOP: 0.8, SUP: 0.6, ADC: 0.5, MID: -1.1 },
+  taliyah: { MID: 1.3, JGL: 1.1, ADC: -1.3 },
+  neeko: { MID: 1.1, SUP: 1.1, ADC: -1.4 },
+  aurelionsol: { MID: 1.1, ADC: -0.7 },
+  velkoz: { SUP: 0.8, MID: 0.3, ADC: -1.0 },
+  xerath: { SUP: 0.9, MID: 0.5, ADC: -1.1 },
+  morgana: { SUP: 0.8, JGL: 0.2, MID: -0.9, ADC: -1.5 },
+  yasuo: { MID: 1.0, ADC: 0.7, TOP: -1.3 },
+
+  // === TOP / JGL / MID / ADC / SUP Đa Vị Trí ===
+  ambessa: { TOP: 1.4, MID: 0.3, JGL: -1.0 },
+  chogath: { TOP: 1.0, MID: -0.6 },
+  gangplank: { TOP: 1.1, MID: -0.8 },
+  gragas: { TOP: 1.4, JGL: 0.7, SUP: -0.5, MID: -1.4 },
+  gwen: { TOP: 1.3, JGL: 0.2 },
+  irelia: { TOP: 1.0, MID: 0.8 },
+  jax: { TOP: 1.4, JGL: -0.6 },
+  jayce: { TOP: 1.3, MID: 0.8 },
+  kayle: { TOP: 1.0, MID: -0.8 },
+  kennen: { TOP: 1.1, MID: -0.6 },
+  malphite: { TOP: 1.2, MID: -0.6, SUP: -1.4 },
+  mordekaiser: { TOP: 1.0, JGL: -0.8 },
+  olaf: { TOP: 1.0, JGL: -0.7 },
+  quinn: { TOP: 1.0, MID: -0.7 },
+  renekton: { TOP: 1.3, MID: -0.4 },
+  rumble: { TOP: 1.5, JGL: 0.6, MID: -0.9 },
+  sett: { TOP: 1.1, SUP: -0.7, MID: -1.2 },
+  shen: { TOP: 1.1, SUP: 0.3, JGL: -1.4 },
+  sion: { TOP: 1.1, SUP: -1.2 },
+  teemo: { TOP: 0.8, SUP: -0.8, JGL: -1.1 },
+  trundle: { TOP: 1.0, JGL: 0.7 },
+  volibear: { JGL: 1.1, TOP: 0.7 },
+
+  amumu: { JGL: 1.0, SUP: 0.4 },
+  diana: { JGL: 1.1, MID: 0.5 },
+  ekko: { JGL: 1.0, MID: 0.6 },
+  elise: { JGL: 1.1, SUP: 0.5 },
+  fiddlesticks: { JGL: 1.1, SUP: -0.9 },
+  graves: { JGL: 1.2, TOP: -0.7, MID: -1.1 },
+  jarvaniv: { JGL: 1.3, TOP: -1.2, SUP: -1.3 },
+  leesin: { JGL: 1.3, TOP: -1.3 },
+  lillia: { JGL: 1.2, TOP: -1.0 },
+  maokai: { SUP: 1.4, JGL: 1.0, TOP: -1.2 },
+  nidalee: { JGL: 1.2, TOP: -1.0, SUP: -1.4 },
+  nocturne: { JGL: 1.2, MID: -0.7, TOP: -1.2 },
+  poppy: { JGL: 1.3, SUP: 1.2, TOP: -0.6 },
+  reksai: { JGL: 0.9, TOP: 0.5 },
+  rengar: { JGL: 1.0, TOP: -0.5 },
+  sejuani: { JGL: 1.3, TOP: -0.8, SUP: -1.5 },
+  shaco: { JGL: 0.8, SUP: -0.8 },
+  shyvana: { JGL: 0.9, TOP: -1.0 },
+  skarner: { JGL: 1.3, TOP: 0.5 },
+  udyr: { JGL: 1.1, TOP: 0.2 },
+  vi: { JGL: 1.3, TOP: -1.6 },
+  viego: { JGL: 1.4, MID: -1.2, TOP: -1.6 },
+  warwick: { TOP: 0.9, JGL: 0.5 },
+  wukong: { JGL: 1.3, TOP: -0.6 },
+  zac: { JGL: 1.1, TOP: 0.5, SUP: -1.0 },
+  zyra: { JGL: 1.3, SUP: 0.6 },
+
+  akali: { MID: 1.1, TOP: 0.5 },
+  akshan: { MID: 1.0, TOP: 0.3 },
+  annie: { MID: 1.0, SUP: -0.6 },
+  aurora: { TOP: 1.2, MID: 1.1 },
+  corki: { MID: 1.2, ADC: 0.8 },
+  galio: { MID: 1.3, SUP: 0.3, TOP: -1.3 },
+  lissandra: { MID: 1.1, TOP: -0.9 },
+  naafiri: { JGL: 1.1, MID: 0.7, TOP: -1.3 },
+  qiyana: { MID: 0.9, JGL: -0.6 },
+  ryze: { MID: 1.1, TOP: -0.5 },
+  sylas: { MID: 1.3, JGL: 0.4, TOP: -0.7, SUP: -1.4 },
+  talon: { JGL: 0.9, MID: 0.6 },
+  twistedfate: { MID: 1.1, TOP: 0.3, ADC: -1.2 },
+  vladimir: { MID: 1.0, TOP: 0.4 },
+  yone: { MID: 1.2, TOP: 0.7 },
+  zed: { MID: 1.0, JGL: -0.7 },
+
+  ashe: { ADC: 1.2, SUP: -0.7 },
+  ezreal: { ADC: 1.3, MID: -1.4 },
+  kaisa: { ADC: 1.4, MID: -1.3 },
+  kalista: { ADC: 1.2, TOP: -1.1 },
+  lucian: { ADC: 1.2, MID: 0.4, TOP: -1.5 },
+  missfortune: { ADC: 1.1, SUP: -1.2 },
+  smolder: { MID: 1.1, ADC: 0.9, TOP: -0.8 },
+  tristana: { MID: 1.2, ADC: 0.5 },
+  twitch: { ADC: 1.0, SUP: -1.2 },
+  varus: { ADC: 1.3, TOP: -0.8, MID: -1.3 },
+  vayne: { TOP: 0.9, ADC: 0.3 },
+  zeri: { ADC: 1.2, MID: -1.0 },
+
+  karma: { SUP: 1.2, MID: 0.6, TOP: -0.9 },
+  lulu: { SUP: 1.3, MID: -1.1, TOP: -1.4 },
+  nautilus: { SUP: 1.4, JGL: -0.9, TOP: -1.7 },
+  pantheon: { JGL: 1.1, SUP: 1.0, TOP: 0.4, MID: -1.0 },
+  senna: { ADC: 1.2, SUP: 0.8 },
+  tahmkench: { SUP: 1.0, TOP: 0.9 },
+  zilean: { SUP: 0.9, MID: -0.6 }
+};
+
+const TIER_RANK_VAL = { 'S+': 5, S: 4, A: 3, B: 2, C: 1, D: 0 };
+
+function scoreToPatchTier(score) {
+  return score >= 4 ? 'S+' : score >= 2 ? 'S' : score >= 0 ? 'A' : score >= -1.5 ? 'B' : 'C';
+}
+
+function buildChampRoleTiers(ch, baseScore, deterministic = false) {
+  const roles = getChampRoles(ch);
+  const biasMap = CHAMP_ROLE_BIAS[ch.id] || {};
+  const roleTiers = {};
+  let bestRole = ch.role;
+  let bestRank = -1;
+  roles.forEach((r, idx) => {
+    const baseBias = biasMap[r] !== undefined ? biasMap[r] : (r === ch.role ? 0.5 : -0.8);
+    // Dao động nhẹ theo bản vá cho từng lane để tướng có thể lên đời ở đường này hoặc yếu đi ở đường khác!
+    const drift = deterministic
+      ? (((ch.id.charCodeAt(0) + idx * 17) % 7) - 3) * 0.22
+      : (Math.random() - 0.5) * 1.9;
+    const t = scoreToPatchTier(baseScore + baseBias + drift);
+    roleTiers[r] = t;
+    const rk = TIER_RANK_VAL[t] ?? 0;
+    if (rk > bestRank) { bestRank = rk; bestRole = r; }
+  });
+  return { roleTiers, bestRole, bestTier: roleTiers[bestRole] || scoreToPatchTier(baseScore) };
+}
+
+function ensurePatchRoleTiers(patch) {
+  if (!patch || !patch.champStates) return;
+  const tierToBase = { 'S+': 3.6, S: 2.2, A: 0.6, B: -0.8, C: -2.0, D: -3.0 };
+  BASE_CHAMPIONS.forEach(c => {
+    const st = patch.champStates[c.id];
+    if (!st) {
+      const built = buildChampRoleTiers(c, 0.5, true);
+      patch.champStates[c.id] = { tier: built.bestTier, change: '—', itemRipple: 0, roleTiers: built.roleTiers, bestRole: built.bestRole };
+    } else if (!st.roleTiers || typeof st.roleTiers !== 'object') {
+      const baseScore = tierToBase[st.tier] ?? 0.5;
+      const built = buildChampRoleTiers(c, baseScore, true);
+      st.roleTiers = built.roleTiers;
+      st.bestRole = built.bestRole;
+      st.tier = built.bestTier;
+    }
+  });
+}
+
+function getChampRoleTier(champOrId, role, patch = G?.patch) {
+  const ch = typeof champOrId === 'string' ? BASE_CHAMPIONS.find(c => c.id === champOrId) : champOrId;
+  if (!ch) return 'A';
+  const st = patch?.champStates?.[ch.id];
+  if (!role || role === 'ALL') return st?.tier || 'A';
+  if (!champCanPlayRole(ch, role)) return 'D';
+  if (st?.roleTiers?.[role]) return st.roleTiers[role];
+  const baseTier = st?.tier || 'A';
+  const baseScore = { 'S+': 3.6, S: 2.2, A: 0.6, B: -0.8, C: -2.0, D: -3.0 }[baseTier] ?? 0.5;
+  const bias = CHAMP_ROLE_BIAS[ch.id]?.[role] ?? (role === ch.role ? 0.5 : -0.8);
+  return scoreToPatchTier(baseScore + bias);
+}
+
+// Hệ số sức mạnh thực tế khi đi đường & giao tranh nhỏ dựa trên độ mạnh của tướng ở ĐÚNG lane đó!
+function getChampRoleLanePowerMod(champOrId, role, patch = G?.patch) {
+  const tier = getChampRoleTier(champOrId, role, patch);
+  return ({ 'S+': 7.0, S: 4.5, A: 1.0, B: -2.0, C: -5.5, D: -10.5 })[tier] ?? 0;
+}
+
+function formatChampRoleTiersText(ch, patch = G?.patch) {
+  return getChampRoles(ch).map(r => `${r}: ${getChampRoleTier(ch, r, patch)}`).join(' | ');
+}
+
+function formatChampRoleTiersHtml(ch, patch = G?.patch) {
+  return getChampRoles(ch).map(r => {
+    const t = getChampRoleTier(ch, r, patch);
+    const cls = t === 'S+' ? 'tier-Sp' : `tier-${t}`;
+    return `<span class="badge ${cls}" style="font-size:9.5px;padding:1px 5px;">${r} ${t}</span>`;
+  }).join(' ');
+}
+
 // 125 Trang Bị Chính Thức LMHT (Đầy đủ Huyền Thoại SR + 5 Nâng Cấp Hỗ Trợ + 7 Giày + 4 Phụ Kiện/Mắt + 4 Vault)
 const BASE_ITEMS = [
   // === ADC / Xạ Thủ ===
@@ -4772,8 +4962,9 @@ function createInitialPatch(seasonYear, subNum, prevPatch = null) {
     if (r < 0.16) { score += 2; change = '▲'; }
     else if (r > 0.84) { score -= 2; change = '▼'; }
 
-    const tier = score >= 4 ? 'S+' : score >= 2 ? 'S' : score >= 0 ? 'A' : score >= -1.5 ? 'B' : 'C';
-    champStates[c.id] = { tier, change, itemRipple };
+    const built = buildChampRoleTiers(c, score, false);
+    const tier = built.bestTier;
+    champStates[c.id] = { tier, change, itemRipple, roleTiers: built.roleTiers, bestRole: built.bestRole };
     if (change !== '—' || tier === 'S+' || Math.abs(itemRipple) >= 2.5) {
       const reason = change === '▲'
         ? '▲ Buff trực tiếp'
@@ -4782,7 +4973,7 @@ function createInitialPatch(seasonYear, subNum, prevPatch = null) {
           : itemRipple >= 1.5
             ? '🔥 Hưởng lợi mạnh từ Trang bị Buff/Rework'
             : '🧊 Bị giảm sức mạnh do Trang bị cốt lõi bị Nerf';
-      champChanges.push({ id: c.id, name: c.name, role: c.role, tier, change: reason });
+      champChanges.push({ id: c.id, name: c.name, role: built.bestRole || c.role, tier, change: reason });
     }
   });
 
@@ -4830,7 +5021,7 @@ function calcMetaFit(team, patch) {
           poolChecked++;
         }
       }
-      const t = patch.champStates[cid]?.tier;
+      const t = getChampRoleTier(cid, p.role, patch);
       return (t === 'S+' || t === 'S') && isStrong;
     });
     if (hasMetaChamp) score += 3;
@@ -5264,11 +5455,9 @@ function loadGame() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) {
       G = JSON.parse(raw);
-      // Ensure any newly added champions exist in patch.champStates
+      // Ensure any newly added champions and per-lane roleTiers exist in patch.champStates
       if (G && G.patch && G.patch.champStates) {
-        BASE_CHAMPIONS.forEach(c => {
-          if (!G.patch.champStates[c.id]) G.patch.champStates[c.id] = { tier: 'A', change: '—' };
-        });
+        ensurePatchRoleTiers(G.patch);
       }
       ensureSaveIntegrity();
       return true;
@@ -11210,9 +11399,9 @@ function openRetrainModal(idx) {
             const gr = p.pool[c.id] || 'Chưa biết';
             const isMax = gr === 'S+';
             const gradeCls = gr === 'S+' ? 'tier-Sp' : gr === 'Chưa biết' ? 'tier-D' : `tier-${gr}`;
-            const tier = G.patch?.champStates?.[c.id]?.tier || 'A';
-            const hot = (tier === 'S+' || tier === 'S') ? `<span title="Tướng mạnh Meta Patch ${G.patch.version} (Tier ${tier})" style="color:#F59E0B;font-size:10px;">🔥${tier}</span>` : '';
-            return `<button class="btn btn-sm btn-ghost flex items-center gap-2 text-left" style="padding:5px 7px;justify-content:flex-start;width:100%;" ${isMax ? 'disabled' : ''} data-champ="${c.name.toLowerCase()} ${c.id}" title="${isMax ? `${c.name} đã đạt thông thạo tối đa S+` : `Tập ${c.name} (${champWeeks}w/bậc) • Meta Patch ${G.patch.version}: Tier ${tier}`}" onclick="startRetrain(${idx},'champ','${c.id}',${champWeeks})">
+            const tier = getChampRoleTier(c, p.role);
+            const hot = (tier === 'S+' || tier === 'S') ? `<span title="Tướng mạnh Meta Patch ${G.patch.version} ở ${p.role} (Tier ${tier})" style="color:#F59E0B;font-size:10px;">🔥${tier}</span>` : '';
+            return `<button class="btn btn-sm btn-ghost flex items-center gap-2 text-left" style="padding:5px 7px;justify-content:flex-start;width:100%;" ${isMax ? 'disabled' : ''} data-champ="${c.name.toLowerCase()} ${c.id}" title="${isMax ? `${c.name} đã đạt thông thạo tối đa S+` : `Tập ${c.name} (${champWeeks}w/bậc) • Meta ${p.role}: Tier ${tier}${getChampRoles(c).length > 1 ? ` (${formatChampRoleTiersText(c)})` : ''}`}" onclick="startRetrain(${idx},'champ','${c.id}',${champWeeks})">
               ${renderAsset('champions', c.id, c.name, c.color || '#0AC8B9', 'asset-sm')}
               <div style="min-width:0;flex:1;">
                 <div class="flex items-center justify-between gap-1">
@@ -12194,7 +12383,7 @@ function openPlayerProfileModal(playerId, sourceType = '', teamId = '') {
         ${sortedPool.length ? sortedPool.map(([cid, gr]) => {
           const ch = BASE_CHAMPIONS.find(c => c.id === cid);
           const cname = ch?.name || cid;
-          const patchTier = G.patch?.champStates?.[cid]?.tier || '';
+          const patchTier = G.patch?.champStates?.[cid] ? getChampRoleTier(cid, p.role) : '';
           return `<div class="flex items-center justify-between gap-1" style="background:rgba(15,23,42,0.75);border:1px solid rgba(200,170,110,0.2);border-radius:6px;padding:5px 7px;">
             <div class="flex items-center gap-2" style="min-width:0;">
               ${renderAsset('champions', cid, cname, '#C8AA6E', 'asset-xs')}
@@ -13820,15 +14009,15 @@ const PATCH_TIER_ORDER = { S: 0, A: 1, B: 2, C: 3, D: 4 };
 
 function getPlayerSortedPool(player) {
   if (!player || !player.pool) return [];
-  const pStates = G?.patch?.champStates || {};
   return Object.entries(player.pool)
     .map(([cid, grade]) => {
       const champ = BASE_CHAMPIONS.find(c => c.id === cid);
       if (!champ) return null;
-      const patchTier = pStates[cid]?.tier || 'B';
+      const patchTier = getChampRoleTier(champ, player.role);
       const gradePts = { 'S+': 50, S: 36, A: 22, B: 10, C: 2 }[grade] || 0;
-      const tierPts = { S: 22, A: 14, B: 6, C: 0, D: -6 }[patchTier] || 0;
-      const stylePts = player.primaryStyle === champ.style ? 10 : 0;
+      const tierPts = { 'S+': 28, S: 22, A: 14, B: 6, C: -2, D: -10 }[patchTier] ?? 0;
+      const fit = getChampStyleFit(player, champ);
+      const stylePts = fit === 2 ? 10 : fit === 1 ? 5 : 0;
       return { champ, grade, patchTier, threatScore: gradePts + tierPts + stylePts };
     })
     .filter(Boolean)
@@ -14691,7 +14880,7 @@ function renderMetaHub(el) {
     body.innerHTML = `
       <div class="panel flex flex-wrap items-center justify-between gap-2 mb-3">
         <div class="flex flex-wrap gap-1">
-          ${['ALL', ...ROLES, 'AP_BOT'].map(r => `<button class="btn btn-sm ${metaRoleFilter === r ? 'btn-cyan' : 'btn-ghost'}" onclick="metaRoleFilter='${r}';switchTab('meta')">${r === 'ALL' ? `Tất Cả (${BASE_CHAMPIONS.length})` : r === 'AP_BOT' ? '🔮 Pháp Sư Bot' : r}</button>`).join('')}
+          ${['ALL', ...ROLES].map(r => `<button class="btn btn-sm ${metaRoleFilter === r ? 'btn-cyan' : 'btn-ghost'}" onclick="metaRoleFilter='${r}';switchTab('meta')">${r === 'ALL' ? `Tất Cả (${BASE_CHAMPIONS.length})` : r}</button>`).join('')}
         </div>
         <div class="flex items-center gap-2">
           <input type="text" placeholder="Tìm tên tướng trong ${BASE_CHAMPIONS.length} tướng..." value="${metaSearch.replace(/"/g, '&quot;')}" oninput="metaSearch=this.value;renderMetaChampRows()">
@@ -14756,12 +14945,12 @@ function renderMetaChampRows() {
   const q = metaSearch.trim().toLowerCase();
   const tierRank = { 'S+': 0, S: 1, A: 2, B: 3, C: 4, D: 5 };
   const rows = BASE_CHAMPIONS
-    .filter(c => (metaRoleFilter === 'ALL' || (metaRoleFilter === 'AP_BOT' ? isBotMageChamp(c) : champCanPlayRole(c, metaRoleFilter))) && (!q || c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q)))
+    .filter(c => (metaRoleFilter === 'ALL' || champCanPlayRole(c, metaRoleFilter)) && (!q || c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q)))
     .map(c => {
       const st = tel.champs[c.id] || { picks: 0, bans: 0, wins: 0, k: 0, d: 1, a: 0 };
       const pres = Math.round(((st.picks + st.bans) / tg) * 100);
       const wr = st.picks ? Math.round((st.wins / st.picks) * 100) : 50;
-      const tier = G.patch.champStates[c.id]?.tier || 'A';
+      const tier = getChampRoleTier(c, metaRoleFilter, G.patch);
       const chg = G.patch.champStates[c.id]?.change || '—';
       let tag = '';
       if (pres >= 40 && wr >= 54) tag = '<span class="badge tier-Sp">🔥 Trùm Meta</span>';
@@ -14769,14 +14958,14 @@ function renderMetaChampRows() {
       else if (st.picks >= 2 && pres < 15 && wr >= 60) tag = '<span class="badge tier-A">💎 Át Chủ Bài Ẩn</span>';
       return { c, tier, chg, pres, wr, picks: st.picks, bans: st.bans, tag };
     })
-    .sort((a, b) => b.pres - a.pres || (tierRank[a.tier] ?? 9) - (tierRank[b.tier] ?? 9) || a.c.name.localeCompare(b.c.name));
+    .sort((a, b) => (tierRank[a.tier] ?? 9) - (tierRank[b.tier] ?? 9) || b.pres - a.pres || a.c.name.localeCompare(b.c.name));
 
   const countEl = $('metaChampCount');
   if (countEl) countEl.textContent = `Hiển thị ${rows.length} / ${BASE_CHAMPIONS.length} tướng`;
 
   tbody.innerHTML = rows.length ? rows.map(r => `<tr>
     <td><div class="flex items-center gap-2">${renderAsset('champions', r.c.id, r.c.name, r.c.color, 'asset-sm')}<b>${r.c.name}</b>${isBotMageChamp(r.c) ? ' <span class="badge tier-A" style="font-size:9px;padding:1px 4px;">🔮 AP Bot</span>' : ''}</div></td>
-    <td>${getChampRoles(r.c).join(' / ')}</td>
+    <td><div class="flex flex-wrap gap-1">${formatChampRoleTiersHtml(r.c, G.patch)}</div></td>
     <td><span class="badge tier-${r.tier === 'S+' ? 'Sp' : r.tier}">${r.tier}</span> ${r.chg}</td>
     <td class="font-num text-cyan">${r.pres}%</td>
     <td class="font-num">${r.picks} / ${r.bans}</td>
@@ -16035,7 +16224,7 @@ function getChampDraftBadges(champ, myPicks, oppPicks, targetRoleIdx = -1) {
 }
 
 function calcDraftAnalysis(blueTeam, redTeam, draft) {
-  const tierPts = { 'S+': 3.5, S: 2.2, A: 0.6, B: -0.8, C: -2.0 };
+  const tierPts = { 'S+': 3.8, S: 2.4, A: 0.7, B: -1.0, C: -2.6, D: -4.8 };
   const mastPts = { 'S+': 4.5, S: 3.0, A: 1.4, B: 0, C: -2.4 };
 
   const evalSide = (team, oppTeam, picks, oppPicks, isBlue) => {
@@ -16060,10 +16249,11 @@ function calcDraftAnalysis(blueTeam, redTeam, draft) {
       if (c) {
         const mGrade = p.pool[c.id] || 'C';
         const mp = mastPts[mGrade] ?? -2.0;
-        const tp = tierPts[G.patch.champStates[c.id]?.tier || 'A'] ?? 0;
+        const laneTier = getChampRoleTier(c, ROLES[i], G.patch);
+        const tp = tierPts[laneTier] ?? 0;
         const styleFit = getChampStyleFit(p, c, i);
         const sp = styleFit === 2 ? 2.6 : styleFit === 1 ? 1.2 : -0.6;
-        // Nhẹ tay hơn khi chọn đúng tướng Đa Vị Trí, chỉ phạt nhẹ nếu ép tướng hoàn toàn trái đường
+        // Nhẹ tay hơn khi chọn đúng tướng Đa Vị Trí, chỉ phạt thêm nếu ép tướng hoàn toàn trái đường
         const offRolePen = champCanPlayRole(c, ROLES[i]) ? 0 : -2.6;
         masteryScore += mp; metaScore += tp; styleScore += sp;
         const mod = mp + tp + sp + offRolePen;
@@ -16190,23 +16380,30 @@ function aiChooseBan(forSide = 'red') {
   const openOppRoles = ROLES.map((r, i) => targetPicks[i] ? null : i).filter(i => i !== null);
   const avail = BASE_CHAMPIONS.filter(c => !isChampBlocked(c.id));
   if (!avail.length) return null;
-  const tierVal = { 'S+': 10, S: 7, A: 3, B: 0, C: -3 };
+  const tierVal = { 'S+': 10, S: 7, A: 3, B: 0, C: -3, D: -6 };
   const mastVal = { 'S+': 14, S: 9, A: 4, B: 0, C: -2 };
   const scored = avail.map(c => {
-    let sc = (tierVal[G.patch.champStates[c.id]?.tier || 'A'] || 0) + Math.random() * 3.5;
+    let sc = Math.random() * 3.5;
     const champRoles = getChampRoles(c);
-    let bestRoleThreat = 0;
+    let bestRoleThreat = -99;
+    let strongOpenCount = 0;
     champRoles.forEach(rName => {
       const rIdx = ROLES.indexOf(rName);
       if (openOppRoles.includes(rIdx)) {
         const tp = targetTeam.roster[rIdx];
         const fit = getChampStyleFit(tp, c, rIdx);
-        const threat = 6 + (mastVal[tp.pool[c.id] || 'C'] || 0) + (fit === 2 ? 5 : fit === 1 ? 2 : 0);
+        const rTier = getChampRoleTier(c, rName, G.patch);
+        const tVal = tierVal[rTier] ?? 0;
+        if (rTier === 'S+' || rTier === 'S' || rTier === 'A') strongOpenCount++;
+        const threat = 6 + tVal + (mastVal[tp.pool[c.id] || 'C'] || 0) + (fit === 2 ? 5 : fit === 1 ? 2 : 0);
         if (threat > bestRoleThreat) bestRoleThreat = threat;
       }
     });
-    // Tướng đa vị trí mở nhiều đường cho đối thủ -> AI ưu tiên cấm hơn một chút
-    const flexThreatBonus = champRoles.length >= 2 && bestRoleThreat > 0 ? 1.4 : 0;
+    if (bestRoleThreat === -99) {
+      bestRoleThreat = (tierVal[G.patch.champStates[c.id]?.tier || 'A'] ?? 0);
+    }
+    // Tướng đa vị trí mạnh ở nhiều đường mở -> AI ưu tiên cấm hơn!
+    const flexThreatBonus = strongOpenCount >= 2 ? 2.2 : 0;
     sc += bestRoleThreat + flexThreatBonus;
     return { c, sc };
   }).sort((a, b) => b.sc - a.sc);
@@ -16233,7 +16430,7 @@ function aiChoosePick(side) {
 
   const myComp = getDominantComp(myPicks);
   const oppComp = getDominantComp(oppPicks);
-  const tierVal = { 'S+': 9, S: 6, A: 2, B: -1, C: -4 };
+  const tierVal = { 'S+': 10.5, S: 7, A: 2.5, B: -1.5, C: -5.5, D: -10 };
   const mastVal = { 'S+': 13, S: 9, A: 4, B: 0, C: -3 };
   const allyIds = myPicks.filter(Boolean).map(x => x.id);
   const pickedSoFar = myPicks.filter(Boolean);
@@ -16242,10 +16439,11 @@ function aiChoosePick(side) {
 
   const scored = pool.map(c => {
     const fit = getChampStyleFit(player, c, slot);
-    let sc = (tierVal[G.patch.champStates[c.id]?.tier || 'A'] || 0)
+    const laneTier = getChampRoleTier(c, role, G.patch);
+    let sc = (tierVal[laneTier] ?? 0)
            + (mastVal[player.pool[c.id] || 'C'] || 0)
            + (fit === 2 ? 6 : fit === 1 ? 3 : 0)
-           + (c.role === role ? 2.2 : 0)
+           + (c.role === role ? 1.4 : 0)
            + Math.random() * 2.5;
     // Cân bằng sát thương Phép/Vật Lý: nếu đội AI đã nhiều AD (VD Mid/Top/Jgl AD) -> ưu tiên Pháp Sư Đường Dưới (Ziggs/Seraphine/Swain/Karthus/Hwei...)!
     if (role === 'ADC' && isBotMageChamp(c)) {
@@ -16315,33 +16513,33 @@ function renderDraftChampGrid() {
   const isBanAction = isMyTurn && cur.t === 'ban';
   const q = (d.search || '').trim().toLowerCase();
   const list = BASE_CHAMPIONS.filter(c =>
-    (d.roleFilter === 'ALL'
-      || (d.roleFilter === 'AP_BOT' ? isBotMageChamp(c) : champCanPlayRole(c, d.roleFilter))) &&
+    (d.roleFilter === 'ALL' || champCanPlayRole(c, d.roleFilter)) &&
     (!q || c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q))
   );
   if (d.roleFilter === 'ALL') {
     list.sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
-  } else if (d.roleFilter !== 'AP_BOT') {
-    // Hiện tướng chuyên đường này trước, sau đó tới tướng Đa Vị Trí (Flex) & Pháp Sư Đường Dưới
-    list.sort((a, b) => (a.role === d.roleFilter ? 0 : 1) - (b.role === d.roleFilter ? 0 : 1) || a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
   } else {
-    list.sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+    // Sắp xếp theo độ mạnh của tướng ở ĐÚNG lane đang lọc (tướng mạnh S+/S ở lane này lên trước, yếu B/C xuống sau!)
+    list.sort((a, b) =>
+      (TIER_RANK_VAL[getChampRoleTier(b, d.roleFilter, G.patch)] ?? 0) - (TIER_RANK_VAL[getChampRoleTier(a, d.roleFilter, G.patch)] ?? 0)
+      || (a.role === d.roleFilter ? 0 : 1) - (b.role === d.roleFilter ? 0 : 1)
+      || a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })
+    );
   }
   const countEl = $('draftChampCount');
-  if (countEl) countEl.textContent = `${list.length}/${BASE_CHAMPIONS.length} tướng${d.roleFilter === 'ALL' ? ' (A–Z)' : d.roleFilter === 'AP_BOT' ? ' (Pháp Sư Bot)' : ''}`;
+  if (countEl) countEl.textContent = `${list.length}/${BASE_CHAMPIONS.length} tướng${d.roleFilter === 'ALL' ? ' (A–Z)' : ` (${d.roleFilter})`}`;
 
   grid.innerHTML = list.length ? list.map(c => {
     const blk = isChampBlocked(c.id);
     const isFear = M.fearlessLocked.includes(c.id);
-    const tier = G.patch.champStates[c.id]?.tier || 'A';
     const roles = getChampRoles(c);
     const rIdx = (d.targetRoleIdx >= 0 && !d.bluePicks[d.targetRoleIdx])
       ? d.targetRoleIdx
-      : (d.roleFilter === 'AP_BOT'
-        ? 3
-        : (d.roleFilter !== 'ALL' && champCanPlayRole(c, d.roleFilter)
-          ? ROLES.indexOf(d.roleFilter)
-          : ROLES.indexOf(c.role)));
+      : (d.roleFilter !== 'ALL' && champCanPlayRole(c, d.roleFilter)
+        ? ROLES.indexOf(d.roleFilter)
+        : ROLES.indexOf(G.patch?.champStates?.[c.id]?.bestRole || c.role));
+    const evalRole = d.roleFilter !== 'ALL' ? d.roleFilter : (d.targetRoleIdx >= 0 && !d.bluePicks[d.targetRoleIdx] ? ROLES[d.targetRoleIdx] : 'ALL');
+    const tier = getChampRoleTier(c, evalRole, G.patch);
     const myP = M.blue.roster[rIdx];
     const oppP = M.red.roster[rIdx];
     const mast = myP?.pool[c.id] || 'C';
@@ -16356,11 +16554,12 @@ function renderDraftChampGrid() {
     const skills = CHAMP_SKILLS[c.id] || [];
     const oppC = d.redPicks[rIdx];
     const mu = oppC ? calcLaneMatchupEdge(c, myP, oppC, oppP) : null;
-    const showApBotTag = isBotMageChamp(c) && (d.roleFilter === 'ADC' || d.roleFilter === 'AP_BOT' || d.targetRoleIdx === 3);
-    const roleLabel = formatChampRolesLabel(c, 2);
+    const showApBotTag = isBotMageChamp(c) && (d.roleFilter === 'ADC' || d.targetRoleIdx === 3);
+    const roleLabel = evalRole !== 'ALL' ? evalRole : formatChampRolesLabel(c, 2);
     const tipParts = [
-      `${c.name} (${roles.join(' / ')} • Meta ${tier})`,
-      isBotMageChamp(c) ? '🔮 Pháp Sư Đường Dưới (APC)' : (roles.length > 1 ? `🔀 Tướng Đa Vị Trí (${roles.join('/')})` : ''),
+      `${c.name} (${evalRole !== 'ALL' ? `${evalRole}: Tier ${tier}` : `Meta ${tier}`})`,
+      roles.length > 1 ? `Sức mạnh từng đường: ${formatChampRoleTiersText(c, G.patch)}` : '',
+      isBotMageChamp(c) ? '🔮 Pháp Sư Đường Dưới (APC)' : '',
       `Thông thạo ${myP?.name || ROLES[rIdx]} (${ROLES[rIdx]}): ${mast} (${mastPct}%)`,
       traits.length ? `Tính chất: ${traits.join(', ')}` : '',
       mu && mu.label ? `Kèo đường vs ${oppC.name}: ${mu.label} (${mu.edge >= 0 ? '+' : ''}${mu.edge})` : '',
@@ -16581,6 +16780,12 @@ function renderDraftScreen() {
             : (!c
               ? `M.draft.targetRoleIdx=(M.draft.targetRoleIdx===${i}?-1:${i});M.draft.roleFilter='${r}';renderDraftScreen()`
               : '');
+          const laneTier = c ? getChampRoleTier(c, r, G.patch) : '';
+          const laneTierBadge = c
+            ? (laneTier === 'C' || laneTier === 'D'
+              ? `<span class="badge tier-D" style="font-size:8.5px;padding:0 4px;" title="Sức mạnh từng đường: ${escHtml(formatChampRoleTiersText(c, G.patch))}">⚠️ Yếu ${r} (${laneTier})</span>`
+              : `<span class="badge tier-${laneTier === 'S+' ? 'Sp' : laneTier}" style="font-size:8.5px;padding:0 4px;" title="Sức mạnh từng đường: ${escHtml(formatChampRoleTiersText(c, G.patch))}">${r} ${laneTier}</span>`)
+            : '';
           const slotBorderStyle = isSwapSrc
             ? 'border-color:#F59E0B;box-shadow:0 0 0 1px rgba(245,158,11,0.5);'
             : isSwapTarget
@@ -16594,6 +16799,7 @@ function renderDraftScreen() {
                   <div style="font-size:10.5px;" class="text-muted">${r} • ${escHtml(p.name)} (${p.ovr})</div>
                   <div class="flex items-center gap-1 flex-wrap">
                     <b>${c ? c.name : (isSwapTarget ? '⇄ Bấm để chuyển sang đây' : (isTarget ? '👉 Đang chọn vị trí này' : '...'))}</b>
+                    ${laneTierBadge}
                     ${flexRoleTag}
                     ${styleHit ? '<span class="text-green" style="font-size:10px;">★ Hợp lối</span>' : ''}
                   </div>
@@ -16659,7 +16865,7 @@ function renderDraftScreen() {
           <span class="text-gold" style="font-size:11px;font-weight:700;">${M.fearlessLocked.length ? `🔒 Fearless đã khóa: ${M.fearlessLocked.length} tướng` : `Bản vá ${G.patch.version} • ${G.patch.mapMeta.name}`}</span>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap gap-1">${['ALL', ...ROLES, 'AP_BOT'].map(r => `<button class="btn btn-sm ${d.roleFilter === r ? 'btn-cyan' : 'btn-ghost'}" onclick="M.draft.roleFilter='${r}';renderDraftScreen()">${r === 'AP_BOT' ? '🔮 Pháp Sư Bot' : r}</button>`).join('')}</div>
+          <div class="flex flex-wrap gap-1">${['ALL', ...ROLES].map(r => `<button class="btn btn-sm ${d.roleFilter === r ? 'btn-cyan' : 'btn-ghost'}" onclick="M.draft.roleFilter='${r}';renderDraftScreen()">${r}</button>`).join('')}</div>
         </div>
         <div class="flex items-center justify-between gap-2">
           <input type="text" class="w-full" placeholder="${isMyBanTurn ? '🚫 Tìm tướng cần CẤM...' : isBluePickTurn ? '⚔️ Tìm tướng cần CHỌN...' : `Tìm nhanh trong ${BASE_CHAMPIONS.length} tướng LMHT...`}" value="${(d.search || '').replace(/"/g, '&quot;')}" oninput="M.draft.search=this.value;renderDraftChampGrid()">
@@ -16688,11 +16894,15 @@ function renderDraftScreen() {
             : (c && c.role !== r && champCanPlayRole(c, r)
               ? '<span class="badge tier-A" style="font-size:8.5px;padding:0 4px;">🔀 Flex</span>'
               : '');
+          const oppLaneTier = c ? getChampRoleTier(c, r, G.patch) : '';
+          const oppLaneTierBadge = c
+            ? `<span class="badge tier-${oppLaneTier === 'S+' ? 'Sp' : oppLaneTier}" style="font-size:8.5px;padding:0 4px;" title="Sức mạnh từng đường: ${escHtml(formatChampRoleTiersText(c, G.patch))}">${r} ${oppLaneTier}</span>`
+            : '';
           return `<div class="card flex-col gap-1">
             <div class="flex items-center justify-between gap-1">
               <div class="flex items-center gap-2" style="min-width:0;">
                 ${c ? renderAsset('champions', c.id, c.name, c.color, 'asset-sm') : `<div class="asset-box asset-sm">${r}</div>`}
-                <div style="min-width:0;"><div style="font-size:10.5px;" class="text-muted">${r} • ${escHtml(p.name)} (${p.ovr})</div><div class="flex items-center gap-1 flex-wrap"><b>${c ? c.name : '...'}</b>${oppFlexTag}</div></div>
+                <div style="min-width:0;"><div style="font-size:10.5px;" class="text-muted">${r} • ${escHtml(p.name)} (${p.ovr})</div><div class="flex items-center gap-1 flex-wrap"><b>${c ? c.name : '...'}</b>${oppLaneTierBadge}${oppFlexTag}</div></div>
               </div>
               ${c ? `<span class="badge tier-${mast === 'S+' ? 'Sp' : mast}" title="Độ thông thạo ${mastPct}%">${mast} • ${mastPct}%</span>` : ''}
             </div>
@@ -16776,9 +16986,7 @@ function pickOrBanChamp(cid) {
     let slot = -1;
     if (d.targetRoleIdx >= 0 && !d.bluePicks[d.targetRoleIdx]) {
       slot = d.targetRoleIdx;
-    } else if (d.roleFilter === 'AP_BOT' && !d.bluePicks[3]) {
-      slot = 3;
-    } else if (d.roleFilter !== 'ALL' && d.roleFilter !== 'AP_BOT' && champCanPlayRole(ch, d.roleFilter)) {
+    } else if (d.roleFilter !== 'ALL' && champCanPlayRole(ch, d.roleFilter)) {
       const fIdx = ROLES.indexOf(d.roleFilter);
       if (fIdx >= 0 && !d.bluePicks[fIdx]) slot = fIdx;
     }
@@ -22060,8 +22268,8 @@ function liveMatchTick() {
       : (((muArr[3]?.edge || 0) + (muArr[4]?.edge || 0)) * 0.5);
     const bMuPushMod = min < 18 ? clamp(1 + laneMuEdge * 0.016, 0.84, 1.18) : 1.0;
     const rMuPushMod = min < 18 ? clamp(1 - laneMuEdge * 0.016, 0.84, 1.18) : 1.0;
-    const bForce = (bOnLane.reduce((s, u) => s + u.p.stats.lan + u.itemsBuilt * 9, 0) * bBaronMult * bStancePush * roamPushPenalty * splitSideBoost * orderPushBoost * bMuPushMod) + bSuper + (adcRotateHere ? 45 : 0);
-    const rForce = (rOnLane.reduce((s, u) => s + u.p.stats.lan + u.itemsBuilt * 9, 0) * rBaronMult * rMuPushMod) + rSuper;
+    const bForce = (bOnLane.reduce((s, u) => s + u.p.stats.lan + u.itemsBuilt * 9 + getChampRoleLanePowerMod(u.ch, ROLES[u.idx]), 0) * bBaronMult * bStancePush * roamPushPenalty * splitSideBoost * orderPushBoost * bMuPushMod) + bSuper + (adcRotateHere ? 45 : 0);
+    const rForce = (rOnLane.reduce((s, u) => s + u.p.stats.lan + u.itemsBuilt * 9 + getChampRoleLanePowerMod(u.ch, ROLES[u.idx]), 0) * rBaronMult * rMuPushMod) + rSuper;
     const { minPush, maxPush, bFront, rFront } = getLanePushBounds(lane);
     let delta = clamp((bForce - rForce) / 56000, -0.0045, 0.0045) * step;
     if (isBlueLanePush || adcRotateHere) delta += 0.0018 * step;
@@ -22390,8 +22598,8 @@ function liveMatchTick() {
           const laneAggroBonus = (laneOrd?.mode === 'aggro' ? 6.5 : laneOrd?.mode === 'farm' ? -2.0 : 0) + (lane === 'bot' && lo.SUP?.mode === 'aggro' ? 4.5 : 0);
           const muArr = L.analysis?.blue?.laneMatchups || [];
           const duelMuEdge = lane === 'top' ? (muArr[0]?.edge || 0) : lane === 'mid' ? (muArr[2]?.edge || 0) : (((muArr[3]?.edge || 0) + (muArr[4]?.edge || 0)) * 0.5);
-          const bScore = bLane.reduce((s, u) => s + u.p.stats.lan + u.p.stats.mec + u.itemsBuilt * 10, 0) / bLane.length + (L.analysis.blue.early - L.analysis.red.early) * 0.5 + laneAggroBonus + duelMuEdge * 0.85;
-          const rScore = rLane.reduce((s, u) => s + u.p.stats.lan + u.p.stats.mec + u.itemsBuilt * 10, 0) / rLane.length;
+          const bScore = bLane.reduce((s, u) => s + u.p.stats.lan + u.p.stats.mec + u.itemsBuilt * 10 + getChampRoleLanePowerMod(u.ch, ROLES[u.idx]), 0) / bLane.length + (L.analysis.blue.early - L.analysis.red.early) * 0.5 + laneAggroBonus + duelMuEdge * 0.85;
+          const rScore = rLane.reduce((s, u) => s + u.p.stats.lan + u.p.stats.mec + u.itemsBuilt * 10 + getChampRoleLanePowerMod(u.ch, ROLES[u.idx]), 0) / rLane.length;
           const bWin = Math.random() < clamp(0.5 + (bScore - rScore) * 0.025, 0.22, 0.82);
           const killer = bWin ? bLane[0] : rLane[0];
           const vic = bWin ? rLane[0] : bLane[0];
