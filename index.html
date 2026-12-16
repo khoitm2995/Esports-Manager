@@ -16894,14 +16894,15 @@ function placeWardAtPoint(side, zone, wx, wy, isControl = false, placer = null, 
   return ward;
 }
 
-// Dispatch an alive champion according to modern LoL trinket roles (Mắt Vật Tổ / Đá Tỏa Sáng / Mắt Tím / Thấu Kính Viễn Thị)
+// Dispatch an alive champion according to modern LoL trinket roles + lane proximity (SUP stays near ADC, never walks across map to TOP!)
 function orderUnitToWard(side, zone, isControl = false, preferredUnit = null) {
   const L = M?.live;
   if (!L) return null;
+  const min = L.sec / 60;
   const spots = getWardZoneCoords(side, zone);
   const teamWards = L.wards.filter(w => w.side === side && w.expiresAt > L.sec);
-  let chosen = spots.find(sp => !teamWards.some(w => Math.hypot(w.x - sp.x, w.y - sp.y) < 0.07));
-  if (!chosen) chosen = spots[randInt(0, spots.length - 1)];
+  const unwarded = spots.filter(sp => !teamWards.some(w => Math.hypot(w.x - sp.x, w.y - sp.y) < 0.07));
+  let chosen = unwarded.length ? unwarded[randInt(0, unwarded.length - 1)] : spots[randInt(0, spots.length - 1)];
   const wx = clamp(chosen.x + (Math.random() - 0.5) * 0.024, 0.14, 0.86);
   const wy = clamp(chosen.y + (Math.random() - 0.5) * 0.024, 0.14, 0.86);
 
@@ -16923,23 +16924,52 @@ function orderUnitToWard(side, zone, isControl = false, preferredUnit = null) {
     }
   }
 
-  // 2) Chọn tướng đi cắm Mắt Tím (ưu tiên SUP, JGL, MID, TOP chưa có Mắt Tím trên bản đồ) hoặc Mắt Vật Tổ / Đá Tỏa Sáng
+  // 2) Bảo vệ vị trí SUP: Hỗ Trợ chỉ cắm mắt khu vực gần AD (Bot / Rồng / Sông Dưới / gần vị trí AD), KHÔNG bỏ AD đi tít lên TOP!
+  const adcUnit = L.units.find(u => u.side === side && u.idx === 3);
+  const supOrd = side === 'blue' ? L.laneOrders?.SUP : L.redAI?.laneOrders?.SUP;
+  const supExplicitTop = supOrd && ((supOrd.mode === 'roam' && supOrd.target === 'top') || (supOrd.mode === 'scout' && supOrd.target === 'top'));
+  const isTopLaneSpot = chosen.lane === 'top' || (wx < 0.36 && wy < 0.38);
+  const isTopHalfSpot = isTopLaneSpot || (zone === 'baron' && min < 18) || (wx + wy < 0.84);
+  const distFromAdc = (adcUnit && adcUnit.alive) ? Math.hypot(wx - adcUnit.x, wy - adcUnit.y) : 0;
+  const supAllowedForSpot = !isTopLaneSpot && (
+    supExplicitTop
+    || (!isTopHalfSpot && distFromAdc <= 0.44)
+    || (min >= 18 && distFromAdc <= 0.42)
+  );
+
+  // Chọn thứ tự ưu tiên tướng theo khu vực thực tế trên bản đồ (ai ở gần đường nào cắm đường đó!)
+  let prio;
+  if (zone === 'lane_bush') {
+    if (chosen.lane === 'top') prio = [0, 1, 2];
+    else if (chosen.lane === 'mid') prio = [2, 1, 4, 0];
+    else prio = [4, 3, 1];
+  } else if (isTopHalfSpot) {
+    prio = isControl ? [1, 0, 2] : [0, 2, 1];
+  } else if (zone === 'dragon') {
+    prio = isControl ? [4, 1, 2, 3] : [4, 3, 2, 1];
+  } else {
+    prio = isControl ? [4, 1, 2, 0, 3] : [4, 2, 0, 3, 1];
+  }
+
   let candidates = [];
   if (preferredUnit && preferredUnit.alive) {
+    // Nếu preferredUnit là SUP nhưng điểm cắm quá xa AD (phía TOP), giữ SUP ở gần AD bằng cách chọn điểm gần nhất
     candidates = [preferredUnit];
-  } else if (isControl) {
-    const prio = [4, 1, 2, 0, 3];
-    const aliveFree = prio.map(idx => L.units.find(u => u.side === side && u.idx === idx && u.alive && !u.wardTask)).filter(Boolean);
-    // Ưu tiên người chưa cắm Mắt Tím (để tối đa hóa số Mắt Tím cùng lúc lên tới 5/5!)
-    const withoutCtrl = aliveFree.filter(u => getUnitWardCounts(side, u.idx).control < VISION_RULES.MAX_CONTROL_PER_PLAYER);
-    candidates = withoutCtrl.length ? withoutCtrl : aliveFree;
   } else {
-    const prio = zone === 'lane_bush' ? [4, 0, 2, 3, 1] : [4, 0, 2, 1];
-    const aliveFree = prio.map(idx => L.units.find(u => u.side === side && u.idx === idx && u.alive && !u.wardTask)).filter(Boolean);
-    // Chỉ những người có Mắt Vật Tổ hoặc SUP có Đá Tỏa Sáng mới cắm được Mắt Xanh
-    const wardCapable = aliveFree.filter(u => u.trinket === 'stealth_ward' || (u.idx === 4 && u.supQuestDone));
-    const underCap = wardCapable.filter(u => getUnitWardCounts(side, u.idx).stealth < VISION_RULES.MAX_STEALTH_PER_PLAYER);
-    candidates = underCap.length ? underCap : (wardCapable.length ? wardCapable : aliveFree);
+    const aliveFree = prio
+      .map(idx => L.units.find(u => u.side === side && u.idx === idx && u.alive && !u.wardTask))
+      .filter(u => u && (u.idx !== 4 || supAllowedForSpot));
+
+    if (isControl) {
+      // Ưu tiên người chưa cắm Mắt Tím (để tối đa hóa số Mắt Tím cùng lúc lên tới 5/5!)
+      const withoutCtrl = aliveFree.filter(u => getUnitWardCounts(side, u.idx).control < VISION_RULES.MAX_CONTROL_PER_PLAYER);
+      candidates = withoutCtrl.length ? withoutCtrl : aliveFree;
+    } else {
+      // Chỉ những người có Mắt Vật Tổ hoặc SUP có Đá Tỏa Sáng mới cắm được Mắt Xanh
+      const wardCapable = aliveFree.filter(u => u.trinket === 'stealth_ward' || (u.idx === 4 && u.supQuestDone));
+      const underCap = wardCapable.filter(u => getUnitWardCounts(side, u.idx).stealth < VISION_RULES.MAX_STEALTH_PER_PLAYER);
+      candidates = underCap.length ? underCap : (wardCapable.length ? wardCapable : aliveFree);
+    }
   }
 
   // Don't pull Blue Jungler away from River Camping when another ally can ward!
