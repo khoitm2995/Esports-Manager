@@ -1589,7 +1589,8 @@ const PLAYSTYLES = {
   ADC: [
     { id: 'adc_hyper', name: 'Xạ Thủ Gánh Late', res: 'greedy', desc: '+18% sức mạnh sau phút 25' },
     { id: 'adc_lane', name: 'Đè Đường Snowball', res: 'balanced', desc: '+12% lấy giáp trụ sớm & ép Rồng 1-2' },
-    { id: 'adc_util', name: 'Xạ Thủ Đa Dụng', res: 'weakside', desc: 'Tự lo tốt cánh yếu, +10% mở/khống chế' }
+    { id: 'adc_util', name: 'Xạ Thủ Đa Dụng', res: 'weakside', desc: 'Tự lo tốt cánh yếu, +10% mở/khống chế' },
+    { id: 'adc_apc', name: 'Pháp Sư Đường Dưới (APC)', res: 'balanced', desc: '+14% sát thương phép, dọn lính nhanh & bào trụ sớm' }
   ],
   SUP: [
     { id: 'sup_poke', name: 'Cấu Rỉa Đè Đường', res: 'greedy', desc: '+12% ép đường dưới & kiểm soát bụi' },
@@ -1787,6 +1788,196 @@ const BASE_CHAMPIONS = [
   { id:'yuumi', name:'Yuumi', role:'SUP', comp:'protect', style:'sup_enchanter', items:['ardent','mikael','redemption'], icon:'🐱', color:'#C026D3' },
   { id:'zilean', name:'Zilean', role:'SUP', comp:'protect', style:'sup_enchanter', items:['locket','redemption','mikael'], icon:'⏰', color:'#EAB308' }
 ];
+
+// Pháp sư Đường Dưới (APC) & Hệ thống Tướng Đa Vị Trí (Multi-Lane Flex Picks chuẩn thi đấu LMHT)
+const BOT_MAGE_IDS = new Set([
+  'ziggs', 'seraphine', 'karthus', 'swain', 'hwei', 'syndra', 'brand',
+  'cassiopeia', 'veigar', 'viktor', 'mel', 'lux', 'heimerdinger',
+  'taliyah', 'neeko', 'aurelionsol', 'velkoz', 'xerath', 'morgana'
+]);
+
+const FLEX_ROLES_MAP = {
+  // === Pháp Sư Đường Dưới (APC) & Đa Vị Trí ===
+  ziggs: ['MID', 'ADC'],
+  seraphine: ['SUP', 'ADC', 'MID'],
+  karthus: ['JGL', 'ADC'],
+  swain: ['SUP', 'ADC', 'MID', 'TOP'],
+  hwei: ['MID', 'ADC', 'SUP'],
+  syndra: ['MID', 'ADC'],
+  brand: ['SUP', 'JGL', 'MID', 'ADC'],
+  cassiopeia: ['MID', 'TOP', 'ADC'],
+  veigar: ['MID', 'ADC', 'SUP'],
+  viktor: ['MID', 'ADC'],
+  mel: ['MID', 'ADC', 'SUP'],
+  lux: ['SUP', 'MID', 'ADC'],
+  heimerdinger: ['TOP', 'MID', 'ADC', 'SUP'],
+  taliyah: ['MID', 'JGL', 'ADC'],
+  neeko: ['MID', 'SUP', 'ADC'],
+  aurelionsol: ['MID', 'ADC'],
+  velkoz: ['SUP', 'MID', 'ADC'],
+  xerath: ['MID', 'SUP', 'ADC'],
+  morgana: ['SUP', 'MID', 'JGL', 'ADC'],
+  yasuo: ['MID', 'TOP', 'ADC'],
+
+  // === TOP Đa Vị Trí ===
+  ambessa: ['TOP', 'MID', 'JGL'],
+  chogath: ['TOP', 'MID'],
+  gangplank: ['TOP', 'MID'],
+  gragas: ['TOP', 'JGL', 'MID', 'SUP'],
+  gwen: ['TOP', 'JGL'],
+  irelia: ['TOP', 'MID'],
+  jax: ['TOP', 'JGL'],
+  jayce: ['TOP', 'MID'],
+  kayle: ['TOP', 'MID'],
+  kennen: ['TOP', 'MID'],
+  malphite: ['TOP', 'MID', 'SUP'],
+  mordekaiser: ['TOP', 'JGL'],
+  olaf: ['TOP', 'JGL'],
+  quinn: ['TOP', 'MID'],
+  renekton: ['TOP', 'MID'],
+  rumble: ['TOP', 'JGL', 'MID'],
+  sett: ['TOP', 'SUP', 'MID'],
+  shen: ['TOP', 'SUP', 'JGL'],
+  sion: ['TOP', 'SUP'],
+  teemo: ['TOP', 'SUP', 'JGL'],
+  trundle: ['TOP', 'JGL'],
+  volibear: ['TOP', 'JGL'],
+
+  // === JGL Đa Vị Trí ===
+  amumu: ['JGL', 'SUP'],
+  diana: ['JGL', 'MID'],
+  ekko: ['JGL', 'MID'],
+  elise: ['JGL', 'SUP'],
+  fiddlesticks: ['JGL', 'SUP'],
+  graves: ['JGL', 'TOP', 'MID'],
+  jarvaniv: ['JGL', 'TOP', 'SUP'],
+  leesin: ['JGL', 'TOP'],
+  lillia: ['JGL', 'TOP'],
+  maokai: ['JGL', 'SUP', 'TOP'],
+  nidalee: ['JGL', 'TOP', 'SUP'],
+  nocturne: ['JGL', 'MID', 'TOP'],
+  poppy: ['JGL', 'TOP', 'SUP'],
+  reksai: ['JGL', 'TOP'],
+  rengar: ['JGL', 'TOP'],
+  sejuani: ['JGL', 'TOP', 'SUP'],
+  shaco: ['JGL', 'SUP'],
+  shyvana: ['JGL', 'TOP'],
+  skarner: ['JGL', 'TOP'],
+  udyr: ['JGL', 'TOP'],
+  vi: ['JGL', 'TOP'],
+  viego: ['JGL', 'MID', 'TOP'],
+  warwick: ['JGL', 'TOP'],
+  wukong: ['JGL', 'TOP'],
+  zac: ['JGL', 'TOP', 'SUP'],
+  zyra: ['JGL', 'SUP'],
+
+  // === MID Đa Vị Trí ===
+  akali: ['MID', 'TOP'],
+  akshan: ['MID', 'TOP'],
+  annie: ['MID', 'SUP'],
+  aurora: ['MID', 'TOP'],
+  corki: ['MID', 'ADC'],
+  galio: ['MID', 'SUP', 'TOP'],
+  lissandra: ['MID', 'TOP'],
+  naafiri: ['MID', 'JGL', 'TOP'],
+  qiyana: ['MID', 'JGL'],
+  ryze: ['MID', 'TOP'],
+  sylas: ['MID', 'TOP', 'JGL', 'SUP'],
+  talon: ['MID', 'JGL'],
+  twistedfate: ['MID', 'TOP', 'ADC'],
+  vladimir: ['MID', 'TOP'],
+  yone: ['MID', 'TOP'],
+  zed: ['MID', 'JGL'],
+
+  // === ADC Đa Vị Trí ===
+  ashe: ['ADC', 'SUP'],
+  ezreal: ['ADC', 'MID'],
+  kaisa: ['ADC', 'MID'],
+  kalista: ['ADC', 'TOP'],
+  lucian: ['ADC', 'MID', 'TOP'],
+  missfortune: ['ADC', 'SUP'],
+  smolder: ['ADC', 'MID', 'TOP'],
+  tristana: ['ADC', 'MID'],
+  twitch: ['ADC', 'SUP'],
+  varus: ['ADC', 'MID', 'TOP'],
+  vayne: ['ADC', 'TOP'],
+  zeri: ['ADC', 'MID'],
+
+  // === SUP Đa Vị Trí ===
+  karma: ['SUP', 'MID', 'TOP'],
+  lulu: ['SUP', 'TOP', 'MID'],
+  nautilus: ['SUP', 'JGL', 'TOP'],
+  pantheon: ['SUP', 'TOP', 'JGL', 'MID'],
+  senna: ['SUP', 'ADC'],
+  tahmkench: ['SUP', 'TOP'],
+  zilean: ['SUP', 'MID']
+};
+
+BASE_CHAMPIONS.forEach(c => {
+  const flex = FLEX_ROLES_MAP[c.id] || [c.role];
+  c.roles = [c.role, ...flex.filter(r => r !== c.role)];
+  c.isBotMage = BOT_MAGE_IDS.has(c.id);
+});
+
+function getChampRoles(ch) {
+  if (!ch) return [];
+  return Array.isArray(ch.roles) && ch.roles.length ? ch.roles : (ch.role ? [ch.role] : []);
+}
+
+function champCanPlayRole(ch, role) {
+  if (!ch || !role) return false;
+  return getChampRoles(ch).includes(role);
+}
+
+function isBotMageChamp(ch) {
+  return !!(ch && (ch.isBotMage || BOT_MAGE_IDS.has(ch.id)));
+}
+
+const AP_CORE_ITEM_IDS = new Set([
+  'luden', 'liandry', 'malignance', 'roa', 'rabadon', 'shadowflame',
+  'lich_bane', 'nashor', 'fated_ashes', 'morello', 'void_staff', 'cryptbloom',
+  'blackfire_torch', 'stormsurge', 'cosmic_drive'
+]);
+
+function isApChamp(ch) {
+  if (!ch) return false;
+  if (isBotMageChamp(ch)) return true;
+  if (ch.style === 'mid_control' || ch.style === 'sup_poke' || ch.style === 'sup_enchanter') {
+    return ch.id !== 'corki' && ch.id !== 'senna';
+  }
+  return (ch.items || []).some(id => AP_CORE_ITEM_IDS.has(id));
+}
+
+function formatChampRolesLabel(ch, maxLen = 3) {
+  const roles = getChampRoles(ch);
+  if (roles.length <= maxLen) return roles.join('/');
+  return roles.slice(0, maxLen).join('/') + '+';
+}
+
+// Đánh giá độ hợp lối chơi khi tướng đi đúng vị trí chính HOẶC đi đa vị trí (Flex / Pháp Sư Đường Dưới)
+function getChampStyleFit(player, champ, roleIdx = -1) {
+  if (!player || !champ) return 0;
+  if (player.primaryStyle === champ.style) return 2;
+  const targetRole = roleIdx >= 0 ? ROLES[roleIdx] : player.role;
+  // Pháp Sư Đường Dưới (APC) hợp hoàn hảo với lối chơi adc_apc và tương thích tốt với adc_util / adc_lane
+  if (targetRole === 'ADC' && isBotMageChamp(champ)) {
+    if (player.primaryStyle === 'adc_apc') return 2;
+    if (player.secondaryStyle === 'adc_apc' || player.primaryStyle === 'adc_util' || player.primaryStyle === 'adc_lane') return 1;
+  }
+  if (player.secondaryStyle === champ.style) return 1;
+  // Tương thích Flex đa vị trí (cùng nhóm lối chơi giữa các đường)
+  if (champCanPlayRole(champ, targetRole) && champ.role !== targetRole) {
+    const COMPAT_GROUPS = [
+      ['top_tank', 'jgl_tank', 'sup_engage', 'mid_roam'],
+      ['top_bruiser', 'jgl_macro', 'jgl_carry', 'sup_engage'],
+      ['top_split', 'mid_assassin', 'jgl_carry', 'adc_lane'],
+      ['mid_control', 'sup_poke', 'sup_enchanter', 'adc_apc', 'adc_util'],
+      ['adc_hyper', 'adc_lane', 'mid_control', 'mid_roam', 'top_split']
+    ];
+    if (COMPAT_GROUPS.some(g => g.includes(player.primaryStyle) && g.includes(champ.style))) return 1;
+  }
+  return 0;
+}
 
 // 125 Trang Bị Chính Thức LMHT (Đầy đủ Huyền Thoại SR + 5 Nâng Cấp Hỗ Trợ + 7 Giày + 4 Phụ Kiện/Mắt + 4 Vault)
 const BASE_ITEMS = [
@@ -3503,16 +3694,26 @@ function getFearlessPoolTargetSize(ovr, isLegend = false, role = '') {
 }
 
 function buildFearlessInitialPool(role, ovr, primaryStyle, opts = {}) {
-  const roleChamps = BASE_CHAMPIONS.filter(c => c.role === role);
+  const primaryRoleChamps = BASE_CHAMPIONS.filter(c => c.role === role);
+  const flexRoleChamps = BASE_CHAMPIONS.filter(c => c.role !== role && champCanPlayRole(c, role));
+  const roleChamps = [...primaryRoleChamps, ...flexRoleChamps];
   const targetSize = Math.min(roleChamps.length, getFearlessPoolTargetSize(ovr, !!opts.isLegend, role));
-  // Prioritize champions matching player's primaryStyle first, then versatile role picks
-  const styleMatched = roleChamps.filter(c => c.style === primaryStyle).sort(() => Math.random() - 0.5);
-  const otherRole = roleChamps.filter(c => c.style !== primaryStyle).sort(() => Math.random() - 0.5);
-  const ordered = [
-    ...styleMatched.slice(0, Math.min(4, styleMatched.length)),
-    ...otherRole,
-    ...styleMatched.slice(4)
-  ];
+  // Prioritize primary-role style matches, plus realistic flex picks (including Bot-lane Mages for ADC!)
+  const isApcBot = role === 'ADC' && primaryStyle === 'adc_apc';
+  const styleMatched = primaryRoleChamps.filter(c => c.style === primaryStyle).sort(() => Math.random() - 0.5);
+  const otherPrimary = primaryRoleChamps.filter(c => c.style !== primaryStyle).sort(() => Math.random() - 0.5);
+  const flexShuffled = [...flexRoleChamps].sort(() => Math.random() - 0.5);
+  const botMagesShuffled = role === 'ADC' ? flexRoleChamps.filter(c => isBotMageChamp(c)).sort(() => Math.random() - 0.5) : [];
+  const flexQuota = isApcBot ? Math.min(5, botMagesShuffled.length) : Math.min(2, flexShuffled.length);
+  const ordered = isApcBot
+    ? [...botMagesShuffled.slice(0, flexQuota), ...otherPrimary, ...flexShuffled]
+    : [
+        ...styleMatched.slice(0, Math.min(4, styleMatched.length)),
+        ...(role === 'ADC' && botMagesShuffled.length ? botMagesShuffled.slice(0, Math.random() < 0.72 ? 2 : 1) : flexShuffled.slice(0, flexQuota)),
+        ...otherPrimary,
+        ...styleMatched.slice(4),
+        ...flexShuffled
+      ];
   // Deduplicate while preserving order
   const unique = [];
   const seen = new Set();
@@ -3535,10 +3736,14 @@ function buildFearlessInitialPool(role, ovr, primaryStyle, opts = {}) {
 }
 
 function buildFreshRookiePool(role, primaryStyle, fromLegend = false) {
-  const roleChamps = BASE_CHAMPIONS.filter(c => c.role === role);
-  const styleMatched = roleChamps.filter(c => c.style === primaryStyle).sort(() => Math.random() - 0.5);
-  const otherRole = roleChamps.filter(c => c.style !== primaryStyle).sort(() => Math.random() - 0.5);
-  const ordered = [...styleMatched.slice(0, 2), ...otherRole, ...styleMatched.slice(2)];
+  const primaryRoleChamps = BASE_CHAMPIONS.filter(c => c.role === role);
+  const flexRoleChamps = BASE_CHAMPIONS.filter(c => c.role !== role && champCanPlayRole(c, role)).sort(() => Math.random() - 0.5);
+  const styleMatched = primaryRoleChamps.filter(c => c.style === primaryStyle).sort(() => Math.random() - 0.5);
+  const otherRole = primaryRoleChamps.filter(c => c.style !== primaryStyle).sort(() => Math.random() - 0.5);
+  const isApcBot = role === 'ADC' && primaryStyle === 'adc_apc';
+  const ordered = isApcBot
+    ? [...flexRoleChamps.filter(c => isBotMageChamp(c)).slice(0, 3), ...otherRole, ...flexRoleChamps]
+    : [...styleMatched.slice(0, 2), ...flexRoleChamps.slice(0, 1), ...otherRole, ...styleMatched.slice(2), ...flexRoleChamps];
   const unique = [];
   const seen = new Set();
   for (const c of ordered) {
@@ -3561,21 +3766,25 @@ function ensureFearlessPoolDepth(p) {
   if (!p.pool || typeof p.pool !== 'object') p.pool = {};
   // Keep newly reset/reincarnated young talents with their raw rookie pool until they grow
   if (p.isFreshYouthPool) return;
-  const roleChamps = BASE_CHAMPIONS.filter(c => c.role === p.role);
+  const roleChamps = BASE_CHAMPIONS.filter(c => champCanPlayRole(c, p.role));
   const targetSize = Math.min(roleChamps.length, getFearlessPoolTargetSize(p.ovr || 78, !!p.isLegend, p.role));
   const curKeys = Object.keys(p.pool);
   if (curKeys.length >= targetSize) return;
   const missing = roleChamps.filter(c => !p.pool[c.id]);
   const styleFirst = [
-    ...missing.filter(c => c.style === p.primaryStyle).sort(() => Math.random() - 0.5),
-    ...missing.filter(c => c.style !== p.primaryStyle).sort(() => Math.random() - 0.5)
+    ...missing.filter(c => c.role === p.role && c.style === p.primaryStyle).sort(() => Math.random() - 0.5),
+    ...missing.filter(c => c.role !== p.role && (p.role !== 'ADC' || isBotMageChamp(c))).sort(() => Math.random() - 0.5).slice(0, 2),
+    ...missing.filter(c => c.role === p.role && c.style !== p.primaryStyle).sort(() => Math.random() - 0.5),
+    ...missing.filter(c => c.role !== p.role).sort(() => Math.random() - 0.5)
   ];
+  const seen = new Set();
+  const deduped = styleFirst.filter(c => { if (seen.has(c.id)) return false; seen.add(c.id); return true; });
   const need = targetSize - curKeys.length;
   const sNow = curKeys.filter(k => p.pool[k] === 'S' || p.pool[k] === 'S+').length;
   const aNow = curKeys.filter(k => p.pool[k] === 'A').length;
   let addS = Math.max(0, ((p.isLegend || (p.ovr || 78) >= 84) ? 3 : 2) - sNow);
   let addA = Math.max(0, ((p.isLegend || (p.ovr || 78) >= 80) ? 4 : 3) - aNow);
-  styleFirst.slice(0, need).forEach(c => {
+  deduped.slice(0, need).forEach(c => {
     if (addS > 0) {
       p.pool[c.id] = ((p.isLegend || (p.ovr || 78) >= 90) && sNow === 0) ? 'S+' : 'S';
       addS--;
@@ -8274,7 +8483,7 @@ function computeSeasonTeamAchievementMap() {
 
 function growYouthRookiePoolStep(p, countToAdd = 1) {
   if (!p || !p.role || !p.pool) return;
-  const roleChamps = BASE_CHAMPIONS.filter(c => c.role === p.role);
+  const roleChamps = BASE_CHAMPIONS.filter(c => champCanPlayRole(c, p.role));
   const missing = roleChamps.filter(c => !p.pool[c.id]).sort(() => Math.random() - 0.5);
   missing.slice(0, countToAdd).forEach(c => { p.pool[c.id] = 'B'; });
   // Upgrade one existing champion mastery grade (B -> A -> S)
@@ -9332,7 +9541,7 @@ function simulateBackgroundMatchesAndTelemetry(onlyPlayerSubRound = false) {
       tel.champs[c.id].bans++;
     }
     ROLES.forEach(role => {
-      const pool = BASE_CHAMPIONS.filter(c => c.role === role);
+      const pool = BASE_CHAMPIONS.filter(c => champCanPlayRole(c, role));
       const c1 = pool[randInt(0, pool.length - 1)];
       const c2 = pool.find(x => x.id !== c1.id) || pool[0];
       [ [c1, aWin], [c2, !aWin] ].forEach(([ch, win]) => {
@@ -10949,7 +11158,7 @@ function openRetrainModal(idx) {
   const cBon = getTeamCoachBonuses(team);
   const speedReduction = cBon.retrainSpeedBonus || 0;
   const styleWeeks = Math.max(2, (p.age <= 22 && p.adp >= 75 ? 4 : 7) - speedReduction);
-  const roleChamps = BASE_CHAMPIONS.filter(c => c.role === p.role);
+  const roleChamps = BASE_CHAMPIONS.filter(c => champCanPlayRole(c, p.role));
   const champWeeks = Math.max(1, 2 - (speedReduction > 0 ? 1 : 0));
   const mapMeta = G.patch?.mapMeta || { name: '', favor: [], disfavor: [] };
   const isStarter = idx < 5;
@@ -14482,7 +14691,7 @@ function renderMetaHub(el) {
     body.innerHTML = `
       <div class="panel flex flex-wrap items-center justify-between gap-2 mb-3">
         <div class="flex flex-wrap gap-1">
-          ${['ALL', ...ROLES].map(r => `<button class="btn btn-sm ${metaRoleFilter === r ? 'btn-cyan' : 'btn-ghost'}" onclick="metaRoleFilter='${r}';switchTab('meta')">${r === 'ALL' ? `Tất Cả (${BASE_CHAMPIONS.length})` : r}</button>`).join('')}
+          ${['ALL', ...ROLES, 'AP_BOT'].map(r => `<button class="btn btn-sm ${metaRoleFilter === r ? 'btn-cyan' : 'btn-ghost'}" onclick="metaRoleFilter='${r}';switchTab('meta')">${r === 'ALL' ? `Tất Cả (${BASE_CHAMPIONS.length})` : r === 'AP_BOT' ? '🔮 Pháp Sư Bot' : r}</button>`).join('')}
         </div>
         <div class="flex items-center gap-2">
           <input type="text" placeholder="Tìm tên tướng trong ${BASE_CHAMPIONS.length} tướng..." value="${metaSearch.replace(/"/g, '&quot;')}" oninput="metaSearch=this.value;renderMetaChampRows()">
@@ -14547,7 +14756,7 @@ function renderMetaChampRows() {
   const q = metaSearch.trim().toLowerCase();
   const tierRank = { 'S+': 0, S: 1, A: 2, B: 3, C: 4, D: 5 };
   const rows = BASE_CHAMPIONS
-    .filter(c => (metaRoleFilter === 'ALL' || c.role === metaRoleFilter) && (!q || c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q)))
+    .filter(c => (metaRoleFilter === 'ALL' || (metaRoleFilter === 'AP_BOT' ? isBotMageChamp(c) : champCanPlayRole(c, metaRoleFilter))) && (!q || c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q)))
     .map(c => {
       const st = tel.champs[c.id] || { picks: 0, bans: 0, wins: 0, k: 0, d: 1, a: 0 };
       const pres = Math.round(((st.picks + st.bans) / tg) * 100);
@@ -14566,8 +14775,8 @@ function renderMetaChampRows() {
   if (countEl) countEl.textContent = `Hiển thị ${rows.length} / ${BASE_CHAMPIONS.length} tướng`;
 
   tbody.innerHTML = rows.length ? rows.map(r => `<tr>
-    <td><div class="flex items-center gap-2">${renderAsset('champions', r.c.id, r.c.name, r.c.color, 'asset-sm')}<b>${r.c.name}</b></div></td>
-    <td>${r.c.role}</td>
+    <td><div class="flex items-center gap-2">${renderAsset('champions', r.c.id, r.c.name, r.c.color, 'asset-sm')}<b>${r.c.name}</b>${isBotMageChamp(r.c) ? ' <span class="badge tier-A" style="font-size:9px;padding:1px 4px;">🔮 AP Bot</span>' : ''}</div></td>
+    <td>${getChampRoles(r.c).join(' / ')}</td>
     <td><span class="badge tier-${r.tier === 'S+' ? 'Sp' : r.tier}">${r.tier}</span> ${r.chg}</td>
     <td class="font-num text-cyan">${r.pres}%</td>
     <td class="font-num">${r.picks} / ${r.bans}</td>
@@ -14587,7 +14796,7 @@ function getAssetListByCat(cat) {
     }
     return list;
   }
-  if (cat === 'champions') return BASE_CHAMPIONS.map(c => ({ id: c.id, name: c.name, sub: c.role, color: c.color }));
+  if (cat === 'champions') return BASE_CHAMPIONS.map(c => ({ id: c.id, name: c.name, sub: getChampRoles(c).join('/'), color: c.color }));
   if (cat === 'items') return BASE_ITEMS.map(i => ({ id: i.id, name: i.name, sub: i.cat, color: i.color }));
   if (cat === 'spells') return BASE_SPELLS.map(s => ({ id: s.id, name: s.name, sub: 'Phép bổ trợ', color: s.color }));
   if (cat === 'coaches') return BASE_COACHES.map(c => ({ id: c.id, name: c.name, sub: `${c.role} • ${c.tier}`, color: '#C8AA6E' }));
@@ -14958,6 +15167,7 @@ function initGameFirstSelection() {
     buildPlan: 'standard',
     roleFilter: 'ALL',
     targetRoleIdx: -1,
+    swapRoleIdx: -1,
     search: ''
   };
   renderFirstSelectionScreen();
@@ -15169,6 +15379,7 @@ function startNewGameDraft(skipFirstSelect = false) {
     buildPlan: 'standard',
     roleFilter: 'ALL',
     targetRoleIdx: -1,
+    swapRoleIdx: -1,
     search: ''
   };
   renderDraftScreen();
@@ -15701,11 +15912,12 @@ function getSkillDefaultAuto(sk) {
   return true;
 }
 
-function getMasteryPercent(player, champ) {
+function getMasteryPercent(player, champ, roleIdx = -1) {
   if (!player || !champ) return 60;
   const gMap = { 'S+': 96, S: 88, A: 78, B: 68, C: 56 };
   const base = gMap[player.pool?.[champ.id] || 'C'] ?? 56;
-  const styleBonus = player.primaryStyle === champ.style ? 4 : player.secondaryStyle === champ.style ? 2 : 0;
+  const fit = getChampStyleFit(player, champ, roleIdx);
+  const styleBonus = fit === 2 ? 4 : fit === 1 ? 2 : 0;
   return clamp(base + styleBonus, 52, 100);
 }
 
@@ -15791,10 +16003,10 @@ function getTeamActiveSynergies(picks) {
   return found;
 }
 
-function getChampDraftBadges(champ, myPicks, oppPicks) {
+function getChampDraftBadges(champ, myPicks, oppPicks, targetRoleIdx = -1) {
   if (!champ) return [];
   const badges = [];
-  const rIdx = ROLES.indexOf(champ.role);
+  const rIdx = targetRoleIdx >= 0 ? targetRoleIdx : ROLES.indexOf(champ.role);
   const laneEnemy = oppPicks?.[rIdx];
   if (laneEnemy) {
     if (isCounterMatchup(champ, laneEnemy)) badges.push({ type: 'counter', text: `⚔️ Khắc ${laneEnemy.name}` });
@@ -15849,9 +16061,12 @@ function calcDraftAnalysis(blueTeam, redTeam, draft) {
         const mGrade = p.pool[c.id] || 'C';
         const mp = mastPts[mGrade] ?? -2.0;
         const tp = tierPts[G.patch.champStates[c.id]?.tier || 'A'] ?? 0;
-        const sp = p.primaryStyle === c.style ? 2.6 : p.secondaryStyle === c.style ? 1.2 : -0.6;
+        const styleFit = getChampStyleFit(p, c, i);
+        const sp = styleFit === 2 ? 2.6 : styleFit === 1 ? 1.2 : -0.6;
+        // Nhẹ tay hơn khi chọn đúng tướng Đa Vị Trí, chỉ phạt nhẹ nếu ép tướng hoàn toàn trái đường
+        const offRolePen = champCanPlayRole(c, ROLES[i]) ? 0 : -2.6;
         masteryScore += mp; metaScore += tp; styleScore += sp;
-        const mod = mp + tp + sp;
+        const mod = mp + tp + sp + offRolePen;
         cE += mod; cM += mod; cL += mod;
         if (c.comp === 'snowball') { cE += 4.2; cM += 1.2; cL -= 2.2; }
         else if (c.comp === 'protect') { cE -= 1.8; cM += 1.2; cL += 4.8; }
@@ -15979,12 +16194,20 @@ function aiChooseBan(forSide = 'red') {
   const mastVal = { 'S+': 14, S: 9, A: 4, B: 0, C: -2 };
   const scored = avail.map(c => {
     let sc = (tierVal[G.patch.champStates[c.id]?.tier || 'A'] || 0) + Math.random() * 3.5;
-    const rIdx = ROLES.indexOf(c.role);
-    if (openOppRoles.includes(rIdx)) {
-      const tp = targetTeam.roster[rIdx];
-      sc += 6 + (mastVal[tp.pool[c.id] || 'C'] || 0);
-      if (tp.primaryStyle === c.style) sc += 5;
-    }
+    const champRoles = getChampRoles(c);
+    let bestRoleThreat = 0;
+    champRoles.forEach(rName => {
+      const rIdx = ROLES.indexOf(rName);
+      if (openOppRoles.includes(rIdx)) {
+        const tp = targetTeam.roster[rIdx];
+        const fit = getChampStyleFit(tp, c, rIdx);
+        const threat = 6 + (mastVal[tp.pool[c.id] || 'C'] || 0) + (fit === 2 ? 5 : fit === 1 ? 2 : 0);
+        if (threat > bestRoleThreat) bestRoleThreat = threat;
+      }
+    });
+    // Tướng đa vị trí mở nhiều đường cho đối thủ -> AI ưu tiên cấm hơn một chút
+    const flexThreatBonus = champRoles.length >= 2 && bestRoleThreat > 0 ? 1.4 : 0;
+    sc += bestRoleThreat + flexThreatBonus;
     return { c, sc };
   }).sort((a, b) => b.sc - a.sc);
   return scored[0].c.id;
@@ -16004,7 +16227,7 @@ function aiChoosePick(side) {
   const role = ROLES[slot];
   const player = team.roster[slot];
   const oppPlayer = oppTeam.roster[slot];
-  const avail = BASE_CHAMPIONS.filter(c => !isChampBlocked(c.id) && c.role === role);
+  const avail = BASE_CHAMPIONS.filter(c => !isChampBlocked(c.id) && champCanPlayRole(c, role));
   const pool = avail.length ? avail : BASE_CHAMPIONS.filter(c => !isChampBlocked(c.id));
   if (!pool.length) return null;
 
@@ -16013,12 +16236,26 @@ function aiChoosePick(side) {
   const tierVal = { 'S+': 9, S: 6, A: 2, B: -1, C: -4 };
   const mastVal = { 'S+': 13, S: 9, A: 4, B: 0, C: -3 };
   const allyIds = myPicks.filter(Boolean).map(x => x.id);
+  const pickedSoFar = myPicks.filter(Boolean);
+  const apCount = pickedSoFar.filter(x => isApChamp(x)).length;
+  const adCount = pickedSoFar.length - apCount;
 
   const scored = pool.map(c => {
+    const fit = getChampStyleFit(player, c, slot);
     let sc = (tierVal[G.patch.champStates[c.id]?.tier || 'A'] || 0)
            + (mastVal[player.pool[c.id] || 'C'] || 0)
-           + (player.primaryStyle === c.style ? 6 : player.secondaryStyle === c.style ? 3 : 0)
+           + (fit === 2 ? 6 : fit === 1 ? 3 : 0)
+           + (c.role === role ? 2.2 : 0)
            + Math.random() * 2.5;
+    // Cân bằng sát thương Phép/Vật Lý: nếu đội AI đã nhiều AD (VD Mid/Top/Jgl AD) -> ưu tiên Pháp Sư Đường Dưới (Ziggs/Seraphine/Swain/Karthus/Hwei...)!
+    if (role === 'ADC' && isBotMageChamp(c)) {
+      if (adCount >= 2 && apCount === 0) sc += 5.2;
+      else if (player.primaryStyle === 'adc_apc') sc += 4.0;
+    } else if (pickedSoFar.length >= 2 && apCount === 0 && isApChamp(c)) {
+      sc += 2.6;
+    } else if (pickedSoFar.length >= 2 && adCount === 0 && !isApChamp(c)) {
+      sc += 2.6;
+    }
     if (myComp.count >= 1 && c.comp === myComp.id) sc += 5;
     if (oppComp.count >= 1 && COMP_COUNTERS[c.comp] === oppComp.id) sc += 6;
     // Mastery-weighted lane counter & duo synergy awareness for AI draft!
@@ -16078,37 +16315,53 @@ function renderDraftChampGrid() {
   const isBanAction = isMyTurn && cur.t === 'ban';
   const q = (d.search || '').trim().toLowerCase();
   const list = BASE_CHAMPIONS.filter(c =>
-    (d.roleFilter === 'ALL' || c.role === d.roleFilter) &&
+    (d.roleFilter === 'ALL'
+      || (d.roleFilter === 'AP_BOT' ? isBotMageChamp(c) : champCanPlayRole(c, d.roleFilter))) &&
     (!q || c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q))
   );
   if (d.roleFilter === 'ALL') {
     list.sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+  } else if (d.roleFilter !== 'AP_BOT') {
+    // Hiện tướng chuyên đường này trước, sau đó tới tướng Đa Vị Trí (Flex) & Pháp Sư Đường Dưới
+    list.sort((a, b) => (a.role === d.roleFilter ? 0 : 1) - (b.role === d.roleFilter ? 0 : 1) || a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+  } else {
+    list.sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
   }
   const countEl = $('draftChampCount');
-  if (countEl) countEl.textContent = `${list.length}/${BASE_CHAMPIONS.length} tướng${d.roleFilter === 'ALL' ? ' (A–Z)' : ''}`;
+  if (countEl) countEl.textContent = `${list.length}/${BASE_CHAMPIONS.length} tướng${d.roleFilter === 'ALL' ? ' (A–Z)' : d.roleFilter === 'AP_BOT' ? ' (Pháp Sư Bot)' : ''}`;
 
   grid.innerHTML = list.length ? list.map(c => {
     const blk = isChampBlocked(c.id);
     const isFear = M.fearlessLocked.includes(c.id);
     const tier = G.patch.champStates[c.id]?.tier || 'A';
-    const rIdx = ROLES.indexOf(c.role);
+    const roles = getChampRoles(c);
+    const rIdx = (d.targetRoleIdx >= 0 && !d.bluePicks[d.targetRoleIdx])
+      ? d.targetRoleIdx
+      : (d.roleFilter === 'AP_BOT'
+        ? 3
+        : (d.roleFilter !== 'ALL' && champCanPlayRole(c, d.roleFilter)
+          ? ROLES.indexOf(d.roleFilter)
+          : ROLES.indexOf(c.role)));
     const myP = M.blue.roster[rIdx];
     const oppP = M.red.roster[rIdx];
     const mast = myP?.pool[c.id] || 'C';
-    const mastPct = getMasteryPercent(myP, c);
+    const mastPct = getMasteryPercent(myP, c, rIdx);
     const mastTag = mast === 'S+' || mast === 'S'
       ? `<span class="badge tier-${mast === 'S+' ? 'Sp' : 'S'}" style="font-size:9px;padding:1px 4px;">Tủ ${mast} ${mastPct}%</span>`
       : mast === 'A'
         ? `<span class="badge tier-A" style="font-size:9px;padding:1px 4px;">${mastPct}%</span>`
         : '';
-    const badges = getChampDraftBadges(c, d.bluePicks, d.redPicks).slice(0, 2);
+    const badges = getChampDraftBadges(c, d.bluePicks, d.redPicks, rIdx).slice(0, 2);
     const traits = getChampTraits(c);
     const skills = CHAMP_SKILLS[c.id] || [];
     const oppC = d.redPicks[rIdx];
     const mu = oppC ? calcLaneMatchupEdge(c, myP, oppC, oppP) : null;
+    const showApBotTag = isBotMageChamp(c) && (d.roleFilter === 'ADC' || d.roleFilter === 'AP_BOT' || d.targetRoleIdx === 3);
+    const roleLabel = formatChampRolesLabel(c, 2);
     const tipParts = [
-      `${c.name} (${c.role} • Meta ${tier})`,
-      `Thông thạo ${myP?.name || c.role}: ${mast} (${mastPct}%)`,
+      `${c.name} (${roles.join(' / ')} • Meta ${tier})`,
+      isBotMageChamp(c) ? '🔮 Pháp Sư Đường Dưới (APC)' : (roles.length > 1 ? `🔀 Tướng Đa Vị Trí (${roles.join('/')})` : ''),
+      `Thông thạo ${myP?.name || ROLES[rIdx]} (${ROLES[rIdx]}): ${mast} (${mastPct}%)`,
       traits.length ? `Tính chất: ${traits.join(', ')}` : '',
       mu && mu.label ? `Kèo đường vs ${oppC.name}: ${mu.label} (${mu.edge >= 0 ? '+' : ''}${mu.edge})` : '',
       skills.length ? `Kỹ năng đặc thù: ${skills.map(s => `${s.icon} ${s.name} — ${s.desc}`).join(' | ')}` : ''
@@ -16121,7 +16374,8 @@ function renderDraftChampGrid() {
       ${renderAsset('champions', c.id, c.name, c.color, 'asset-md')}
       <b style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${c.name}</b>
       <div class="flex items-center gap-1 flex-wrap justify-center">
-        <span class="badge tier-${tier === 'S+' ? 'Sp' : tier}" style="font-size:9px;padding:1px 5px;">${c.role} • ${tier}</span>
+        <span class="badge tier-${tier === 'S+' ? 'Sp' : tier}" style="font-size:9px;padding:1px 5px;">${roleLabel} • ${tier}</span>
+        ${showApBotTag ? '<span class="badge tier-A" style="font-size:8.5px;padding:1px 4px;">🔮 AP Bot</span>' : ''}
         ${isFear ? '<span class="badge tier-D" style="font-size:9px;">🔒</span>' : mastTag}
       </div>
       ${badgeHtml}
@@ -16306,8 +16560,10 @@ function renderDraftScreen() {
           const p = M.blue.roster[i]; const c = d.bluePicks[i];
           const mast = c ? (p.pool[c.id] || 'C') : '';
           const mu = analysis.blue.laneMatchups?.[i];
-          const styleHit = c && p.primaryStyle === c.style;
+          const styleHit = c && getChampStyleFit(p, c, i) >= 1;
           const isTarget = d.targetRoleIdx === i && !c;
+          const isSwapSrc = d.swapRoleIdx === i;
+          const isSwapTarget = d.swapRoleIdx >= 0 && d.swapRoleIdx !== i;
           const sortedP = !c ? getPlayerSortedPool(p) : [];
           const topPool = !c ? [...sortedP.filter(it => !isChampBlocked(it.champ.id)), ...sortedP.filter(it => isChampBlocked(it.champ.id))].slice(0, 4) : [];
           const traits = c ? getChampTraits(c).slice(0, 2) : [];
@@ -16315,17 +16571,38 @@ function renderDraftScreen() {
           const muBadge = (c && d.redPicks[i] && mu)
             ? `<span class="draft-intel-badge ${mu.status === 'counter' ? 'is-counter' : mu.status === 'countered' ? 'is-warn' : 'is-trait'}" title="Độ thông thạo: Bạn ${mu.myMast}% vs Địch ${mu.oppMast}%">${mu.status === 'counter' ? '⚔️' : mu.status === 'countered' ? '⚠️' : '⚖️'} ${mu.label || 'Cân kèo'} (${mu.edge >= 0 ? '+' : ''}${mu.edge})</span>`
             : '';
-          return `<div class="card flex-col gap-1 ${isTarget ? 'draft-slot-active' : ''}" style="cursor:${!c ? 'pointer' : 'default'};" onclick="${!c ? `M.draft.targetRoleIdx=(M.draft.targetRoleIdx===${i}?-1:${i});M.draft.roleFilter='${r}';renderDraftScreen()` : ''}">
+          const flexRoleTag = c && r === 'ADC' && isBotMageChamp(c)
+            ? '<span class="badge tier-A" style="font-size:8.5px;padding:0 4px;">🔮 AP Bot</span>'
+            : (c && c.role !== r && champCanPlayRole(c, r)
+              ? '<span class="badge tier-A" style="font-size:8.5px;padding:0 4px;">🔀 Flex</span>'
+              : '');
+          const slotClick = isSwapTarget
+            ? `swapDraftBlueSlot(${i})`
+            : (!c
+              ? `M.draft.targetRoleIdx=(M.draft.targetRoleIdx===${i}?-1:${i});M.draft.roleFilter='${r}';renderDraftScreen()`
+              : '');
+          const slotBorderStyle = isSwapSrc
+            ? 'border-color:#F59E0B;box-shadow:0 0 0 1px rgba(245,158,11,0.5);'
+            : isSwapTarget
+              ? 'border-color:rgba(10,200,185,0.65);border-style:dashed;'
+              : '';
+          return `<div class="card flex-col gap-1 ${isTarget ? 'draft-slot-active' : ''}" style="cursor:${slotClick ? 'pointer' : 'default'};${slotBorderStyle}" onclick="${slotClick}">
             <div class="flex items-center justify-between gap-1">
               <div class="flex items-center gap-2" style="min-width:0;">
                 ${c ? renderAsset('champions', c.id, c.name, c.color, 'asset-sm') : `<div class="asset-box asset-sm">${r}</div>`}
                 <div style="min-width:0;">
                   <div style="font-size:10.5px;" class="text-muted">${r} • ${escHtml(p.name)} (${p.ovr})</div>
-                  <b>${c ? c.name : (isTarget ? '👉 Đang chọn vị trí này' : '...')}</b>
-                  ${styleHit ? '<span class="text-green" style="font-size:10px;"> ★ Hợp lối</span>' : ''}
+                  <div class="flex items-center gap-1 flex-wrap">
+                    <b>${c ? c.name : (isSwapTarget ? '⇄ Bấm để chuyển sang đây' : (isTarget ? '👉 Đang chọn vị trí này' : '...'))}</b>
+                    ${flexRoleTag}
+                    ${styleHit ? '<span class="text-green" style="font-size:10px;">★ Hợp lối</span>' : ''}
+                  </div>
                 </div>
               </div>
-              ${c ? `<span class="badge tier-${mast === 'S+' ? 'Sp' : mast}" title="Độ thông thạo ${mu?.myMast || getMasteryPercent(p, c)}%">${mast} • ${mu?.myMast || getMasteryPercent(p, c)}%</span>` : ''}
+              <div class="flex items-center gap-1">
+                ${c ? `<button class="btn btn-sm btn-ghost" style="padding:1px 5px;font-size:10px;${isSwapSrc ? 'border-color:#F59E0B;color:#FCD34D;' : ''}" onclick="event.stopPropagation();swapDraftBlueSlot(${i})" title="${isSwapSrc ? 'Hủy đổi đường' : 'Đổi đường (Flex Swap) tướng này sang vị trí khác'}">⇄</button>` : ''}
+                ${c ? `<span class="badge tier-${mast === 'S+' ? 'Sp' : mast}" title="Độ thông thạo ${mu?.myMast || getMasteryPercent(p, c, i)}%">${mast} • ${mu?.myMast || getMasteryPercent(p, c, i)}%</span>` : ''}
+              </div>
             </div>
             ${c ? `<div class="flex flex-wrap gap-1" style="margin-top:2px;">
               ${traits.map(t => `<span class="draft-intel-badge is-trait">${t}</span>`).join('')}
@@ -16339,7 +16616,7 @@ function renderDraftScreen() {
                 const canQuickPick = isBluePickTurn && !blocked;
                 const oppC = d.redPicks[i];
                 const cntMark = oppC ? (isCounterMatchup(item.champ, oppC) ? ' ⚔️' : isCounterMatchup(oppC, item.champ) ? ' ⚠️' : '') : '';
-                return `<span class="scout-champ-chip ${blocked ? 'is-ban' : 'is-clickable'}" style="font-size:9px;padding:1px 4px 1px 2px;" onclick="event.stopPropagation();quickDraftOwnPoolChamp(${i},'${item.champ.id}')" title="${canQuickPick ? 'Bấm để CHỌN NHANH ' : 'Bấm để lọc vai trò '}${item.champ.name} (Tủ ${item.grade} • ${getMasteryPercent(p, item.champ)}% • Meta ${item.patchTier})">
+                return `<span class="scout-champ-chip ${blocked ? 'is-ban' : 'is-clickable'}" style="font-size:9px;padding:1px 4px 1px 2px;" onclick="event.stopPropagation();quickDraftOwnPoolChamp(${i},'${item.champ.id}')" title="${canQuickPick ? 'Bấm để CHỌN NHANH ' : 'Bấm để lọc vai trò '}${item.champ.name} (Tủ ${item.grade} • ${getMasteryPercent(p, item.champ, i)}% • Meta ${item.patchTier})">
                   ${url ? `<img src="${url}" alt="${item.champ.name}" style="width:13px;height:13px;">` : ''}${item.champ.name}${cntMark} <b class="text-cyan">${item.grade}</b>
                 </span>`;
               }).join('')}
@@ -16356,7 +16633,7 @@ function renderDraftScreen() {
             ${getTeamPriorityBans(M.blue, 4).map(b => {
               const blocked = isChampBlocked(b.champ.id);
               const url = AssetDB.get('champions', b.champ.id);
-              const rIdx = ROLES.indexOf(b.champ.role);
+              const rIdx = ROLES.indexOf(b.player.role);
               return `<span class="scout-champ-chip ${blocked ? 'is-ban' : 'is-clickable'}" onclick="quickDraftOwnPoolChamp(${rIdx},'${b.champ.id}')" title="${b.champ.name} (${b.player.name} • Tủ ${b.grade} • Meta ${b.patchTier})">
                 ${url ? `<img src="${url}" alt="${b.champ.name}">` : ''}${b.champ.name} <span class="text-cyan">${b.grade}</span>
               </span>`;
@@ -16382,7 +16659,7 @@ function renderDraftScreen() {
           <span class="text-gold" style="font-size:11px;font-weight:700;">${M.fearlessLocked.length ? `🔒 Fearless đã khóa: ${M.fearlessLocked.length} tướng` : `Bản vá ${G.patch.version} • ${G.patch.mapMeta.name}`}</span>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap gap-1">${['ALL', ...ROLES].map(r => `<button class="btn btn-sm ${d.roleFilter === r ? 'btn-cyan' : 'btn-ghost'}" onclick="M.draft.roleFilter='${r}';renderDraftScreen()">${r}</button>`).join('')}</div>
+          <div class="flex flex-wrap gap-1">${['ALL', ...ROLES, 'AP_BOT'].map(r => `<button class="btn btn-sm ${d.roleFilter === r ? 'btn-cyan' : 'btn-ghost'}" onclick="M.draft.roleFilter='${r}';renderDraftScreen()">${r === 'AP_BOT' ? '🔮 Pháp Sư Bot' : r}</button>`).join('')}</div>
         </div>
         <div class="flex items-center justify-between gap-2">
           <input type="text" class="w-full" placeholder="${isMyBanTurn ? '🚫 Tìm tướng cần CẤM...' : isBluePickTurn ? '⚔️ Tìm tướng cần CHỌN...' : `Tìm nhanh trong ${BASE_CHAMPIONS.length} tướng LMHT...`}" value="${(d.search || '').replace(/"/g, '&quot;')}" oninput="M.draft.search=this.value;renderDraftChampGrid()">
@@ -16401,16 +16678,21 @@ function renderDraftScreen() {
         ${ROLES.map((r, i) => {
           const p = M.red.roster[i]; const c = d.redPicks[i];
           const mast = c ? (p.pool[c.id] || 'C') : '';
-          const mastPct = c ? getMasteryPercent(p, c) : 0;
+          const mastPct = c ? getMasteryPercent(p, c, i) : 0;
           const sortedP = !c ? getPlayerSortedPool(p) : [];
           const topPool = !c ? [...sortedP.filter(it => !isChampBlocked(it.champ.id)), ...sortedP.filter(it => isChampBlocked(it.champ.id))].slice(0, 4) : [];
           const traits = c ? getChampTraits(c).slice(0, 2) : [];
           const skills = c ? (CHAMP_SKILLS[c.id] || []) : [];
+          const oppFlexTag = c && r === 'ADC' && isBotMageChamp(c)
+            ? '<span class="badge tier-A" style="font-size:8.5px;padding:0 4px;">🔮 AP Bot</span>'
+            : (c && c.role !== r && champCanPlayRole(c, r)
+              ? '<span class="badge tier-A" style="font-size:8.5px;padding:0 4px;">🔀 Flex</span>'
+              : '');
           return `<div class="card flex-col gap-1">
             <div class="flex items-center justify-between gap-1">
               <div class="flex items-center gap-2" style="min-width:0;">
                 ${c ? renderAsset('champions', c.id, c.name, c.color, 'asset-sm') : `<div class="asset-box asset-sm">${r}</div>`}
-                <div style="min-width:0;"><div style="font-size:10.5px;" class="text-muted">${r} • ${escHtml(p.name)} (${p.ovr})</div><b>${c ? c.name : '...'}</b></div>
+                <div style="min-width:0;"><div style="font-size:10.5px;" class="text-muted">${r} • ${escHtml(p.name)} (${p.ovr})</div><div class="flex items-center gap-1 flex-wrap"><b>${c ? c.name : '...'}</b>${oppFlexTag}</div></div>
               </div>
               ${c ? `<span class="badge tier-${mast === 'S+' ? 'Sp' : mast}" title="Độ thông thạo ${mastPct}%">${mast} • ${mastPct}%</span>` : ''}
             </div>
@@ -16453,6 +16735,32 @@ function renderDraftScreen() {
   renderDraftChampGrid();
 }
 
+function swapDraftBlueSlot(idx) {
+  const d = M?.draft;
+  if (!d) return;
+  if (d.swapRoleIdx === undefined) d.swapRoleIdx = -1;
+  if (d.swapRoleIdx === idx) {
+    d.swapRoleIdx = -1;
+    renderDraftScreen();
+    return;
+  }
+  if (d.swapRoleIdx === -1) {
+    if (!d.bluePicks[idx]) return;
+    d.swapRoleIdx = idx;
+    d.targetRoleIdx = -1;
+    renderDraftScreen();
+    return;
+  }
+  const fromIdx = d.swapRoleIdx;
+  const tmp = d.bluePicks[fromIdx];
+  d.bluePicks[fromIdx] = d.bluePicks[idx];
+  d.bluePicks[idx] = tmp;
+  d.swapRoleIdx = -1;
+  SFX.play('pick');
+  toast(`⇄ Đã đổi đường ${ROLES[fromIdx]} ⇄ ${ROLES[idx]}!`, '#0AC8B9');
+  renderDraftScreen();
+}
+
 function pickOrBanChamp(cid) {
   const d = M.draft;
   if (!d || d.step >= d.seq.length || isChampBlocked(cid)) return;
@@ -16465,11 +16773,23 @@ function pickOrBanChamp(cid) {
     d.blueBans.push(cid);
     SFX.play('ban');
   } else {
-    let slot = (d.targetRoleIdx >= 0 && !d.bluePicks[d.targetRoleIdx]) ? d.targetRoleIdx : ROLES.indexOf(ch.role);
-    if (d.bluePicks[slot]) slot = d.bluePicks.findIndex(x => !x);
+    let slot = -1;
+    if (d.targetRoleIdx >= 0 && !d.bluePicks[d.targetRoleIdx]) {
+      slot = d.targetRoleIdx;
+    } else if (d.roleFilter === 'AP_BOT' && !d.bluePicks[3]) {
+      slot = 3;
+    } else if (d.roleFilter !== 'ALL' && d.roleFilter !== 'AP_BOT' && champCanPlayRole(ch, d.roleFilter)) {
+      const fIdx = ROLES.indexOf(d.roleFilter);
+      if (fIdx >= 0 && !d.bluePicks[fIdx]) slot = fIdx;
+    }
+    if (slot === -1) {
+      const openFlex = getChampRoles(ch).map(r => ROLES.indexOf(r)).find(idx => idx >= 0 && !d.bluePicks[idx]);
+      slot = openFlex !== undefined ? openFlex : d.bluePicks.findIndex(x => !x);
+    }
     if (slot === -1) return;
     d.bluePicks[slot] = ch;
     d.targetRoleIdx = -1;
+    d.swapRoleIdx = -1;
     SFX.play('pick');
   }
   d.step++;
@@ -16653,6 +16973,8 @@ function pickUnitSpells(ch, roleIdx, oppCompId) {
     return ['flash', 'teleport'];
   }
   if (roleIdx === 3) {
+    // Pháp sư Đường Dưới (APC) thường mang Dịch Chuyển (TP) hoặc Lá Chắn chuẩn meta thi đấu
+    if (isApChamp(ch)) return ['flash', Math.random() < 0.65 ? 'teleport' : 'barrier'];
     if (oppCompId === 'engage' && Math.random() < 0.4) return ['flash', 'cleanse'];
     return ['flash', Math.random() < 0.55 ? 'barrier' : 'heal'];
   }
@@ -16663,15 +16985,26 @@ function pickUnitSpells(ch, roleIdx, oppCompId) {
 
 function buildUnitLoadout(ch, roleIdx, buildPlan = 'standard') {
   // Build a realistic 6-item Summoner's Rift progression (Boots/Sup Quest + 3 Core + 2 Situational Legendaries)
-  const core = [...(ch.items || ['trinity', 'black_cleaver', 'sterak'])];
   const st = ch.style || '';
+  const champIsAp = isApChamp(ch);
+  const champIsApBotOrMid = champIsAp && (roleIdx === 3 || roleIdx === 2);
+  let core = [...(ch.items || ['trinity', 'black_cleaver', 'sterak'])];
+  // Nếu tướng Hỗ Trợ Pháp Sư (Seraphine, Lux, Morgana, Brand, Swain, Karma...) đi Đường Dưới/Giữa Carry -> đổi lõi trang bị Pháp Sư sát thương chuẩn!
+  if (champIsApBotOrMid && core.some(id => ['ardent', 'redemption', 'mikael', 'locket'].includes(id))) {
+    core = ch.id === 'seraphine'
+      ? ['luden', 'liandry', 'rabadon']
+      : ['luden', 'shadowflame', 'rabadon'];
+  }
+
   let boots = 'boots_plated';
-  if (roleIdx === 3 || st.startsWith('adc_')) boots = st === 'adc_util' ? 'boots_ionian' : 'boots_berserker';
-  else if (st === 'mid_control' || st === 'sup_poke' || core.some(id => ['luden','liandry','malignance','rabadon','shadowflame'].includes(id))) boots = 'boots_sorc';
-  else if (st === 'sup_enchanter') boots = 'boots_ionian';
-  else if (st === 'sup_engage') boots = Math.random() < 0.5 ? 'boots_symbiotic' : 'boots_swift';
+  if (champIsAp && (roleIdx === 3 || roleIdx === 2 || st === 'mid_control' || st === 'sup_poke')) {
+    boots = ch.id === 'seraphine' && roleIdx === 4 ? 'boots_ionian' : 'boots_sorc';
+  } else if (st.startsWith('adc_') || (roleIdx === 3 && !champIsAp)) {
+    boots = st === 'adc_util' ? 'boots_ionian' : 'boots_berserker';
+  } else if (st === 'sup_enchanter') boots = 'boots_ionian';
+  else if (st === 'sup_engage' || (roleIdx === 4 && (st === 'top_tank' || st === 'jgl_tank'))) boots = Math.random() < 0.5 ? 'boots_symbiotic' : 'boots_swift';
   else if (st === 'top_tank' || st === 'jgl_tank') boots = Math.random() < 0.55 ? 'boots_plated' : 'boots_merc';
-  else if (st === 'mid_assassin') boots = 'boots_ionian';
+  else if (st === 'mid_assassin') boots = champIsAp ? 'boots_sorc' : 'boots_ionian';
   else boots = Math.random() < 0.5 ? 'boots_plated' : 'boots_merc';
 
   const extrasPool = {
@@ -16685,10 +17018,11 @@ function buildUnitLoadout(ch, roleIdx, buildPlan = 'standard') {
   };
 
   let poolKey = 'bruiser';
-  if (roleIdx === 3 || st.startsWith('adc_')) poolKey = 'adc';
+  if (champIsAp && roleIdx !== 4) poolKey = 'mage';
+  else if (st.startsWith('adc_') || (roleIdx === 3 && !champIsAp)) poolKey = 'adc';
   else if (st === 'sup_enchanter') poolKey = 'sup_enchanter';
-  else if (st === 'sup_engage') poolKey = 'sup_engage';
-  else if (st === 'sup_poke' || st === 'mid_control' || core.some(id => ['luden','liandry','malignance','roa','lich_bane','nashor'].includes(id))) poolKey = 'mage';
+  else if (st === 'sup_engage' || (roleIdx === 4 && (st === 'top_tank' || st === 'jgl_tank'))) poolKey = 'sup_engage';
+  else if (champIsAp || st === 'sup_poke' || st === 'mid_control') poolKey = 'mage';
   else if (st === 'mid_assassin') poolKey = 'assassin';
   else if (st === 'top_tank' || st === 'jgl_tank') poolKey = 'tank';
 
@@ -16712,7 +17046,9 @@ function buildUnitLoadout(ch, roleIdx, buildPlan = 'standard') {
 
   const list = [];
   if (roleIdx === 4) {
-    const supQuest = st === 'sup_enchanter' ? 'dream_maker' : st === 'sup_poke' ? 'zazzak' : (Math.random() < 0.55 ? 'celestial_opp' : 'solstice_sleigh');
+    const supQuest = st === 'sup_enchanter'
+      ? 'dream_maker'
+      : (champIsAp || st === 'sup_poke' ? 'zazzak' : (Math.random() < 0.55 ? 'celestial_opp' : 'solstice_sleigh'));
     list.push(supQuest, boots);
   } else {
     list.push(boots);
