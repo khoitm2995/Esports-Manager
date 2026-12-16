@@ -1,4 +1,4 @@
-// Tự động tổng hợp 996 URL hình ảnh chính thức (58 Logo đội 6 khu vực, 173 Tướng, 125 Trang bị & Giày & Phụ kiện, 9 Phép, 456 Tuyển thủ & Huyền thoại, 150 HLV, 25 Bản đồ/Quái lớn/Công trình)
+// Tự động tổng hợp 1011 URL hình ảnh chính thức (58 Logo đội 6 khu vực, 173 Tướng, 125 Trang bị & Giày & Phụ kiện, 9 Phép, 463 Tuyển thủ & Huyền thoại, 158 HLV, 25 Bản đồ/Quái lớn/Công trình)
 (function () {
   const DD = "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/";
   const CD = "https://raw.communitydragon.org/latest/game/assets/";
@@ -897,9 +897,16 @@
     "midbeast":LP+"f/fe/TL_Midbeast.jpg"+LPS,
     "sivhd":DD+"champion/Leblanc.png",
     "cowsep":DD+"champion/MasterYi.png",
-    "hatieuphu":DD+"champion/Olaf.png",
+    "hatieuphu":LP+"3/3b/H%C3%A0_Ti%E1%BB%81u_Phu.jpg"+LPS,
     "trau":DD+"champion/Udyr.png",
-    "pinkward":DD+"champion/Shaco.png"
+    "pinkward":DD+"champion/Shaco.png",
+    "kami":LP+"8/82/PNG_Kami_2020_Split_1.png"+LPS,
+    "revolta":LP+"8/88/TL_Revolta.png"+LPS,
+    "yang":LP+"1/13/PNG_Yang_2019_Split_2.png"+LPS,
+    "tockers":LP+"1/14/Tockers_2024.png"+LPS,
+    "jockster":LP+"1/15/FUR_Jockster_2021_Split_2.png"+LPS,
+    "letme":LP+"8/82/BGM_Letme_Legend_Cup_Season_2.png"+LPS,
+    "baolan":LP+"9/9a/BL_Baolan_Legend_Cup_Season_3.png"+LPS
   },
     coaches: {
     "aaron_c":LP+"4/4e/2020_Aaron.png"+LPS,
@@ -1051,7 +1058,15 @@
     "raise":LP+"a/a2/JAG_Raise_2017_Spring.png"+LPS,
     "furyz":LP+"a/ac/Furyz_2024.png"+LPS,
     "tockers":LP+"1/14/Tockers_2024.png"+LPS,
-    "seeel":LP+"3/33/SeeEl_2020.png"+LPS
+    "seeel":LP+"3/33/SeeEl_2020.png"+LPS,
+    "maestro_c":LP+"e/e3/ITZ_Maestro_2020_Split_2.png"+LPS,
+    "kalec_c":LP+"2/25/RMAKalec.jpg"+LPS,
+    "coelho_c":LP+"0/05/RED_Coelho_2024.jpg"+LPS,
+    "von_c":LP+"d/d1/PRG_Von_2017_Winter.png"+LPS,
+    "dionrray_c":LP+"3/34/Dionrray_2026.png"+LPS,
+    "sephis_c":LP+"e/e1/INTZ_Sephis_2018_Split_2.png"+LPS,
+    "luuukz_c":LP+"0/0c/ULT_Luuukz.png"+LPS,
+    "kouke_c":LP+"f/f5/AZE_Kouke_DDH_Opening_2020.png"+LPS
   },
     map: {
     "sr_map":CD+"maps/info/map11/2dlevelminimap_base_baron1.png",
