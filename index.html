@@ -15359,6 +15359,8 @@ function initGameFirstSelection() {
     redPicks: [null, null, null, null, null],
     blueSpells: ['teleport', 'smite', 'teleport', 'barrier', 'ignite'],
     buildPlan: 'standard',
+    compPlan: 'auto',
+    onlyCompFit: false,
     roleFilter: 'ALL',
     sortBy: 'meta',
     targetRoleIdx: -1,
@@ -15572,6 +15574,8 @@ function startNewGameDraft(skipFirstSelect = false) {
     redPicks: [null, null, null, null, null],
     blueSpells: ['teleport', 'smite', 'teleport', 'barrier', 'ignite'],
     buildPlan: 'standard',
+    compPlan: 'auto',
+    onlyCompFit: false,
     roleFilter: 'ALL',
     sortBy: 'meta',
     targetRoleIdx: -1,
@@ -15599,99 +15603,221 @@ function getDominantComp(picks) {
   return sorted.length ? { id: sorted[0][0], count: sorted[0][1] } : { id: 'engage', count: 0 };
 }
 
+const COMP_FIT_SETS = {
+  engage: new Set(['ornn','malphite','sion','ksante','gnar','rumble','kennen','gragas','aatrox','ambessa','maokai','zac','sejuani','skarner','amumu','jarvaniv','wukong','vi','xinzhao','hecarim','lillia','fiddlesticks','diana','nocturne','poppy','volibear','viego','pantheon','udyr','orianna','viktor','azir','hwei','mel','aurora','lissandra','swain','brand','zyra','seraphine','vladimir','neeko','anivia','taliyah','galio','sylas','yone','yasuo','jinx','aphelios','missfortune','sivir','xayah','zeri','yunara','twitch','kaisa','samira','nilah','ashe','varus','kalista','nautilus','leona','rell','rakan','alistar','thresh','braum','taric','renata','milio','bard','blitzcrank','zaahen']),
+  protect_adc: new Set(['jinx','aphelios','kogmaw','twitch','zeri','xayah','sivir','smolder','yunara','vayne','kaisa','tristana','caitlyn','varus','ashe','nilah','draven','lucian','kalista','missfortune','ziggs','seraphine','cassiopeia','karthus']),
+  protect_sup: new Set(['lulu','janna','milio','soraka','sona','yuumi','zilean','nami','seraphine','renata','karma','morgana','braum','tahmkench','taric','thresh','alistar','nautilus','rell','rakan','poppy','maokai','bard','shen','ivern']),
+  protect_front: new Set(['ornn','sion','shen','ksante','malphite','chogath','drmundo','gragas','maokai','poppy','skarner','sejuani','amumu','zac','ivern','nunu','rammus','udyr','volibear','trundle','jarvaniv','vi','xinzhao','galio','orianna','karma','lulu','zilean','seraphine','azir','viktor','lissandra','taliyah','anivia','hwei','mel','morgana','twistedfate','tahmkench','taric','braum','gnar','aatrox','rumble','swain','zaahen']),
+  poke: new Set(['jayce','ezreal','varus','caitlyn','jhin','corki','ziggs','xerath','velkoz','lux','hwei','zoe','nidalee','karma','brand','zyra','morgana','senna','ashe','taliyah','viktor','syndra','mel','seraphine','janna','braum','maokai','gragas','gnar','gangplank','kennen','smolder','sivir','heimerdinger','teemo','milio','nami','soraka','poppy','trundle','ornn','sejuani','ivern','karthus','lillia','anivia','azir','orianna','aurora','locke']),
+  split: new Set(['fiora','jax','camille','tryndamere','yorick','trundle','gwen','riven','irelia','jayce','gnar','shen','akali','yone','yasuo','sylas','ryze','twistedfate','taliyah','leblanc','ahri','zed','kassadin','vayne','ezreal','tristana','sivir','caitlyn','nocturne','leesin','nidalee','graves','kindred','viego','belveth','kayn','udyr','volibear','quinn','kled','gangplank','ambessa','zaahen','bard','pyke','rakan','karma','janna','tahmkench','braum','gragas','olaf','nasus','illaoi','mordekaiser','sett','urgot','singed','akshan','ekko','diana','katarina','fizz','talon','qiyana','ziggs','xayah','zeri','kaisa','jhin','ashe','senna','locke']),
+  snowball: new Set(['renekton','darius','pantheon','jayce','riven','kled','olaf','ambessa','rumble','aatrox','sett','volibear','warwick','irelia','gnar','kennen','quinn','leesin','elise','nidalee','xinzhao','jarvaniv','vi','reksai','khazix','rengar','graves','viego','nocturne','hecarim','belveth','kindred','shaco','evelynn','talon','ekko','leblanc','zed','qiyana','akali','katarina','fizz','syndra','ahri','sylas','yasuo','yone','tristana','akshan','cassiopeia','lucian','draven','kalista','samira','caitlyn','varus','missfortune','kaisa','ezreal','ashe','pyke','nautilus','leona','thresh','blitzcrank','alistar','rakan','karma','nami','rell','bard','lux','zyra','brand','maokai','zaahen','locke'])
+};
+
+function champFitsComp(ch, compId, roleIdx = -1) {
+  if (!ch || !compId || compId === 'auto') return false;
+  if (ch.comp === compId) return true;
+  if (compId === 'protect') {
+    if (roleIdx === 3 || (roleIdx < 0 && ch.role === 'ADC')) return ch.style === 'adc_hyper' || COMP_FIT_SETS.protect_adc.has(ch.id);
+    if (roleIdx === 4 || (roleIdx < 0 && ch.role === 'SUP')) return ch.style === 'sup_enchanter' || COMP_FIT_SETS.protect_sup.has(ch.id);
+    return (ch.style && (ch.style.includes('tank') || ch.style === 'jgl_macro' || ch.style === 'sup_enchanter')) || COMP_FIT_SETS.protect_front.has(ch.id);
+  }
+  if (compId === 'engage') {
+    return (ch.style && (ch.style.includes('tank') || ch.style === 'sup_engage')) || COMP_FIT_SETS.engage.has(ch.id);
+  }
+  return !!(COMP_FIT_SETS[compId] && COMP_FIT_SETS[compId].has(ch.id));
+}
+
+function countCompFit(picks, compId) {
+  if (!Array.isArray(picks) || !compId || compId === 'auto') return 0;
+  let cnt = 0;
+  picks.forEach((c, idx) => { if (c && champFitsComp(c, compId, idx)) cnt++; });
+  return cnt;
+}
+
+function getEffectiveTeamComp(picks, compPlan) {
+  const pickedCount = (picks || []).filter(Boolean).length;
+  if (compPlan && compPlan !== 'auto' && COMP_LABELS[compPlan]) {
+    return { id: compPlan, count: countCompFit(picks, compPlan), pickedCount, isManual: true };
+  }
+  const dom = getDominantComp(picks || []);
+  return { id: dom.id, count: dom.count, pickedCount, isManual: false };
+}
+
 // ==================== CHAMPION TRAITS, COUNTERS, SYNERGIES & SIGNATURE SKILLS ====================
 const CHAMP_COUNTERS = {
-  // TOP
-  malphite: ['jax','irelia','fiora','tryndamere','jayce','vayne','riven','quinn'],
-  gwen: ['ksante','ornn','sion','chogath','drmundo','malphite','shen'],
-  renekton: ['yasuo','yone','riven','irelia','camille','jax','ambessa'],
-  fiora: ['aatrox','camille','ornn','sion','ksante','mordekaiser','chogath','drmundo'],
-  jax: ['camille','irelia','fiora','tryndamere','gwen','trundle','kayle'],
-  darius: ['sion','ornn','nasus','garen','irelia','yasuo','mordekaiser'],
-  rumble: ['ksante','malphite','gnar','renekton','jax','ornn','shen'],
-  gnar: ['darius','garen','sett','mordekaiser','illaoi','sion','singed'],
-  quinn: ['darius','garen','renekton','sett','mordekaiser','volibear'],
-  aatrox: ['sion','gnar','jayce','rumble','gangplank','kennen','drmundo'],
-  ksante: ['renekton','aatrox','gnar','jayce','ambessa','riven'],
-  camille: ['gangplank','garen','kayle','jayce','gnar','chogath'],
-  olaf: ['mordekaiser','irelia','sion','chogath','sett'],
-  irelia: ['jayce','gnar','kayle','gangplank','kennen','yorick','quinn'],
-  jayce: ['darius','garen','sett','mordekaiser','kayle','gwen'],
-  mordekaiser: ['ornn','sion','malphite','shen','illaoi','nasus'],
-  shen: ['camille','jax','renekton','irelia','tryndamere'],
-  ornn: ['malphite','jayce','kennen','gnar','sion'],
-  gragas: ['jax','riven','camille','renekton','ambessa','irelia'],
-  ambessa: ['gnar','jayce','gangplank','kayle','kennen','sion'],
-  // JGL
-  poppy: ['leesin','vi','jarvaniv','zac','reksai','kindred','kayn','wukong'],
-  kindred: ['karthus','viego','amumu','sejuani','maokai','lillia'],
-  leesin: ['karthus','evelynn','kayn','lillia','masteryi','nidalee','fiddlesticks'],
-  graves: ['khazix','rengar','nidalee','kindred','viego','leesin'],
-  rammus: ['masteryi','belveth','viego','kindred','graves','briar'],
-  vi: ['viego','nidalee','ekko','lillia','karthus','evelynn'],
-  xinzhao: ['karthus','nidalee','lillia','khazix','evelynn','viego'],
-  maokai: ['leesin','nidalee','elise','shaco','khazix'],
-  nocturne: ['karthus','evelynn','nidalee','lillia','zyra','brand'],
-  lillia: ['sejuani','maokai','amumu','skarner','udyr','rammus'],
-  viego: ['amumu','sejuani','kayn','nunu','ivern'],
-  nidalee: ['karthus','amumu','ivern','sejuani','skarner'],
-  sejuani: ['leesin','khazix','rengar','talon','ekko'],
-  wukong: ['viego','leesin','khazix','graves','jarvaniv'],
-  jarvaniv: ['karthus','nidalee','zyra','lillia','fiddlesticks'],
-  skarner: ['leesin','vi','jarvaniv','xinzhao','wukong'],
-  // MID
-  galio: ['leblanc','akali','fizz','katarina','sylas','ahri','aurora','ekko'],
-  lissandra: ['leblanc','zed','fizz','yasuo','yone','akali','katarina','ahri'],
-  malzahar: ['leblanc','zed','yasuo','yone','akali','katarina','fizz','sylas'],
-  sylas: ['malphite','azir','twistedfate','ahri','neeko','syndra','galio'],
-  syndra: ['azir','orianna','viktor','hwei','veigar','ryze','corki'],
-  orianna: ['azir','viktor','ryze','cassiopeia','twistedfate','taliyah'],
-  azir: ['orianna','viktor','ryze','corki','taliyah','hwei'],
-  leblanc: ['azir','veigar','viktor','lux','xerath','ziggs','zoe','hwei'],
-  taliyah: ['akali','sylas','ahri','yasuo','yone','leblanc','aurora'],
-  kassadin: ['leblanc','veigar','vladimir','viktor','katarina','fizz'],
-  ahri: ['veigar','viktor','twistedfate','syndra','lux','taliyah'],
-  yone: ['azir','veigar','xerath','ziggs','hwei','orianna','viktor'],
-  vex: ['ahri','yasuo','yone','akali','leblanc','irelia','katarina','sylas'],
-  corki: ['azir','orianna','viktor','taliyah','ryze'],
-  twistedfate: ['galio','veigar','ryze','malzahar','viktor'],
-  akali: ['yasuo','yone','azir','irelia','syndra','viktor'],
-  cassiopeia: ['ryze','sylas','yasuo','yone','akali','taliyah'],
-  zed: ['veigar','xerath','lux','syndra','ziggs','hwei','azir'],
-  aurora: ['orianna','viktor','veigar','hwei','syndra','azir'],
-  // ADC
-  caitlyn: ['vayne','kaisa','kogmaw','jinx','smolder','sivir','zeri'],
-  draven: ['vayne','kaisa','ezreal','jinx','smolder','kogmaw','aphelios'],
-  kalista: ['vayne','ezreal','jinx','smolder','sivir','aphelios'],
-  lucian: ['vayne','kaisa','jinx','kogmaw','sivir','smolder'],
-  ashe: ['kalista','vayne','kaisa','draven','jinx','zeri'],
-  varus: ['kaisa','vayne','jinx','aphelios','zeri','xayah'],
-  xayah: ['kaisa','samira','nilah','tristana','lucian','draven'],
-  sivir: ['caitlyn','varus','ezreal','jhin','ashe'],
-  ezreal: ['draven','kalista','lucian','samira','jhin','ashe'],
-  samira: ['ezreal','jinx','jhin','ashe','kogmaw'],
-  kaisa: ['jinx','aphelios','ezreal','jhin','sivir','smolder'],
-  jinx: ['aphelios','sivir','kogmaw','smolder','zeri','jhin'],
-  tristana: ['jinx','kogmaw','smolder','ezreal','jhin'],
-  nilah: ['samira','draven','lucian','tristana','vayne'],
-  vayne: ['drmundo','chogath','sion','garen','darius','kaisa','zeri'],
-  // SUP
-  morgana: ['nautilus','thresh','blitzcrank','leona','pyke','alistar'],
-  braum: ['nautilus','leona','rell','alistar','lucian','draven','rakan'],
-  alistar: ['leona','nautilus','blitzcrank','pyke','rakan','rell'],
-  thresh: ['leona','rakan','alistar','nautilus','pyke','rell'],
-  lulu: ['pyke','rakan','alistar','leona','zed','nautilus'],
-  renata: ['alistar','nautilus','leona','rell','rakan','samira'],
-  nautilus: ['soraka','sona','yuumi','senna','lux','velkoz','karma'],
-  blitzcrank: ['soraka','sona','yuumi','lulu','nami','senna','lux'],
-  pyke: ['soraka','sona','senna','lux','velkoz','seraphine'],
-  leona: ['soraka','sona','yuumi','nami','lulu','karma','milio'],
-  janna: ['leona','alistar','rell','rakan','nautilus','pyke'],
-  milio: ['ashe','varus','leona','nautilus','morgana','thresh'],
-  rakan: ['lux','xerath','brand','velkoz','senna','soraka'],
-  karma: ['braum','tahmkench','alistar','thresh','taric'],
-  tahmkench: ['blitzcrank','thresh','nautilus','pyke','leona'],
-  bard: ['braum','tahmkench','taric','soraka']
+  aatrox: ['sion','gnar','jayce','rumble','gangplank','kennen','drmundo','chogath','nasus','kayle','yorick','maokai','sejuani','skarner','vladimir','ryze'],
+  ahri: ['veigar','viktor','twistedfate','syndra','lux','xerath','velkoz','ziggs','hwei','aurelionsol','anivia','brand','seraphine','swain','heimerdinger','orianna','azir','ryze','karthus'],
+  akali: ['yasuo','yone','azir','irelia','syndra','viktor','veigar','xerath','lux','velkoz','ziggs','hwei','orianna','aurelionsol','ryze','zoe','mel','seraphine','brand','smolder','varus','ezreal','kaisa','zeri','jayce','gnar','kennen','quinn','teemo','kayle','gangplank','vladimir','gwen','aatrox','akshan'],
+  akshan: ['veigar','viktor','azir','orianna','aurelionsol','kassadin','vladimir','ryze','syndra','hwei','xerath','lux','velkoz','ziggs','anivia','twistedfate','mel','seraphine','swain','darius','garen','sett','mordekaiser','illaoi','volibear','trundle','urgot','singed','nasus','zaahen'],
+  alistar: ['leona','nautilus','blitzcrank','pyke','rakan','rell','amumu','zac','maokai','pantheon','elise','jarvaniv','sejuani','malphite','sion','neeko','sylas','annie','soraka','sona','yuumi','velkoz','xerath','brand','hwei','mel','twitch'],
+  ambessa: ['gnar','jayce','gangplank','kayle','kennen','sion','teemo','quinn','smolder','varus','aurora','ryze','vladimir','twistedfate','xerath','viktor','hwei','karthus','lillia','nidalee'],
+  amumu: ['leesin','khazix','rengar','talon','ekko','diana','masteryi','viego','belveth','briar','qiyana','zed','naafiri','wukong','hecarim','shaco','soraka','sona','yuumi','senna','lux','velkoz','xerath','seraphine','hwei','ashe','missfortune','twitch'],
+  anivia: ['galio','malzahar','lissandra','vex','annie','vladimir','ryze','sylas','swain','twistedfate','pantheon','sett','renekton','chogath','gragas','malphite','kayle','rumble','akali','katarina','yasuo','yone','irelia','diana','viego','nocturne','cassiopeia','olaf'],
+  annie: ['yasuo','yone','akali','katarina','fizz','leblanc','zed','qiyana','talon','naafiri','locke','irelia','sylas','ekko','ahri','aurora','tristana','lucian','kaisa','zeri','soraka','sona','yuumi','senna','lux','velkoz','brand','zyra','seraphine','nami','ashe','missfortune','twitch'],
+  aphelios: ['vayne','sivir','smolder','zeri','jhin','ashe','xayah','kogmaw','twitch','yunara','swain','aurelionsol','veigar'],
+  ashe: ['kalista','vayne','kaisa','draven','jinx','zeri','smolder','twitch','yunara','nilah','swain','aurelionsol','veigar','cassiopeia','taliyah','braum','tahmkench','taric','alistar','renata','poppy','shen','gragas'],
+  aurelionsol: ['galio','malzahar','lissandra','vex','annie','swain','karma','lulu','seraphine','zilean','morgana','chogath','malphite','gragas','kayle','vladimir','ryze','twistedfate','vayne','sivir','twitch'],
+  aurora: ['orianna','viktor','veigar','hwei','syndra','azir','xerath','lux','velkoz','ziggs','aurelionsol','anivia','ryze','swain','brand','seraphine','mel','darius','garen','sett','mordekaiser','illaoi','volibear','trundle','urgot','singed','nasus','sion','ornn','chogath','drmundo','zaahen'],
+  azir: ['viktor','ryze','taliyah','hwei','anivia','swain','vladimir','malzahar','lissandra','galio','annie','vex','veigar','brand','seraphine','karma','lulu','heimerdinger','pantheon','renekton','sett','chogath','gragas','malphite','kayle','cassiopeia'],
+  bard: ['braum','tahmkench','taric','soraka','sona','yuumi','renata','alistar','shen','poppy','galio','sion','malphite','gragas','zilean','milio','lulu'],
+  belveth: ['karthus','evelynn','kayn','lillia','shyvana','ivern','sejuani','maokai','zac','nunu','brand','zyra','morgana','sylas','nidalee','ekko','diana','hecarim','viego','masteryi'],
+  blitzcrank: ['soraka','sona','yuumi','lulu','nami','senna','lux','velkoz','xerath','brand','zyra','seraphine','karma','milio','hwei','veigar','ashe','missfortune','twitch','heimerdinger','teemo','nidalee','zilean','bard','fiddlesticks'],
+  brand: ['amumu','sejuani','maokai','zac','skarner','rammus','ivern','udyr','volibear','trundle','warwick','poppy','gragas','braum','tahmkench','taric','renata','shen','sion','malphite','sett','vayne','jinx','aphelios','kogmaw','smolder','jhin','missfortune','ashe','nilah','graves'],
+  braum: ['nautilus','leona','rell','alistar','rakan','pyke','blitzcrank','thresh','amumu','zac','maokai','pantheon','elise','jarvaniv','sejuani','sett','malphite','sion','neeko','sylas','annie','lucian','draven','ezreal','caitlyn','jinx','samira'],
+  briar: ['karthus','evelynn','kayn','lillia','shyvana','ivern','nidalee','brand','zyra','morgana','sylas','taliyah','ekko','diana','khazix','rengar','shaco','talon','qiyana','zed','naafiri'],
+  caitlyn: ['vayne','kaisa','kogmaw','jinx','smolder','zeri','aphelios','twitch','yunara','nilah','samira','swain','karthus','aurelionsol','veigar','cassiopeia','taliyah','heimerdinger','syndra','viktor','brand','neeko','twistedfate'],
+  camille: ['gangplank','garen','kayle','jayce','gnar','chogath','sion','drmundo','yorick','nasus','quinn','vayne','varus','smolder','aurora','ryze','vladimir','twistedfate','maokai','zac','rumble','olaf','cassiopeia'],
+  cassiopeia: ['ryze','sylas','yasuo','yone','akali','taliyah','ahri','aurora','katarina','fizz','leblanc','ekko','diana','kassadin','vladimir','swain','galio','lissandra','vex','annie','tristana','lucian','kaisa','ezreal','zeri','darius','garen','sett','mordekaiser','illaoi','volibear','trundle','urgot','singed','nasus','zaahen','vayne','samira','nilah','kalista','draven'],
+  chogath: ['malphite','shen','ornn','sion','maokai','tahmkench','nautilus','akali','fizz','katarina','leblanc','zed','qiyana','talon','ekko','diana','yasuo','yone','sylas'],
+  corki: ['azir','orianna','viktor','taliyah','ryze','veigar','aurelionsol','anivia','twistedfate','hwei','seraphine','karma','lulu','swain','malzahar','lissandra','galio','vayne','kaisa','kogmaw','jinx','smolder','sivir','aphelios','twitch','yunara','ziggs','karthus','graves'],
+  darius: ['sion','ornn','nasus','garen','irelia','yasuo','mordekaiser','chogath','drmundo','shen','malphite','maokai','poppy','sejuani','skarner','tahmkench','nautilus','zaahen','galio','sylas'],
+  diana: ['karthus','evelynn','kayn','nidalee','lillia','ivern','shyvana','brand','zyra','morgana','shaco','katarina','fizz','zed','qiyana','talon','naafiri','locke','akali','yasuo','yone','lux','xerath','velkoz','ziggs','veigar','hwei','viktor','aurelionsol'],
+  draven: ['vayne','kaisa','jinx','smolder','kogmaw','aphelios','sivir','zeri','twitch','yunara','jhin','missfortune','ziggs','seraphine','hwei','lux','xerath','velkoz','brand','syndra','viktor','karthus','swain','veigar','aurelionsol','mel','heimerdinger','neeko','taliyah','morgana','yasuo','senna','twistedfate','corki'],
+  drmundo: ['malphite','ornn','sion','shen','maokai','poppy','tahmkench','nautilus','sejuani','skarner','singed','teemo','heimerdinger','kennen','karma','lulu'],
+  ekko: ['karthus','nidalee','lillia','shyvana','ivern','brand','zyra','morgana','veigar','xerath','lux','velkoz','ziggs','hwei','viktor','syndra','azir','orianna','aurelionsol','anivia','zoe','seraphine','mel'],
+  elise: ['karthus','evelynn','kayn','lillia','fiddlesticks','shyvana','ivern','amumu','maokai','zac','nunu','masteryi','viego','belveth','brand','zyra','sylas','nidalee','soraka','sona','yuumi','senna','lux','velkoz','xerath','seraphine','nami','ashe','missfortune','gwen','graves'],
+  evelynn: ['karthus','lillia','shyvana','ivern','amumu','sejuani','maokai','zac','nunu','skarner','rammus','brand','zyra','morgana','viego','taliyah','gragas','mordekaiser','graves'],
+  ezreal: ['draven','kalista','lucian','jhin','ashe','missfortune','ziggs','seraphine','hwei','lux','xerath','velkoz','brand','syndra','viktor','karthus','swain','veigar','aurelionsol','heimerdinger','neeko','taliyah','morgana','senna','galio','malzahar','lissandra','vex','annie'],
+  fiddlesticks: ['khazix','rengar','masteryi','viego','belveth','briar','ekko','diana','talon','qiyana','zed','naafiri','wukong','shaco','braum','tahmkench','taric','alistar','renata','thresh','poppy','shen','graves'],
+  fiora: ['aatrox','camille','ornn','sion','ksante','mordekaiser','chogath','drmundo','kled','sett','illaoi','yorick','maokai','sejuani','skarner','zac','tahmkench','nautilus','zaahen','volibear','trundle','gwen','olaf','rumble'],
+  fizz: ['veigar','xerath','lux','velkoz','ziggs','syndra','viktor','hwei','azir','orianna','aurelionsol','anivia','twistedfate','zoe','mel','brand','seraphine','ahri','aurora','smolder','varus','ezreal','kaisa','zeri','akshan'],
+  galio: ['leblanc','akali','fizz','katarina','sylas','ahri','aurora','ekko','diana','vex','annie','kassadin','vladimir','neeko','mel','locke','syndra','hwei','brand','nautilus','leona','blitzcrank','pyke','rakan','rell','amumu','zac','maokai','elise','rumble'],
+  gangplank: ['shen','ornn','sion','chogath','drmundo','maokai','tahmkench','nautilus','poppy','sejuani','skarner','mordekaiser','sett','illaoi','darius','garen','galio','lissandra','malzahar'],
+  garen: ['jax','riven','irelia','yasuo','yone','akali','wukong','renekton','nasus','malphite','sion','chogath','shen','poppy','maokai','sylas','kled','tryndamere','zaahen'],
+  gnar: ['darius','garen','sett','mordekaiser','illaoi','sion','singed','volibear','trundle','urgot','nasus','drmundo','chogath','ornn','yorick','tahmkench','zaahen','udyr','warwick','cassiopeia'],
+  gragas: ['jax','riven','camille','renekton','ambessa','irelia','fiora','tryndamere','yasuo','yone','wukong','kled','poppy','leesin','vi','jarvaniv','xinzhao','hecarim','nocturne','pantheon','leona','nautilus','alistar','rell','rakan','pyke'],
+  graves: ['khazix','rengar','nidalee','kindred','viego','leesin','kayn','masteryi','belveth','briar','ekko','diana','talon','qiyana','zed','naafiri','shaco','hecarim','reksai','xinzhao','darius','garen','sett','mordekaiser','illaoi','yasuo','yone','katarina','fizz','gwen','olaf'],
+  gwen: ['ksante','ornn','sion','chogath','drmundo','malphite','shen','maokai','sejuani','skarner','zac','tahmkench','nautilus','poppy','rammus','amumu','nunu','udyr','volibear','illaoi','nasus','sett','mordekaiser'],
+  hecarim: ['karthus','evelynn','kayn','nidalee','lillia','fiddlesticks','shyvana','ivern','brand','zyra','morgana','sylas','khazix','rengar','shaco','masteryi','viego','kindred','ekko'],
+  heimerdinger: ['darius','garen','sett','mordekaiser','illaoi','volibear','trundle','urgot','singed','shen','ornn','maokai','poppy','tahmkench','renekton','jax','pantheon','braum','alistar','taric','vayne','kaisa','samira','nilah'],
+  hwei: ['malzahar','lissandra','vex','annie','swain','ryze','vladimir','sylas','twistedfate','sett','renekton','chogath','gragas','malphite','kayle','karma','lulu','seraphine','hecarim','vayne','jinx','aphelios','kogmaw','smolder','twitch','yunara','jhin','missfortune','ashe','nilah','samira','zeri','braum','tahmkench','taric','renata','poppy','shen','cassiopeia','rumble','graves'],
+  illaoi: ['ornn','sion','chogath','drmundo','malphite','shen','maokai','sejuani','skarner','zac','tahmkench','nautilus','poppy','darius','sett','renekton','volibear','trundle','nasus','galio','zaahen'],
+  irelia: ['jayce','gnar','kayle','gangplank','kennen','yorick','quinn','teemo','vayne','varus','lucian','kalista','smolder','akshan','aurora','ryze','vladimir','twistedfate','heimerdinger','xerath','lux','ziggs','hwei','velkoz','syndra','viktor','azir','aurelionsol','cassiopeia','rumble','graves'],
+  ivern: ['amumu','sejuani','maokai','zac','skarner','rammus','nunu','udyr','volibear','trundle','warwick','poppy','gragas','wukong','jarvaniv','vi','xinzhao'],
+  janna: ['leona','alistar','rell','rakan','nautilus','pyke','blitzcrank','thresh','amumu','zac','maokai','pantheon','elise','jarvaniv','sejuani','sett','malphite','sion','neeko','sylas','annie','braum','tahmkench','taric','poppy','galio','shen','gragas'],
+  jarvaniv: ['karthus','nidalee','zyra','lillia','fiddlesticks','brand','evelynn','shyvana','kayn','sylas','masteryi','darius','garen','gnar','jayce','kennen','soraka','sona','yuumi','senna','lux','velkoz','xerath','seraphine','hwei','ashe','missfortune','rumble'],
+  jax: ['camille','irelia','fiora','tryndamere','trundle','kayle','vayne','quinn','yorick','nasus','yasuo','yone','wukong','nocturne','masteryi','belveth','viego','kindred','graves','briar','warwick','xinzhao','zaahen','volibear','akshan','olaf'],
+  jayce: ['darius','garen','sett','mordekaiser','kayle','gwen','illaoi','nasus','volibear','trundle','urgot','singed','tahmkench','zaahen','galio','kassadin','vladimir','sylas','swain','cassiopeia','rumble'],
+  jhin: ['vayne','smolder','zeri','twitch','yunara','nilah','swain','aurelionsol','veigar','twistedfate','senna'],
+  jinx: ['aphelios','sivir','kogmaw','smolder','zeri','jhin','xayah','twitch','yunara','swain','aurelionsol','veigar','senna','seraphine'],
+  kaisa: ['jinx','aphelios','ezreal','jhin','sivir','smolder','kogmaw','twitch','yunara','missfortune','ziggs','lux','xerath','velkoz','brand','hwei','seraphine','karthus','veigar','aurelionsol','mel','morgana','twistedfate'],
+  kalista: ['vayne','jinx','smolder','sivir','aphelios','kogmaw','zeri','twitch','yunara','jhin','missfortune','ziggs','seraphine','hwei','lux','xerath','velkoz','brand','syndra','viktor','karthus','swain','veigar','aurelionsol','mel','heimerdinger','neeko','morgana','yasuo','senna','twistedfate','darius','garen','sett','mordekaiser','illaoi','volibear','trundle','urgot','singed','nasus'],
+  karma: ['braum','tahmkench','taric','alistar','thresh','renata','poppy','galio','shen','gragas','malphite','sett','maokai','sejuani','morgana','janna','milio','lulu','darius','garen','mordekaiser','illaoi','volibear','trundle','urgot','singed','nasus','ornn','chogath'],
+  karthus: ['amumu','sejuani','maokai','zac','skarner','rammus','nunu','udyr','ivern','poppy','gragas','morgana','zyra','brand','vayne','jinx','aphelios','kogmaw','smolder','twitch','yunara','jhin','missfortune','ashe','nilah','samira','graves'],
+  kassadin: ['leblanc','veigar','vladimir','viktor','katarina','fizz','lux','xerath','velkoz','ziggs','hwei','syndra','orianna','aurelionsol','anivia','zoe','mel','locke','brand','seraphine','swain','taliyah','ahri','aurora','neeko','lissandra','vex','annie'],
+  katarina: ['veigar','xerath','lux','velkoz','ziggs','hwei','viktor','syndra','azir','orianna','aurelionsol','twistedfate','zoe','mel','brand','seraphine','karthus','smolder','varus','ezreal','kaisa','zeri'],
+  kayle: ['sion','ornn','chogath','drmundo','maokai','shen','tahmkench','nautilus','sejuani','skarner','garen','singed','illaoi','darius','mordekaiser','sett','nasus','galio','malzahar','gwen','olaf'],
+  kayn: ['karthus','lillia','shyvana','ivern','amumu','sejuani','maokai','zac','skarner','udyr','volibear','trundle','brand','zyra','morgana','nidalee','fiddlesticks','gragas','mordekaiser'],
+  kennen: ['darius','garen','sett','mordekaiser','illaoi','volibear','trundle','urgot','singed','nasus','jax','renekton','fiora','tryndamere','zaahen','udyr','warwick','tahmkench','kassadin','sylas','fizz'],
+  khazix: ['karthus','evelynn','lillia','nidalee','shyvana','ivern','kayn','masteryi','viego','ekko','diana','kindred','brand','zyra','morgana','taliyah','sylas','shaco','talon','qiyana','zed','naafiri'],
+  kindred: ['karthus','viego','amumu','sejuani','maokai','lillia','shyvana','ivern','zac','skarner','nunu','udyr','volibear','trundle','warwick','mordekaiser','brand','zyra','morgana','sylas','kayn','masteryi','briar','diana','gwen','olaf','rumble'],
+  kled: ['aatrox','vladimir','kayle','gangplank','jayce','gnar','kennen','quinn','teemo','vayne','varus','smolder','yorick','nasus','heimerdinger','aurora','ryze','twistedfate','akshan','drmundo','cassiopeia','rumble'],
+  kogmaw: ['sivir','smolder','jhin','ashe','xayah','zeri','twitch','yunara','swain','aurelionsol','veigar'],
+  ksante: ['renekton','aatrox','gnar','jayce','ambessa','riven','irelia','yasuo','yone','quinn','kennen','gangplank','akali','kled','wukong','pantheon','tryndamere','teemo'],
+  leblanc: ['azir','veigar','viktor','lux','xerath','ziggs','zoe','hwei','velkoz','syndra','orianna','aurelionsol','anivia','ryze','twistedfate','mel','brand','seraphine','ahri','aurora','smolder','varus','ezreal','kaisa','zeri'],
+  leesin: ['karthus','evelynn','kayn','lillia','masteryi','nidalee','fiddlesticks','shyvana','ivern','khazix','rengar','shaco','brand','zyra','morgana','sylas','ekko','diana','talon','qiyana','zed','naafiri','belveth','briar','hecarim','jayce','gnar','kennen','teemo','quinn','gwen','rumble'],
+  leona: ['soraka','sona','yuumi','nami','karma','senna','lux','velkoz','xerath','brand','zyra','seraphine','hwei','veigar','ashe','missfortune','twitch','heimerdinger','teemo','nidalee','zilean','bard','fiddlesticks'],
+  lillia: ['sejuani','maokai','amumu','skarner','udyr','rammus','zac','nunu','volibear','trundle','warwick','poppy','gragas','mordekaiser','ornn','sion','chogath','drmundo','malphite','shen','tahmkench','darius','garen','sett','illaoi','nasus','nautilus','graves','olaf'],
+  lissandra: ['leblanc','zed','fizz','yasuo','yone','akali','katarina','ahri','qiyana','talon','naafiri','locke','irelia','sylas','ekko','diana','aurora','tristana','lucian','kaisa','riven','camille','ambessa','jax','renekton','tryndamere','wukong','kled'],
+  locke: ['veigar','xerath','lux','velkoz','ziggs','hwei','viktor','syndra','azir','orianna','aurelionsol','anivia','twistedfate','zoe','mel','brand','seraphine','karthus','ryze','smolder','varus','ezreal','kaisa'],
+  lucian: ['vayne','kaisa','jinx','kogmaw','sivir','smolder','aphelios','zeri','twitch','yunara','jhin','missfortune','ziggs','seraphine','hwei','lux','xerath','velkoz','brand','syndra','viktor','karthus','swain','veigar','aurelionsol','mel','heimerdinger','neeko','morgana','senna','twistedfate','corki','darius','garen','sett','mordekaiser','illaoi','volibear','trundle','urgot','singed','nasus','orianna','azir','kassadin','vladimir'],
+  lulu: ['pyke','rakan','alistar','leona','nautilus','rell','amumu','zac','maokai','pantheon','elise','jarvaniv','sejuani','sett','malphite','sion','neeko','sylas','annie','zed','talon','qiyana','naafiri','katarina','fizz','akali','leblanc','khazix','rengar','darius','garen','mordekaiser','illaoi'],
+  lux: ['braum','tahmkench','taric','alistar','renata','thresh','poppy','galio','shen','gragas','malphite','sett','morgana','janna','soraka','sona','yuumi','lulu','nami','milio','vayne','jinx','aphelios','kogmaw','smolder','jhin','missfortune','ashe','nilah','cassiopeia','graves'],
+  malphite: ['jax','irelia','fiora','tryndamere','jayce','vayne','riven','quinn','camille','renekton','ambessa','kled','yasuo','yone','wukong','gangplank','akshan','lucian','kalista','varus','smolder','pantheon','zed','talon','qiyana','naafiri','tristana','ashe','missfortune','graves'],
+  malzahar: ['leblanc','zed','yasuo','yone','akali','katarina','fizz','sylas','qiyana','talon','naafiri','locke','irelia','ekko','diana','ahri','aurora','vladimir','kassadin','tristana','lucian','kaisa','viego','nocturne'],
+  maokai: ['leesin','nidalee','shaco','khazix','rengar','talon','qiyana','zed','naafiri','ekko','diana','hecarim','wukong','vi','jarvaniv','xinzhao','soraka','sona','yuumi','senna','lux','velkoz','xerath','seraphine','hwei','ashe','missfortune','twitch'],
+  masteryi: ['karthus','evelynn','kayn','lillia','shyvana','ivern','nidalee','brand','zyra','morgana','sylas','taliyah','sejuani','maokai','zac','nunu','udyr','mordekaiser','gwen'],
+  mel: ['lux','xerath','velkoz','ziggs','veigar','syndra','zoe','seraphine','morgana','ezreal','ashe','jinx','varus','jhin','caitlyn','missfortune','smolder','aphelios','kogmaw','yunara','blitzcrank','nautilus','thresh','pyke','leona','braum','tahmkench','taric','renata','nami','karma','sona','senna'],
+  milio: ['ashe','varus','leona','nautilus','morgana','thresh','amumu','maokai','sejuani','zac','rell','rakan','pyke','pantheon','elise','sett','malphite','sion','neeko','annie','braum','tahmkench','taric','alistar'],
+  missfortune: ['vayne','kogmaw','jinx','smolder','sivir','zeri','aphelios','twitch','yunara','jhin','nilah','swain','aurelionsol','veigar','heimerdinger','senna','braum','tahmkench','taric','alistar','renata','poppy','shen','zyra'],
+  mordekaiser: ['ornn','sion','malphite','shen','illaoi','nasus','chogath','maokai','sejuani','skarner','zac','tahmkench','nautilus','poppy','amumu','rammus','nunu','udyr','volibear','sett','kled','singed','galio'],
+  morgana: ['nautilus','thresh','blitzcrank','leona','pyke','alistar','rell','rakan','amumu','zac','maokai','pantheon','elise','jarvaniv','sejuani','sett','malphite','sion','neeko','sylas','annie','braum','tahmkench','taric','poppy','galio','shen','gragas','vayne','jinx','aphelios','kogmaw','smolder','twitch','nilah'],
+  naafiri: ['veigar','xerath','lux','velkoz','ziggs','hwei','viktor','syndra','azir','orianna','aurelionsol','anivia','twistedfate','zoe','mel','brand','seraphine','karthus','evelynn','lillia','nidalee','shyvana','ivern','jayce','gnar','kennen','teemo','quinn','kayle','gangplank','smolder','varus'],
+  nami: ['braum','tahmkench','taric','alistar','renata','thresh','poppy','galio','shen','gragas','sion','malphite','sett','janna','lulu','milio','soraka','sona','yuumi','bard'],
+  nasus: ['tryndamere','malphite','ornn','sion','chogath','drmundo','maokai','shen','tahmkench','sejuani','skarner','teemo','quinn','irelia','yorick','graves'],
+  nautilus: ['soraka','sona','yuumi','senna','lux','velkoz','xerath','brand','zyra','karma','seraphine','nami','hwei','veigar','ashe','missfortune','twitch','heimerdinger','teemo','nidalee','zilean','bard','fiddlesticks','jayce','gnar','kennen','quinn','karthus','evelynn','shyvana','ivern'],
+  neeko: ['syndra','orianna','viktor','azir','ryze','vladimir','swain','malzahar','lissandra','vex','annie','twistedfate','karma','seraphine','vayne','kaisa','jinx','aphelios','kogmaw','smolder','twitch','yunara','nilah','samira','soraka','sona','yuumi','senna','lux','velkoz','xerath','brand','zyra','nami','ashe','missfortune'],
+  nidalee: ['karthus','amumu','ivern','sejuani','skarner','zac','rammus','shyvana','lillia','evelynn','fiddlesticks','brand','zyra','morgana','sylas','darius','garen','sett','mordekaiser','braum','tahmkench','taric','alistar','renata','poppy'],
+  nilah: ['samira','draven','lucian','tristana','vayne','kaisa','yasuo','kalista','ezreal','jinx','aphelios','kogmaw','smolder','sivir','zeri','twitch','yunara','aurelionsol','veigar','mel','twistedfate'],
+  nocturne: ['karthus','evelynn','nidalee','lillia','zyra','brand','fiddlesticks','shyvana','ivern','kayn','morgana','taliyah','khazix','rengar','shaco','ekko','diana','talon','qiyana','zed','naafiri','lux','xerath','velkoz','ziggs','veigar','hwei','viktor','syndra','azir','orianna','aurelionsol','jayce','gnar','kennen','quinn','teemo'],
+  nunu: ['kayn','nidalee','fiddlesticks','shyvana','brand','zyra','morgana','taliyah','khazix','rengar','shaco','talon','qiyana','zed','naafiri','sylas'],
+  olaf: ['mordekaiser','irelia','sion','chogath','sett','darius','ornn','maokai','sejuani','skarner','zac','poppy','tahmkench','nautilus','malphite','amumu','nunu','rammus','fiddlesticks','karthus','evelynn','ivern','morgana','zyra','brand','teemo','heimerdinger','kennen','gnar','gwen','cassiopeia','rumble'],
+  orianna: ['azir','viktor','ryze','cassiopeia','twistedfate','taliyah','vladimir','swain','malzahar','lissandra','vex','annie','galio','karma','lulu','seraphine','pantheon','sett','renekton','chogath','gragas','malphite','kayle','rumble','graves'],
+  ornn: ['malphite','jayce','kennen','quinn','teemo','riven','renekton','ambessa','kled','tryndamere','wukong','pantheon','akshan','lucian','kalista','varus'],
+  pantheon: ['soraka','sona','yuumi','senna','lux','velkoz','xerath','brand','zyra','karma','seraphine','nami','hwei','mel','veigar','ashe','missfortune','twitch','teemo','nidalee','zilean','bard','fiddlesticks','yasuo','yone','akali','katarina','fizz','leblanc','zed','qiyana','talon','naafiri','locke','kassadin','irelia','sylas','ekko','karthus','evelynn','kayn','lillia','shyvana','ivern','jayce','gnar','kennen','quinn','vayne','kayle','gangplank','akshan'],
+  poppy: ['leesin','vi','jarvaniv','zac','reksai','kindred','kayn','wukong','ambessa','riven','camille','irelia','fiora','jax','renekton','kled','yasuo','yone','belveth','elise','hecarim','ekko','diana','talon','qiyana','naafiri','khazix','rengar','leona','nautilus','alistar','rell','rakan','pyke','thresh'],
+  pyke: ['soraka','sona','yuumi','senna','lux','velkoz','xerath','brand','zyra','seraphine','nami','karma','hwei','veigar','ashe','missfortune','twitch','heimerdinger','teemo','nidalee','zilean','bard','fiddlesticks'],
+  qiyana: ['veigar','xerath','lux','velkoz','ziggs','hwei','viktor','syndra','azir','orianna','aurelionsol','anivia','twistedfate','zoe','mel','brand','seraphine','karthus','evelynn','lillia','nidalee','shyvana','ivern','kayn','smolder','varus','ezreal','kaisa','akshan'],
+  quinn: ['darius','garen','renekton','sett','mordekaiser','volibear','trundle','urgot','singed','illaoi','zaahen','fiora','gwen','aatrox','udyr','warwick','tahmkench','kassadin','sylas','talon','qiyana','olaf'],
+  rakan: ['lux','xerath','brand','velkoz','senna','soraka','sona','yuumi','zyra','seraphine','karma','nami','hwei','mel','veigar','ashe','missfortune','twitch','heimerdinger','teemo','nidalee','zilean','bard','fiddlesticks'],
+  rammus: ['masteryi','belveth','viego','kindred','graves','briar','xinzhao','warwick','trundle','nocturne','khazix','rengar','shaco','hecarim','reksai','wukong','vi','jarvaniv','talon','qiyana','zed','naafiri','jax','tryndamere','yasuo','yone'],
+  reksai: ['karthus','evelynn','kayn','lillia','nidalee','fiddlesticks','shyvana','ivern','khazix','rengar','shaco','masteryi','viego','belveth','ekko','diana','brand','zyra','morgana','sylas','talon','qiyana','zed','naafiri','jayce','gnar','kennen','teemo','quinn'],
+  rell: ['soraka','sona','yuumi','senna','lux','velkoz','xerath','brand','zyra','karma','seraphine','nami','hwei','mel','veigar','ashe','missfortune','twitch','heimerdinger','teemo','nidalee','zilean','bard','fiddlesticks','tahmkench','sett','shen'],
+  renata: ['alistar','nautilus','leona','rell','rakan','pyke','blitzcrank','thresh','amumu','zac','maokai','pantheon','elise','jarvaniv','sejuani','sett','malphite','sion','neeko','sylas','annie','samira','nilah','draven','kalista','tristana','masteryi','viego','belveth'],
+  renekton: ['yasuo','yone','riven','irelia','camille','jax','ambessa','akali','fiora','tryndamere','kled','kayle','gangplank','wukong','zaahen','zed','katarina','fizz','qiyana','talon','naafiri','sylas','ekko','diana','kassadin','locke','akshan'],
+  rengar: ['karthus','evelynn','lillia','nidalee','shyvana','ivern','kayn','masteryi','viego','ekko','diana','kindred','brand','zyra','morgana','taliyah','sylas','shaco','talon','qiyana','zed','naafiri','jayce','gnar','kennen','teemo','quinn','vayne','kayle','gangplank'],
+  riven: ['gangplank','kayle','gnar','jayce','kennen','teemo','quinn','vayne','varus','smolder','yorick','nasus','aatrox','fiora','camille','yasuo','yone','vladimir','ryze','aurora','akshan','heimerdinger','gwen'],
+  rumble: ['ksante','malphite','gnar','renekton','jax','ornn','shen','sion','chogath','maokai','poppy','sejuani','skarner','zac','tahmkench','nautilus','gwen','teemo','gangplank','mordekaiser','amumu','rammus','nunu','ivern','lillia','akali','katarina','fizz','sylas','zed'],
+  ryze: ['vladimir','kassadin','galio','malzahar','lissandra','vex','annie','swain','pantheon','sett','renekton','chogath','gragas','malphite','kayle','karma','lulu','darius','garen','mordekaiser','illaoi','volibear','trundle','urgot','singed','nasus','sion','ornn','drmundo','tahmkench'],
+  samira: ['ezreal','jinx','jhin','ashe','kogmaw','smolder','sivir','aphelios','twitch','yunara','ziggs','lux','xerath','velkoz','brand','seraphine','mel','aurelionsol','veigar','yasuo','senna'],
+  sejuani: ['leesin','khazix','rengar','talon','ekko','diana','qiyana','zed','naafiri','shaco','elise','hecarim','nocturne','wukong','irelia','riven','camille','jayce','gnar','soraka','sona','yuumi','senna','lux','velkoz','xerath','seraphine','hwei','ashe'],
+  senna: ['braum','tahmkench','taric','alistar','renata','thresh','poppy','galio','shen','gragas','malphite','sett','janna','lulu','milio','soraka','sona','yuumi','nami','morgana','vayne','kaisa','kogmaw','smolder','aphelios','yunara'],
+  seraphine: ['braum','tahmkench','taric','alistar','renata','thresh','poppy','galio','shen','gragas','sion','malphite','sett','janna','lulu','milio','soraka','sona','yuumi','nami','morgana','karma','vayne','aphelios','kogmaw','smolder','twitch','yunara','jhin','missfortune','ashe','nilah'],
+  sett: ['irelia','yasuo','yone','riven','camille','wukong','nasus','sion','chogath','ornn','maokai','shen','tahmkench','nautilus','poppy','sejuani','skarner','renekton','zaahen','zed','talon','qiyana','naafiri','katarina','fizz','ekko','diana','sylas','leona','blitzcrank','pyke','rakan'],
+  shaco: ['karthus','evelynn','lillia','nidalee','shyvana','ivern','kayn','masteryi','viego','brand','zyra','morgana','taliyah','sylas','kindred','leona','nautilus','blitzcrank','pyke','alistar','rell','rakan','thresh','zac','pantheon'],
+  shen: ['camille','jax','renekton','irelia','tryndamere','riven','fiora','yasuo','yone','wukong','ambessa','kled','pantheon','zaahen','nocturne','leesin','vi','jarvaniv','xinzhao','masteryi','viego','leona','nautilus','blitzcrank','pyke','rakan'],
+  shyvana: ['amumu','sejuani','maokai','zac','skarner','rammus','ivern','udyr','poppy','gragas','morgana','zyra','brand','lillia','ornn','sion','chogath','malphite','shen','tahmkench'],
+  singed: ['jax','irelia','fiora','tryndamere','riven','renekton','camille','kled','shen','malphite','ornn','sion','maokai','poppy','nautilus','tahmkench','wukong'],
+  sion: ['malphite','shen','ornn','maokai','poppy','tahmkench','nautilus','teemo','quinn','jayce','kennen','akshan','varus','lux','xerath','velkoz','ziggs','karma','sona','soraka','yuumi','senna'],
+  sivir: ['caitlyn','varus','ezreal','jhin','ashe','ziggs','lux','xerath','velkoz','brand','hwei','seraphine','syndra','viktor','karthus','swain','veigar','mel','heimerdinger','neeko','morgana','taliyah','senna','twistedfate'],
+  skarner: ['leesin','vi','jarvaniv','xinzhao','wukong','khazix','rengar','talon','qiyana','zed','naafiri','ekko','diana','hecarim','nocturne','shaco','elise','reksai','irelia','riven','camille','ambessa','yasuo','yone','kled'],
+  smolder: ['sivir','vayne','zeri','xayah','swain','aurelionsol','veigar','ornn','sion','chogath','drmundo','maokai','shen','tahmkench','galio','malzahar'],
+  sona: ['braum','tahmkench','taric','renata','poppy','galio','shen','gragas','janna','lulu','milio','soraka','yuumi','karma','morgana','zilean'],
+  soraka: ['braum','tahmkench','taric','renata','poppy','galio','shen','gragas','janna','lulu','milio','yuumi','karma','morgana','zilean','brand','zyra','velkoz','xerath','hwei','mel','heimerdinger','teemo','ashe','missfortune'],
+  swain: ['braum','tahmkench','taric','alistar','renata','thresh','poppy','galio','shen','gragas','sion','malphite','sett','leona','nautilus','rell','rakan','amumu','maokai','sejuani','zac','darius','garen','mordekaiser','illaoi','volibear','trundle','urgot','singed','nasus','vayne','kaisa','nilah','samira','yasuo'],
+  sylas: ['malphite','azir','twistedfate','ahri','neeko','syndra','lux','xerath','velkoz','ziggs','veigar','viktor','aurelionsol','mel','seraphine','brand','swain','ornn','sion','maokai','shen','gnar','amumu','sejuani','zac','ivern','karthus','lillia','fiddlesticks','soraka','sona','yuumi','senna','nami','milio','ashe'],
+  syndra: ['azir','orianna','viktor','hwei','veigar','ryze','corki','anivia','aurelionsol','twistedfate','taliyah','vladimir','swain','malzahar','lissandra','vex','annie','karma','lulu','seraphine','pantheon','sett','renekton','chogath','gragas','heimerdinger','vayne','kaisa','jinx','aphelios','kogmaw','smolder','twitch','yunara','jhin','missfortune','ashe','cassiopeia','rumble','graves'],
+  tahmkench: ['blitzcrank','thresh','nautilus','pyke','leona','alistar','rakan','amumu','zac','maokai','pantheon','elise','jarvaniv','sejuani','malphite','neeko','sylas','annie','irelia','riven','camille','renekton','jax','yasuo','yone','kled','wukong','tryndamere','ambessa','aatrox','zed','talon','qiyana','katarina','fizz'],
+  taliyah: ['akali','sylas','ahri','yasuo','yone','leblanc','aurora','katarina','fizz','zed','qiyana','talon','naafiri','locke','irelia','ekko','diana','tristana','lucian','kaisa','zeri','leesin','vi','jarvaniv','xinzhao','reksai','kindred','kayn','wukong','belveth','zac','hecarim','elise','kalista','samira','nilah','olaf'],
+  talon: ['veigar','xerath','lux','velkoz','ziggs','hwei','viktor','syndra','azir','orianna','aurelionsol','anivia','twistedfate','zoe','mel','brand','seraphine','kassadin','karthus','evelynn','lillia','nidalee','shyvana','ivern','kayn','smolder','varus','ezreal','kaisa','akshan'],
+  taric: ['leona','nautilus','blitzcrank','pyke','alistar','rell','rakan','thresh','amumu','zac','maokai','pantheon','elise','jarvaniv','sejuani','sett','malphite','sion','neeko','sylas','annie'],
+  teemo: ['vayne','garen','darius','sett','mordekaiser','illaoi','volibear','trundle','urgot','singed','tryndamere','masteryi','belveth','viego','warwick','udyr','xinzhao','briar','jax','quinn','twitch','ashe','braum','tahmkench','taric'],
+  thresh: ['leona','rakan','alistar','nautilus','pyke','rell','amumu','zac','maokai','pantheon','elise','jarvaniv','sejuani','sett','malphite','sion','neeko','sylas','annie','soraka','sona','yuumi','velkoz','xerath','brand','hwei','ashe','missfortune','twitch'],
+  tristana: ['jinx','kogmaw','smolder','ezreal','jhin','vayne','kaisa','sivir','aphelios','zeri','twitch','yunara','ziggs','seraphine','hwei','lux','xerath','velkoz','brand','syndra','viktor','karthus','swain','veigar','aurelionsol','mel','heimerdinger','neeko','morgana','senna','twistedfate','corki','orianna','azir','anivia','kassadin','vladimir'],
+  trundle: ['ornn','sion','chogath','drmundo','malphite','maokai','sejuani','skarner','zac','tahmkench','nautilus','poppy','amumu','nunu','udyr','volibear','sett','darius','mordekaiser','ksante','shen','vi','jarvaniv','xinzhao','warwick','hecarim','gwen','olaf'],
+  tryndamere: ['yorick','kayle','gangplank','jayce','gnar','quinn','vayne','varus','smolder','vladimir','ryze','aurora','akshan','mordekaiser','gwen','aatrox','illaoi','drmundo','sion','chogath','zaahen'],
+  twistedfate: ['galio','veigar','ryze','malzahar','viktor','swain','karma','lulu','seraphine','zilean','kayle','ornn','sion','chogath','maokai','shen','darius','garen','sett','mordekaiser','vayne','kogmaw','smolder','yunara'],
+  twitch: ['vayne','sivir','smolder','ezreal','lux','xerath','velkoz','brand','veigar','mel','braum','tahmkench','taric','renata','soraka','sona','yuumi','senna'],
+  udyr: ['evelynn','nidalee','fiddlesticks','morgana','sylas','taliyah','leesin','elise','reksai','khazix','rengar','shaco','ekko','diana','talon','qiyana','zed','naafiri','hecarim','nocturne','vi','jarvaniv','xinzhao','wukong','viego','briar','irelia','riven','camille','renekton','jax','yasuo','yone'],
+  urgot: ['irelia','riven','yasuo','yone','fiora','camille','renekton','jax','ambessa','kled','wukong','tryndamere','akali','sylas','garen','darius','sett','zaahen','shen','ornn','sion'],
+  varus: ['kaisa','vayne','jinx','aphelios','zeri','xayah','kogmaw','smolder','twitch','yunara','nilah','samira','missfortune','swain','karthus','aurelionsol','veigar','cassiopeia','taliyah','heimerdinger','syndra','viktor','brand','neeko','twistedfate','darius','garen','sett','mordekaiser','illaoi','volibear','trundle','urgot','singed','nasus','galio','malzahar','lissandra','vex'],
+  vayne: ['drmundo','chogath','sion','garen','darius','ornn','sett','mordekaiser','illaoi','volibear','trundle','urgot','singed','nasus','maokai','sejuani','skarner','zac','tahmkench','nautilus','zaahen','kaisa','zeri','sivir','ezreal','samira','yasuo','mel','olaf'],
+  veigar: ['galio','malzahar','lissandra','vex','annie','swain','karma','lulu','seraphine','zilean','morgana','sett','renekton','chogath','gragas','malphite','kayle','vayne','braum','tahmkench','taric','alistar','renata','poppy','shen'],
+  velkoz: ['braum','tahmkench','taric','renata','poppy','galio','shen','gragas','malphite','sett','ornn','chogath','drmundo','skarner','morgana','janna','lulu','milio','nami','karma','vayne','jinx','aphelios','kogmaw','smolder','jhin','missfortune','ashe','nilah','cassiopeia'],
+  vex: ['ahri','yasuo','yone','akali','leblanc','irelia','katarina','sylas','zed','fizz','qiyana','talon','naafiri','locke','ekko','diana','aurora','tristana','lucian','kaisa','zeri','viego','nocturne'],
+  vi: ['viego','nidalee','ekko','lillia','karthus','evelynn','kayn','fiddlesticks','shyvana','brand','zyra','morgana','khazix','rengar','shaco','masteryi','belveth','talon','qiyana','zed','naafiri','hecarim','sylas','jayce','gnar','kennen','quinn','teemo','rumble'],
+  viego: ['sejuani','kayn','nunu','ivern','karthus','lillia','shyvana','zac','maokai','brand','zyra','morgana','taliyah','nidalee','ekko','diana','sylas','lux','xerath','velkoz','ziggs','veigar','hwei','viktor','azir','orianna','aurelionsol'],
+  viktor: ['galio','malzahar','lissandra','vex','annie','ryze','vladimir','swain','karma','lulu','seraphine','zilean','pantheon','sett','renekton','chogath','gragas','malphite','kayle','heimerdinger','vayne','kaisa','jinx','aphelios','kogmaw','smolder','twitch','yunara','jhin','missfortune','ashe','nilah','samira','cassiopeia','rumble','graves'],
+  vladimir: ['lissandra','vex','annie','swain','karma','lulu','seraphine','zilean','chogath','malphite','ornn','sion','drmundo','maokai','shen','tahmkench','darius','garen','sett','mordekaiser','illaoi','volibear','trundle','urgot','singed','nasus'],
+  volibear: ['irelia','yasuo','yone','riven','camille','renekton','kled','wukong','tryndamere','ambessa','aatrox','darius','garen','sett','shen','ornn','sion','maokai','poppy','leesin','xinzhao','vi','jarvaniv','hecarim','nocturne','ekko','diana','viego','khazix','rengar','briar','rumble'],
+  warwick: ['karthus','evelynn','kayn','nidalee','fiddlesticks','shyvana','morgana','sylas','taliyah','leesin','elise','reksai','khazix','rengar','shaco','ekko','diana','talon','qiyana','zed','naafiri','hecarim','nocturne','masteryi','viego','belveth','briar','vi','jarvaniv','xinzhao','wukong','irelia','riven','camille','renekton','yasuo','yone','darius','garen','sett','mordekaiser','aatrox','gwen'],
+  wukong: ['viego','leesin','khazix','graves','jarvaniv','nidalee','karthus','evelynn','kayn','lillia','shyvana','brand','zyra','morgana','talon','qiyana','zed','naafiri','kindred','masteryi','belveth','briar','jayce','gnar','kennen','teemo','quinn','vayne','kayle','gangplank','camille','fiora','irelia','riven','aatrox'],
+  xayah: ['kaisa','samira','nilah','tristana','lucian','draven','kalista','vayne','zeri','yunara','yasuo','swain','karthus','veigar','neeko'],
+  xerath: ['galio','malzahar','lissandra','vex','annie','ryze','vladimir','swain','syndra','orianna','viktor','azir','anivia','aurelionsol','twistedfate','taliyah','corki','karma','lulu','seraphine','heimerdinger','sett','chogath','gragas','vayne','jinx','aphelios','kogmaw','smolder','jhin','missfortune','ashe','nilah','braum','tahmkench','taric','renata','poppy','shen','malphite','cassiopeia','rumble','graves'],
+  xinzhao: ['karthus','nidalee','lillia','khazix','evelynn','viego','kayn','fiddlesticks','shyvana','brand','zyra','morgana','sylas','ekko','diana','talon','qiyana','zed','naafiri','shaco','elise','reksai','rengar','kindred','masteryi','belveth','briar','hecarim','nocturne','gwen','rumble'],
+  yasuo: ['lux','xerath','velkoz','ziggs','veigar','hwei','viktor','syndra','azir','orianna','aurelionsol','twistedfate','zoe','mel','brand','seraphine','ahri','aurora','ezreal','caitlyn','jinx','missfortune','ashe','varus','jhin','aphelios','kogmaw','smolder','twitch','yunara','jayce','gnar','kennen','teemo','quinn','kayle','gangplank','heimerdinger','akshan'],
+  yone: ['azir','veigar','xerath','ziggs','hwei','orianna','viktor','lux','velkoz','syndra','aurelionsol','twistedfate','zoe','mel','brand','seraphine','ahri','aurora','kayle','gangplank','jayce','gnar','kennen','teemo','quinn','vayne','varus','smolder','vladimir','ryze','heimerdinger','sion','drmundo','akshan'],
+  yorick: ['darius','garen','sett','mordekaiser','illaoi','ornn','sion','chogath','drmundo','malphite','maokai','shen','tahmkench','sejuani','skarner','poppy','teemo','jayce','kennen','quinn','vayne','heimerdinger','vladimir','ryze','rumble'],
+  yunara: ['vayne','sivir','smolder','twitch','zeri','ezreal','swain','aurelionsol','veigar','lux','xerath','velkoz','brand','morgana'],
+  yuumi: ['braum','tahmkench','taric','renata','poppy','galio','shen','gragas','janna','lulu','milio','karma','morgana','zilean','brand','zyra','velkoz','xerath','hwei','ashe','missfortune'],
+  zaahen: ['sion','ornn','chogath','drmundo','maokai','tahmkench','sejuani','skarner','nasus','kayle','gangplank','vladimir','ryze','aatrox','mordekaiser','kled','yorick'],
+  zac: ['leesin','khazix','rengar','talon','qiyana','zed','naafiri','ekko','diana','hecarim','nocturne','wukong','vi','jarvaniv','xinzhao','jayce','gnar','kennen','quinn','teemo','soraka','sona','yuumi','senna','lux','velkoz','xerath','seraphine','hwei','ashe','missfortune','twitch'],
+  zed: ['veigar','xerath','lux','syndra','ziggs','hwei','azir','velkoz','orianna','viktor','aurelionsol','anivia','twistedfate','zoe','mel','brand','seraphine','kassadin','karthus','evelynn','lillia','nidalee','shyvana','ivern','kayn','smolder','varus','ezreal','kaisa','zeri','akshan'],
+  zeri: ['sivir','twitch','ezreal','ziggs','lux','xerath','velkoz','brand','seraphine','karthus','aurelionsol','veigar','mel','syndra','viktor','galio','malzahar','lissandra'],
+  ziggs: ['galio','malzahar','lissandra','vex','annie','swain','ryze','vladimir','syndra','orianna','viktor','azir','anivia','aurelionsol','twistedfate','karma','lulu','seraphine','heimerdinger','vayne','jinx','aphelios','kogmaw','smolder','twitch','yunara','jhin','missfortune','ashe','nilah','caitlyn','varus','cassiopeia'],
+  zilean: ['braum','tahmkench','taric','alistar','renata','poppy','galio','shen','gragas','sion','malphite','sett','amumu','zac','maokai','sejuani','zed','talon','qiyana','naafiri','katarina','fizz','akali','leblanc','darius','garen','mordekaiser','illaoi','volibear','trundle','urgot','singed','nasus'],
+  zoe: ['galio','malzahar','lissandra','vex','annie','syndra','orianna','viktor','azir','anivia','aurelionsol','twistedfate','ryze','swain','xerath','lux','velkoz','ziggs','hwei','karma','lulu','seraphine','heimerdinger'],
+  zyra: ['amumu','sejuani','maokai','zac','skarner','rammus','ivern','udyr','volibear','trundle','warwick','poppy','gragas','braum','tahmkench','taric','alistar','renata','thresh','shen','galio','sion','malphite','sett','graves']
 };
 
 const CHAMP_SYNERGY_PAIRS = [
@@ -15728,6 +15854,26 @@ const CHAMP_SYNERGY_PAIRS = [
   { pair: ['jhin','morgana'], bonus: 2.8, label: 'Trói Đôi + Bắn Tỉa' },
   { pair: ['nilah','taric'], bonus: 3.4, label: 'Bất Tử Lao Vào' },
   { pair: ['nilah','soraka'], bonus: 3.0, label: 'Hồi Máu Vô Hạn' },
+  { pair: ['yunara','lulu'], bonus: 3.2, label: 'Tốc Đánh + Bảo Kê Đỉnh' },
+  { pair: ['yunara','milio'], bonus: 3.0, label: 'Tầm Bắn + Tăng Tốc' },
+  { pair: ['yunara','thresh'], bonus: 2.9, label: 'Lồng Đèn Giữ Nhịp' },
+  // Bot Mage (APC) + Support & Flex Synergies
+  { pair: ['seraphine','sona'], bonus: 3.4, label: 'Song Ca Hồi Máu + Mê Hoặc' },
+  { pair: ['seraphine','senna'], bonus: 3.2, label: 'Cấu Rỉa & Ép Trụ Đôi' },
+  { pair: ['seraphine','lux'], bonus: 3.0, label: 'Chuỗi Trói + Tia Sáng' },
+  { pair: ['ziggs','leona'], bonus: 3.1, label: 'Khóa Cứng + Bom Nổ Trụ' },
+  { pair: ['ziggs','nautilus'], bonus: 3.0, label: 'Móc Neo + Đập Trụ Siêu Tốc' },
+  { pair: ['ziggs','veigar'], bonus: 3.1, label: 'Lồng Quỷ + Rải Bom' },
+  { pair: ['swain','pyke'], bonus: 3.3, label: 'Kéo Đôi + Hút Máu Đè Bot' },
+  { pair: ['swain','nautilus'], bonus: 3.2, label: 'Chuỗi Kéo Khống Chế Đẫm Máu' },
+  { pair: ['swain','leona'], bonus: 3.1, label: 'Trói Cứng + Quạ Quỷ' },
+  { pair: ['karthus','senna'], bonus: 3.3, label: 'Khúc Cầu Hồn + Hắc Ám Toàn Đồ' },
+  { pair: ['karthus','nautilus'], bonus: 3.1, label: 'Giữ Chân + Đập Bom Q' },
+  { pair: ['hwei','nautilus'], bonus: 3.0, label: 'Khóa Mục Tiêu + Bút Pháp' },
+  { pair: ['mel','leona'], bonus: 3.1, label: 'Khóa Cứng + Nhật Thực Kết Liễu' },
+  { pair: ['mel','nautilus'], bonus: 3.0, label: 'Móc Neo + Dồn Sát Thương Phản' },
+  { pair: ['yasuo','nautilus'], bonus: 3.2, label: 'Hất Tung Đôi Đường Dưới' },
+  { pair: ['heimerdinger','lux'], bonus: 3.0, label: 'Ụ Súng Ép Trụ + Trói Khóa' },
   { pair: ['orianna','nocturne'], bonus: 3.5, label: 'Tắt Đèn + Xoáy Cầu' },
   { pair: ['orianna','jarvaniv'], bonus: 3.4, label: 'Đại Địa Chấn + Sóng Âm' },
   { pair: ['orianna','vi'], bonus: 3.2, label: 'Tả Xung + Xoáy Cầu' },
@@ -15737,6 +15883,7 @@ const CHAMP_SYNERGY_PAIRS = [
   { pair: ['galio','vi'], bonus: 3.2, label: 'Khóa Cứng + Đáp R' },
   { pair: ['galio','nocturne'], bonus: 3.3, label: 'Tắt Đèn + Bay Bảo Kê' },
   { pair: ['galio','camille'], bonus: 3.4, label: 'Tối Hậu Thư + Giáng Thế' },
+  { pair: ['galio','zaahen'], bonus: 3.1, label: 'Darkin Lao Vào + Giáng Thế' },
   { pair: ['yasuo','diana'], bonus: 3.6, label: 'Trăng Mờ + Trăn Trối' },
   { pair: ['yasuo','gragas'], bonus: 3.2, label: 'Thùng Rượu + Trăn Trối' },
   { pair: ['yasuo','alistar'], bonus: 3.1, label: 'Nghiền Nát + Trăn Trối' },
@@ -15753,7 +15900,8 @@ const CHAMP_SYNERGY_PAIRS = [
   { pair: ['renata','azir'], bonus: 3.0, label: 'Phân Chia + Thâu Tóm' },
   { pair: ['sejuani','jax'], bonus: 2.9, label: 'Nội Tại Băng Giá Cận Chiến' },
   { pair: ['sejuani','irelia'], bonus: 2.9, label: 'Nội Tại Băng Giá Cận Chiến' },
-  { pair: ['sejuani','renekton'], bonus: 2.8, label: 'Choáng Chuỗi Đè Top' }
+  { pair: ['sejuani','renekton'], bonus: 2.8, label: 'Choáng Chuỗi Đè Top' },
+  { pair: ['sejuani','zaahen'], bonus: 2.9, label: 'Băng Giá + Đấu Sĩ Darkin' }
 ];
 
 // Unique Champion Active/Signature Mechanics (Global Roam/TP, Long-Range Vision Check, Global/Long-Range Snipe)
@@ -16296,12 +16444,19 @@ function calcDraftAnalysis(blueTeam, redTeam, draft) {
     mid   += cBon.midMod;
     late  += cBon.lateMod;
 
-    // Comp synergy & counter triangle
-    const myComp = getDominantComp(picks);
-    const oppComp = getDominantComp(oppPicks);
-    let compMod = myComp.count >= 3 ? 2.4 : myComp.count === 2 ? 1.0 : 0;
+    // Comp synergy & counter triangle (supports coach-selected compPlan for Blue!)
+    const myComp = isBlue ? getEffectiveTeamComp(picks, draft?.compPlan) : getEffectiveTeamComp(oppPicks ? picks : picks, 'auto');
+    const oppComp = isBlue ? getEffectiveTeamComp(oppPicks, 'auto') : getEffectiveTeamComp(oppPicks, draft?.compPlan);
+    let compMod = 0;
+    if (myComp.isManual) {
+      compMod = myComp.count >= 4 ? 2.8 : myComp.count === 3 ? 1.6 : myComp.count === 2 ? 0.4 : (myComp.pickedCount >= 4 ? -1.8 : 0);
+    } else {
+      compMod = myComp.count >= 3 ? 2.4 : myComp.count === 2 ? 1.0 : 0;
+    }
     let counterNote = '';
-    if (myComp.count >= 2 && oppComp.count >= 2 && COMP_COUNTERS[myComp.id] === oppComp.id) {
+    const myCompReady = myComp.isManual ? myComp.count >= 3 : myComp.count >= 2;
+    const oppCompReady = oppComp.isManual ? oppComp.count >= 3 : oppComp.count >= 2;
+    if (myCompReady && oppCompReady && COMP_COUNTERS[myComp.id] === oppComp.id) {
       compMod += 3.2 + (cBon.activePhils.some(x => x.id === 'meta_draft') ? 1.6 : 0);
       counterNote = `Khắc chế ${COMP_LABELS[oppComp.id]}`;
     }
@@ -16461,7 +16616,13 @@ function aiChoosePick(side) {
     } else if (pickedSoFar.length >= 2 && adCount === 0 && !isApChamp(c)) {
       sc += 2.6;
     }
-    if (myComp.count >= 1 && c.comp === myComp.id) sc += 5;
+    const manualPlan = (side === 'blue' && M?.draft?.compPlan && M.draft.compPlan !== 'auto') ? M.draft.compPlan : null;
+    if (manualPlan) {
+      if (champFitsComp(c, manualPlan, slot)) sc += (c.comp === manualPlan ? 10.5 : 8.0);
+      else sc -= 2.5;
+    } else if (myComp.count >= 1 && c.comp === myComp.id) {
+      sc += 5;
+    }
     if (oppComp.count >= 1 && COMP_COUNTERS[c.comp] === oppComp.id) sc += 6;
     // Mastery-weighted lane counter & duo synergy awareness for AI draft!
     if (oppPicks[slot]) {
@@ -16519,10 +16680,18 @@ function renderDraftChampGrid() {
   const isMyTurn = cur && cur.s === 'blue';
   const isBanAction = isMyTurn && cur.t === 'ban';
   const q = (d.search || '').trim().toLowerCase();
-  const list = BASE_CHAMPIONS.filter(c =>
-    (d.roleFilter === 'ALL' || champCanPlayRole(c, d.roleFilter)) &&
-    (!q || c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q))
-  );
+  const activeCompPlan = (d.compPlan && d.compPlan !== 'auto') ? d.compPlan : null;
+  const list = BASE_CHAMPIONS.filter(c => {
+    if (d.roleFilter !== 'ALL' && !champCanPlayRole(c, d.roleFilter)) return false;
+    if (q && !c.name.toLowerCase().includes(q) && !c.id.toLowerCase().includes(q)) return false;
+    if (activeCompPlan && d.onlyCompFit) {
+      const checkIdx = (d.targetRoleIdx >= 0 && !d.bluePicks[d.targetRoleIdx])
+        ? d.targetRoleIdx
+        : (d.roleFilter !== 'ALL' ? ROLES.indexOf(d.roleFilter) : -1);
+      if (!champFitsComp(c, activeCompPlan, checkIdx)) return false;
+    }
+    return true;
+  });
   const sortBy = d.sortBy || 'meta';
   const POOL_GRADE_VAL = { 'S+': 5, 'S': 4, 'A': 3, 'B': 2, 'C': 1 };
   const getCardEval = (c) => {
@@ -16536,7 +16705,8 @@ function renderDraftChampGrid() {
     const myP = M.blue.roster[rIdx];
     const mast = myP?.pool?.[c.id] || 'C';
     const mastPct = getMasteryPercent(myP, c, rIdx);
-    return { rIdx, evalRole, tier, myP, mast, mastPct };
+    const fitsPlan = activeCompPlan ? champFitsComp(c, activeCompPlan, rIdx) : false;
+    return { rIdx, evalRole, tier, myP, mast, mastPct, fitsPlan };
   };
   const evalCache = new Map();
   list.forEach(c => evalCache.set(c.id, getCardEval(c)));
@@ -16571,7 +16741,7 @@ function renderDraftChampGrid() {
     const blk = isChampBlocked(c.id);
     const isFear = M.fearlessLocked.includes(c.id);
     const roles = getChampRoles(c);
-    const { rIdx, evalRole, tier, myP, mast, mastPct } = evalCache.get(c.id);
+    const { rIdx, evalRole, tier, myP, mast, mastPct, fitsPlan } = evalCache.get(c.id);
     const oppP = M.red.roster[rIdx];
     const mastTag = mast === 'S+' || mast === 'S'
       ? `<span class="badge tier-${mast === 'S+' ? 'Sp' : 'S'}" style="font-size:9px;padding:1px 4px;">Tủ ${mast} ${mastPct}%</span>`
@@ -16589,6 +16759,7 @@ function renderDraftChampGrid() {
       `${c.name} (${evalRole !== 'ALL' ? `${evalRole}: Tier ${tier}` : `Meta ${tier}`})`,
       roles.length > 1 ? `Sức mạnh từng đường: ${formatChampRoleTiersText(c, G.patch)}` : '',
       isBotMageChamp(c) ? '🔮 Pháp Sư Đường Dưới (APC)' : '',
+      fitsPlan ? `★ Hợp giáo án ${COMP_LABELS[activeCompPlan]}` : '',
       `Thông thạo ${myP?.name || ROLES[rIdx]} (${ROLES[rIdx]}): ${mast} (${mastPct}%)`,
       traits.length ? `Tính chất: ${traits.join(', ')}` : '',
       mu && mu.label ? `Kèo đường vs ${oppC.name}: ${mu.label} (${mu.edge >= 0 ? '+' : ''}${mu.edge})` : '',
@@ -16597,12 +16768,13 @@ function renderDraftChampGrid() {
     const badgeHtml = badges.length
       ? `<div class="flex flex-wrap gap-1 justify-center" style="width:100%;margin-top:1px;">${badges.map(b => `<span class="draft-intel-badge is-${b.type}">${b.text}</span>`).join('')}</div>`
       : '';
-    const actionBorder = (!blk && isMyTurn) ? (isBanAction ? 'border-color:rgba(249,115,22,0.42);' : 'border-color:rgba(10,200,185,0.4);') : '';
+    const actionBorder = (!blk && isMyTurn) ? (isBanAction ? 'border-color:rgba(249,115,22,0.42);' : fitsPlan ? 'border-color:rgba(250,204,21,0.75);box-shadow:0 0 0 1px rgba(250,204,21,0.22);' : 'border-color:rgba(10,200,185,0.4);') : '';
     return `<button class="card draft-champ-btn flex-col items-center gap-1" style="cursor:${blk || !isMyTurn ? 'not-allowed' : 'pointer'};opacity:${blk ? 0.22 : (isMyTurn ? 1 : 0.62)};padding:6px;${actionBorder}" ${blk || !isMyTurn ? 'disabled' : ''} title="${escHtml(tipParts)}" onclick="pickOrBanChamp('${c.id}')">
       ${renderAsset('champions', c.id, c.name, c.color, 'asset-md')}
       <b style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${c.name}</b>
       <div class="flex items-center gap-1 flex-wrap justify-center">
         <span class="badge tier-${tier === 'S+' ? 'Sp' : tier}" style="font-size:9px;padding:1px 5px;">${roleLabel} • ${tier}</span>
+        ${fitsPlan ? '<span class="badge tier-Sp" style="font-size:8.5px;padding:1px 4px;">★ Hợp bài</span>' : ''}
         ${showApBotTag ? '<span class="badge tier-A" style="font-size:8.5px;padding:1px 4px;">🔮 AP Bot</span>' : ''}
         ${isFear ? '<span class="badge tier-D" style="font-size:9px;">🔒</span>' : mastTag}
       </div>
@@ -16821,15 +16993,32 @@ function renderDraftScreen() {
             }).join('')}
           </div>
         </div>
-        <div class="card mt-1">
-          <div class="text-gold" style="font-size:11px;font-weight:700;">Giáo Án Lên Đồ (Tác động thật vào trận):</div>
-          <select class="w-full mt-1" onchange="M.draft.buildPlan=this.value;renderDraftScreen()">
-            <option value="standard" ${d.buildPlan === 'standard' ? 'selected' : ''}>Meta Chuẩn (Cân bằng sát thương)</option>
-            <option value="early" ${d.buildPlan === 'early' ? 'selected' : ''}>Mạnh Sớm (Early Spike trước 15p)</option>
-            <option value="counter_tank" ${d.buildPlan === 'counter_tank' ? 'selected' : ''}>Khắc Chế Tank (Xuyên Giáp sớm)</option>
-            <option value="counter_burst" ${d.buildPlan === 'counter_burst' ? 'selected' : ''}>Khắc Chế Dồn ST (Zhonya/GA sớm)</option>
-            <option value="counter_heal" ${d.buildPlan === 'counter_heal' ? 'selected' : ''}>Khắc Chế Hồi Máu (Cắt Hồi Máu)</option>
-          </select>
+        <div class="card mt-1 flex-col gap-2">
+          <div>
+            <div class="flex items-center justify-between gap-1">
+              <div class="text-cyan" style="font-size:11px;font-weight:700;">🧭 Giáo Án Đội Hình (Tự chỉnh):</div>
+              ${d.compPlan && d.compPlan !== 'auto' ? `<span class="font-num ${analysis.blue.comp.count >= 3 ? 'text-green' : analysis.blue.comp.pickedCount >= 4 && analysis.blue.comp.count < 2 ? 'text-red' : 'text-gold'}" style="font-size:10px;font-weight:700;">Khớp ${analysis.blue.comp.count}/${Math.max(analysis.blue.comp.pickedCount, 5)}</span>` : ''}
+            </div>
+            <select class="w-full mt-1" onchange="M.draft.compPlan=this.value;if(this.value==='auto')M.draft.onlyCompFit=false;renderDraftScreen()">
+              <option value="auto" ${(d.compPlan || 'auto') === 'auto' ? 'selected' : ''}>🤖 Tự động theo 5 tướng đã chọn</option>
+              <option value="engage" ${d.compPlan === 'engage' ? 'selected' : ''}>⚔️ Giao Tranh Tổng 5v5 (Mở Combat)</option>
+              <option value="protect" ${d.compPlan === 'protect' ? 'selected' : ''}>🛡️ Dồn Cho Xạ Thủ (Bảo Kê ADC)</option>
+              <option value="poke" ${d.compPlan === 'poke' ? 'selected' : ''}>🏹 Cấu Rỉa Tầm Xa (Poke & Ép Trụ)</option>
+              <option value="split" ${d.compPlan === 'split' ? 'selected' : ''}>🔱 Đẩy Lẻ 1-3-1 (Áp Lực 2 Cánh)</option>
+              <option value="snowball" ${d.compPlan === 'snowball' ? 'selected' : ''}>🔥 Đè Đường Snowball (Ép Sớm)</option>
+            </select>
+            ${d.compPlan && d.compPlan !== 'auto' ? `<div class="text-muted" style="font-size:9.5px;margin-top:3px;line-height:1.3;">${d.compPlan === 'protect' ? 'Tự động ghim bảo kê ADC, dồn farm & Rừng hỗ trợ cánh Dưới khi vào trận.' : d.compPlan === 'engage' ? 'Tối ưu giao tranh tổng 5v5, gom chiêu cuối R & đánh mục tiêu lớn.' : d.compPlan === 'poke' ? 'Ưu tiên tầm nhìn & cấu rỉa máu từ xa trước khi ép trụ/mục tiêu.' : d.compPlan === 'split' ? 'Tăng tốc đẩy cánh & bọc hậu Dịch Chuyển 1-3-1.' : 'Tăng áp lực đi đường, giao tranh nhỏ & lăn cầu tuyết sớm trước phút 20.'}</div>` : ''}
+          </div>
+          <div style="border-top:1px solid rgba(148,163,184,0.14);padding-top:6px;">
+            <div class="text-gold" style="font-size:11px;font-weight:700;">Giáo Án Lên Đồ (Tác động thật vào trận):</div>
+            <select class="w-full mt-1" onchange="M.draft.buildPlan=this.value;renderDraftScreen()">
+              <option value="standard" ${d.buildPlan === 'standard' ? 'selected' : ''}>Meta Chuẩn (Cân bằng sát thương)</option>
+              <option value="early" ${d.buildPlan === 'early' ? 'selected' : ''}>Mạnh Sớm (Early Spike trước 15p)</option>
+              <option value="counter_tank" ${d.buildPlan === 'counter_tank' ? 'selected' : ''}>Khắc Chế Tank (Xuyên Giáp sớm)</option>
+              <option value="counter_burst" ${d.buildPlan === 'counter_burst' ? 'selected' : ''}>Khắc Chế Dồn ST (Zhonya/GA sớm)</option>
+              <option value="counter_heal" ${d.buildPlan === 'counter_heal' ? 'selected' : ''}>Khắc Chế Hồi Máu (Cắt Hồi Máu)</option>
+            </select>
+          </div>
         </div>
       </div>`;
 
@@ -16945,7 +17134,7 @@ function renderDraftScreen() {
     <div class="panel" style="padding:10px 14px;">
       <div class="grid grid-3" style="gap:10px;font-size:11.5px;">
         <div class="card flex items-center justify-between">
-          <div><span class="text-muted">Đội hình ${M.blue.short}:</span> <b class="${myDraftNameCls}">${COMP_LABELS[analysis.blue.comp.id]}</b> ${analysis.blue.counterNote ? `<span class="badge tier-S">${analysis.blue.counterNote}</span>` : ''}</div>
+          <div><span class="text-muted">Đội hình ${M.blue.short}:</span> <b class="${myDraftNameCls}">${COMP_LABELS[analysis.blue.comp.id]}</b> ${analysis.blue.comp.isManual ? `<span class="badge ${analysis.blue.comp.count >= 3 ? 'tier-S' : analysis.blue.comp.pickedCount >= 4 && analysis.blue.comp.count < 2 ? 'tier-D' : 'tier-A'}" style="font-size:9px;">Tự chọn ${analysis.blue.comp.count}/5</span>` : ''} ${analysis.blue.counterNote ? `<span class="badge tier-S">${analysis.blue.counterNote}</span>` : ''}</div>
           <span class="text-gold font-num">Tủ: ${analysis.blue.masteryScore >= 0 ? '+' : ''}${analysis.blue.masteryScore}</span>
         </div>
         <div class="card flex items-center justify-around text-center">
@@ -16975,7 +17164,7 @@ function renderDraftScreen() {
           <span class="text-gold" style="font-size:11px;font-weight:700;">${M.fearlessLocked.length ? `🔒 Fearless đã khóa: ${M.fearlessLocked.length} tướng` : `Bản vá ${G.patch.version} • ${G.patch.mapMeta.name}`}</span>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap gap-1">${['ALL', ...ROLES].map(r => `<button class="btn btn-sm ${d.roleFilter === r ? 'btn-cyan' : 'btn-ghost'}" onclick="M.draft.roleFilter='${r}';renderDraftScreen()">${r}</button>`).join('')}</div>
+          <div class="flex flex-wrap gap-1">${['ALL', ...ROLES].map(r => `<button class="btn btn-sm ${d.roleFilter === r ? 'btn-cyan' : 'btn-ghost'}" onclick="M.draft.roleFilter='${r}';renderDraftScreen()">${r}</button>`).join('')}${d.compPlan && d.compPlan !== 'auto' ? `<button class="btn btn-sm ${d.onlyCompFit ? 'btn-gold' : 'btn-ghost'}" onclick="M.draft.onlyCompFit=!M.draft.onlyCompFit;renderDraftScreen()" title="Chỉ hiện những tướng hợp với giáo án ${COMP_LABELS[d.compPlan]}">★ Hợp bài</button>` : ''}</div>
           <div class="flex flex-wrap items-center gap-1" title="Sắp xếp danh sách tướng">
             <span class="text-muted" style="font-size:10px;font-weight:700;">Xếp:</span>
             ${[
@@ -17216,10 +17405,11 @@ const RIVER_CAMP_SPOTS = {
 
 const WIN_COND_LABELS = {
   auto: 'Theo Đội Hình (Cân bằng)',
-  engage: '5v5 Tổng Lực',
+  engage: 'Giao Tranh Tổng 5v5',
+  protect: 'Dồn Cho Xạ Thủ (Bảo Kê)',
+  poke: 'Cấu Rỉa Tầm Xa',
   split: 'Đẩy Lẻ 1-3-1',
-  poke: 'Cấu Rỉa Kéo Máu',
-  protect: 'Bảo Kê Chủ Lực'
+  snowball: 'Đè Đường Snowball'
 };
 
 const SPELL_COOLDOWNS = {
@@ -17758,23 +17948,35 @@ function isPointVisibleToBlue(x, y, sources = null) {
   return false;
 }
 
-function evalWinCondFit(compId, winCond) {
+function evalWinCondFit(compId, winCond, picks = null) {
   if (!winCond || winCond === 'auto') return { status: 'neutral', mod: 0, label: 'Tự động (0)' };
   const matchMap = {
     engage: ['engage', 'snowball'],
     split: ['split'],
     poke: ['poke'],
-    protect: ['protect']
+    protect: ['protect'],
+    snowball: ['snowball', 'engage']
   };
   const goodComps = matchMap[winCond] || [];
-  if (goodComps.includes(compId)) return { status: 'match', mod: 3.4, label: 'Khớp đội hình (+3.4)' };
+  const fitCount = Array.isArray(picks) ? countCompFit(picks, winCond) : -1;
+  if (fitCount >= 4 || (fitCount < 0 && goodComps.includes(compId))) {
+    return { status: 'match', mod: 3.4, label: fitCount >= 0 ? `Chuẩn bài ${fitCount}/5 (+3.4)` : 'Khớp đội hình (+3.4)' };
+  }
+  if (fitCount === 3) {
+    return { status: 'match', mod: 2.0, label: `Khá hợp ${fitCount}/5 (+2.0)` };
+  }
+  if (fitCount === 2) {
+    return { status: 'suboptimal', mod: -1.2, label: `Tạm ổn ${fitCount}/5 (-1.2)` };
+  }
   const severeMismatch =
+    (fitCount >= 0 && fitCount <= 1) ||
     (winCond === 'engage' && (compId === 'poke' || compId === 'split')) ||
     (winCond === 'split' && (compId === 'protect' || compId === 'engage')) ||
     (winCond === 'protect' && compId === 'snowball') ||
-    (winCond === 'poke' && (compId === 'engage' || compId === 'snowball'));
-  if (severeMismatch) return { status: 'mismatch', mod: -5.2, label: '⚠️ LỆCH ĐỘI HÌNH (-5.2)' };
-  return { status: 'suboptimal', mod: -2.4, label: 'Chưa tối ưu (-2.4)' };
+    (winCond === 'poke' && (compId === 'engage' || compId === 'snowball')) ||
+    (winCond === 'snowball' && (compId === 'protect' || compId === 'poke'));
+  if (severeMismatch) return { status: 'mismatch', mod: -4.6, label: fitCount >= 0 ? `⚠️ LỆCH ĐỘI HÌNH ${fitCount}/5 (-4.6)` : '⚠️ LỆCH ĐỘI HÌNH (-4.6)' };
+  return { status: 'suboptimal', mod: -2.0, label: 'Chưa tối ưu (-2.0)' };
 }
 
 function getReadyUltsCount(side) {
@@ -17824,17 +18026,21 @@ function getStagePower(side) {
       else if ((compId === 'protect' || compId === 'poke') && min >= 14) tacticMod += 2.6;
       else tacticMod += min >= 20 ? 1.0 : -1.0;
     }
-    const wcFit = evalWinCondFit(compId, L.winCond);
+    const wcFit = evalWinCondFit(compId, L.winCond, M?.draft?.bluePicks);
     tacticMod += wcFit.mod;
-    if (L.winCond === 'protect' && min >= 20 && wcFit.status === 'match') tacticMod += 1.8;
-    if (L.winCond === 'poke' && visDiff >= 1 && wcFit.status === 'match') tacticMod += 1.5;
+    if (L.winCond === 'protect' && min >= 18 && wcFit.status === 'match') tacticMod += 2.0;
+    if (L.winCond === 'engage' && min >= 12 && wcFit.status === 'match') tacticMod += (myUlts >= 3 ? 1.8 : 1.0);
+    if (L.winCond === 'snowball' && wcFit.status === 'match') {
+      tacticMod += min < 18 ? 2.4 : min < 25 ? 0.8 : -1.4;
+    }
+    if (L.winCond === 'poke' && visDiff >= 1 && wcFit.status === 'match') tacticMod += 1.6;
     if (L.winCond === 'poke' && visDiff < 0) tacticMod -= 1.8;
     const hasRedJglWard = hasWardInZone('blue', 'invade');
     if (L.focusLane === 'invade' && L.roamLanes.length === 0 && !hasRedJglWard) tacticMod -= 2.4;
     if (L.roamLanes.length >= 3) tacticMod -= 3.5;
   } else {
     const redAutoWc = ['engage', 'snowball'].includes(compId) ? 'engage' : compId;
-    const redWcFit = evalWinCondFit(compId, redAutoWc);
+    const redWcFit = evalWinCondFit(compId, redAutoWc, M?.draft?.redPicks);
     tacticMod += Math.max(0, redWcFit.mod * 0.85) + (L.redAI?.counterBonus || 0);
   }
 
@@ -17928,12 +18134,12 @@ function startLiveRiftGame() {
     coachTab: 'quick', // 'quick' | 'micro'
     showAllTacCards: false,
     stance: 'balanced',
-    winCond: 'auto',
+    winCond: (M.draft.compPlan && M.draft.compPlan !== 'auto') ? M.draft.compPlan : 'auto',
     visionZone: 'lane_bush', // Đầu trận ưu tiên cắm mắt bụi lane chống bị gank!
-    focusLane: 'farm', // AUTO | top | mid | bot | invade | farm | camp_top_river | camp_bot_river
+    focusLane: M.draft.compPlan === 'protect' ? 'bot' : 'farm', // AUTO | top | mid | bot | invade | farm | camp_top_river | camp_bot_river
     riverCampUntil: 0,
     focusEnemyIdx: null, // Coach-pinned priority enemy target (0..4) for Burst/Hook/CC/Teamfight focus!
-    protectAllyIdx: null, // Coach-pinned priority ally to peel/shield (0..4)!
+    protectAllyIdx: M.draft.compPlan === 'protect' ? 3 : null, // Coach-pinned priority ally to peel/shield (0..4)!
     blueAntiHeal: false, // Active Counter-Item: Grievous Wounds (-45% enemy healing!)
     redAntiHeal: false,
     calmMentalCdUntil: 0, // Cooldown for Coach Calm-Tilt intervention
@@ -17952,7 +18158,7 @@ function startLiveRiftGame() {
     roamLanes: [], // subset of ['top', 'mid', 'bot'] — cross-map gank assist & TP ganks
     laneOrders: {
       TOP: { mode: 'farm', target: 'mid', prevMode: 'farm', expiresAt: 0 },
-      JGL: { mode: 'farm', target: 'mid', prevMode: 'farm', expiresAt: 0 },
+      JGL: { mode: M.draft.compPlan === 'protect' ? 'gank' : 'farm', target: M.draft.compPlan === 'protect' ? 'bot' : 'mid', prevMode: 'farm', expiresAt: 0 },
       MID: { mode: 'farm', target: 'bot', prevMode: 'farm', expiresAt: 0 },
       ADC: { mode: 'farm', target: 'mid', prevMode: 'farm', expiresAt: 0 },
       SUP: { mode: 'protect', target: 'mid', prevMode: 'protect', expiresAt: 0 }
@@ -18048,10 +18254,18 @@ function startLiveRiftGame() {
   ].forEach(id => AssetDB.getCanvasImg('map', id));
 
   renderLiveMatchShell();
+  updateControlButtons();
   SFX.play('gameStart');
   const sideLabel = M.playerMapSide === 'red' ? '🔴 Đội Đỏ' : '🔵 Đội Xanh';
   const orderLabel = (M.firstPickActor || 'blue') === 'blue' ? '⚡ Pick Trước' : '🛡️ Pick Sau';
   addLiveLog(`🏁 TRẬN ĐẤU BẮT ĐẦU! ${M.blue.name} (${sideLabel} • ${orderLabel} • ${COMP_LABELS[analysis.blue.comp.id]}) đối đầu ${M.red.name} (${COMP_LABELS[analysis.red.comp.id]})!`, '#C8AA6E');
+  if (M.draft.compPlan && M.draft.compPlan !== 'auto') {
+    const adcName = M.blue.roster[3]?.name || 'Xạ Thủ';
+    const planMsg = M.draft.compPlan === 'protect'
+      ? `🛡️ Giáo án Dồn Cho Xạ Thủ kích hoạt: Tự động ghim bảo kê ${adcName}, dồn farm cánh Dưới & Hỗ Trợ bám sát!`
+      : `🧭 Giáo án tự chọn kích hoạt: ${WIN_COND_LABELS[M.draft.compPlan]}!`;
+    addLiveLog(planMsg, '#22C55E');
+  }
   addLiveLog(`👁️ Tầm nhìn chân thực: Hỗ Trợ/Rừng phải trực tiếp di chuyển ra sông mới cắm được mắt! Dùng 🌊 Canh Sông Trên/Dưới để rình bắt lẻ người đi cắm mắt địch!`, '#38BDF8');
   updateLiveHudAndBoard();
   drawLiveRift();
@@ -18095,8 +18309,13 @@ function setLiveStance(st) {
 function setLiveWinCond(wc) {
   if (!M || !M.live) return;
   M.live.winCond = wc;
-  const fit = evalWinCondFit(M.live.analysis.blue.comp.id, wc);
-  toast(`Lối Đánh: ${WIN_COND_LABELS[wc]} — ${fit.label}`, fit.status === 'match' ? '#22C55E' : fit.status === 'mismatch' ? '#E84057' : '#C8AA6E');
+  if (wc === 'protect') {
+    if (M.live.protectAllyIdx === null || M.live.protectAllyIdx === undefined) M.live.protectAllyIdx = 3;
+    if (M.live.laneOrders?.SUP) M.live.laneOrders.SUP.mode = 'protect';
+  }
+  const fit = evalWinCondFit(M.live.analysis.blue.comp.id, wc, M?.draft?.bluePicks);
+  const extra = wc === 'protect' ? ' • Đã ghim bảo kê & dồn tài nguyên cho ADC!' : '';
+  toast(`Lối Đánh: ${WIN_COND_LABELS[wc]} — ${fit.label}${extra}`, fit.status === 'match' ? '#22C55E' : fit.status === 'mismatch' ? '#E84057' : '#C8AA6E');
   updateControlButtons();
 }
 
@@ -19822,7 +20041,7 @@ function updateControlButtons() {
     const b = $(`btnSt_${st}`);
     if (b) b.classList.toggle('btn-active-ctrl', L.stance === st);
   });
-  ['auto', 'engage', 'split', 'poke', 'protect'].forEach(wc => {
+  ['auto', 'engage', 'protect', 'poke', 'split', 'snowball'].forEach(wc => {
     const b = $(`btnWc_${wc}`);
     if (b) b.classList.toggle('btn-active-ctrl', L.winCond === wc);
   });
@@ -19907,7 +20126,7 @@ function updateControlButtons() {
   if (hint) {
     const notes = [];
     const compId = L.analysis.blue.comp.id;
-    const wcFit = evalWinCondFit(compId, L.winCond);
+    const wcFit = evalWinCondFit(compId, L.winCond, M?.draft?.bluePicks);
     if (L.winCond !== 'auto') {
       const col = wcFit.status === 'match' ? 'text-green' : 'text-red';
       notes.push(`<span class="${col}">🧭 ${WIN_COND_LABELS[L.winCond]}: <b>${wcFit.label}</b></span>`);
@@ -20235,10 +20454,11 @@ function renderLiveMatchShell() {
             <div class="coach-row">
               <span class="coach-row-lbl">Lối Đánh</span>
               <button id="btnWc_auto" class="btn btn-sm btn-ghost btn-active-ctrl" onclick="setLiveWinCond('auto')">🤖 Tự động</button>
-              <button id="btnWc_engage" class="btn btn-sm btn-ghost" onclick="setLiveWinCond('engage')">⚔️ 5v5</button>
-              <button id="btnWc_split" class="btn btn-sm btn-ghost" onclick="setLiveWinCond('split')">🔱 Đẩy Lẻ</button>
+              <button id="btnWc_engage" class="btn btn-sm btn-ghost" onclick="setLiveWinCond('engage')">⚔️ Giao Tranh 5v5</button>
+              <button id="btnWc_protect" class="btn btn-sm btn-ghost" onclick="setLiveWinCond('protect')">🛡️ Dồn Xạ Thủ</button>
               <button id="btnWc_poke" class="btn btn-sm btn-ghost" onclick="setLiveWinCond('poke')">🏹 Cấu Rỉa</button>
-              <button id="btnWc_protect" class="btn btn-sm btn-ghost" onclick="setLiveWinCond('protect')">🛡️ Bảo Kê</button>
+              <button id="btnWc_split" class="btn btn-sm btn-ghost" onclick="setLiveWinCond('split')">🔱 Đẩy Lẻ</button>
+              <button id="btnWc_snowball" class="btn btn-sm btn-ghost" onclick="setLiveWinCond('snowball')">🔥 Snowball</button>
             </div>
 
             <div class="coach-row">
@@ -21278,7 +21498,7 @@ function runRedAIAdaptation() {
   const min = L.sec / 60;
   const compId = L.analysis.blue.comp.id;
   const redCompId = L.analysis.red.comp.id;
-  const wcFit = evalWinCondFit(compId, L.winCond);
+  const wcFit = evalWinCondFit(compId, L.winCond, M?.draft?.bluePicks);
   const bWards = L.wards.filter(w => w.side === 'blue' && w.expiresAt > L.sec).length;
   const rWards = L.wards.filter(w => w.side === 'red' && w.expiresAt > L.sec).length;
 
@@ -21673,7 +21893,7 @@ function liveMatchTick() {
   const rBaseThreat = hasDestroyedInhib('red') || L.lanePush.mid > 0.76 || L.lanePush.top > 0.76 || L.lanePush.bot > 0.76;
   const bJglAlive = L.units.some(u => u.side === 'blue' && u.idx === 1 && u.alive);
   const invadeSupported = L.roamLanes.length > 0 || hasWardInZone('blue', 'invade');
-  const wcFit = evalWinCondFit(L.analysis.blue.comp.id, L.winCond);
+  const wcFit = evalWinCondFit(L.analysis.blue.comp.id, L.winCond, M?.draft?.bluePicks);
   const zNames = { lane_bush: 'Bụi Lane Chống Gank', dragon: 'Cánh Rồng', baron: 'Cánh Baron/Sâu', invade: 'Rừng Địch', defense: 'Rừng Nhà' };
 
   L.units.forEach(u => {
@@ -21714,7 +21934,9 @@ function liveMatchTick() {
       || (uOrder && ['gank', 'roam', 'tele', 'rotate'].includes(uOrder.mode))
     );
     const stanceFarmMod = (u.side === 'blue' && L.stance === 'safe') ? 1.12 : 1.0;
-    const protectCarryMod = (u.side === 'blue' && isAdc && L.winCond === 'protect' && wcFit.status === 'match') ? 1.12 : 1.0;
+    const protectCarryMod = (u.side === 'blue' && L.winCond === 'protect' && wcFit.status === 'match')
+      ? (isAdc ? 1.16 : (!isSup && !isJgl ? 0.97 : 1.0))
+      : 1.0;
     const supProtectAdcMod = (u.side === 'blue' && isAdc && L.laneOrders?.SUP?.mode === 'protect') ? 1.08 : 1.0;
     let laneOrderFarmMod = 1.0;
     if (uOrder && !isJgl) {
