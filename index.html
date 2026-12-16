@@ -116,6 +116,11 @@
     border-color: #5DF2E6; color: #050b14; font-weight: 700;
   }
   .btn-cyan:hover:not(:disabled) { box-shadow: 0 0 14px rgba(10,200,185,0.6); color: #050b14; }
+  .btn-gold {
+    background: linear-gradient(180deg, #EAB308 0%, #A16207 100%);
+    border-color: #FDE047; color: #050b14; font-weight: 700;
+  }
+  .btn-gold:hover:not(:disabled) { box-shadow: 0 0 12px rgba(234,179,8,0.55); color: #050b14; }
   .btn-red {
     background: linear-gradient(180deg, #E84057 0%, #991B2D 100%);
     border-color: #FF8A9A; color: #fff;
@@ -15355,6 +15360,7 @@ function initGameFirstSelection() {
     blueSpells: ['teleport', 'smite', 'teleport', 'barrier', 'ignite'],
     buildPlan: 'standard',
     roleFilter: 'ALL',
+    sortBy: 'meta',
     targetRoleIdx: -1,
     swapRoleIdx: -1,
     search: ''
@@ -15567,6 +15573,7 @@ function startNewGameDraft(skipFirstSelect = false) {
     blueSpells: ['teleport', 'smite', 'teleport', 'barrier', 'ignite'],
     buildPlan: 'standard',
     roleFilter: 'ALL',
+    sortBy: 'meta',
     targetRoleIdx: -1,
     swapRoleIdx: -1,
     search: ''
@@ -16516,23 +16523,9 @@ function renderDraftChampGrid() {
     (d.roleFilter === 'ALL' || champCanPlayRole(c, d.roleFilter)) &&
     (!q || c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q))
   );
-  if (d.roleFilter === 'ALL') {
-    list.sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
-  } else {
-    // Sắp xếp theo độ mạnh của tướng ở ĐÚNG lane đang lọc (tướng mạnh S+/S ở lane này lên trước, yếu B/C xuống sau!)
-    list.sort((a, b) =>
-      (TIER_RANK_VAL[getChampRoleTier(b, d.roleFilter, G.patch)] ?? 0) - (TIER_RANK_VAL[getChampRoleTier(a, d.roleFilter, G.patch)] ?? 0)
-      || (a.role === d.roleFilter ? 0 : 1) - (b.role === d.roleFilter ? 0 : 1)
-      || a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })
-    );
-  }
-  const countEl = $('draftChampCount');
-  if (countEl) countEl.textContent = `${list.length}/${BASE_CHAMPIONS.length} tướng${d.roleFilter === 'ALL' ? ' (A–Z)' : ` (${d.roleFilter})`}`;
-
-  grid.innerHTML = list.length ? list.map(c => {
-    const blk = isChampBlocked(c.id);
-    const isFear = M.fearlessLocked.includes(c.id);
-    const roles = getChampRoles(c);
+  const sortBy = d.sortBy || 'meta';
+  const POOL_GRADE_VAL = { 'S+': 5, 'S': 4, 'A': 3, 'B': 2, 'C': 1 };
+  const getCardEval = (c) => {
     const rIdx = (d.targetRoleIdx >= 0 && !d.bluePicks[d.targetRoleIdx])
       ? d.targetRoleIdx
       : (d.roleFilter !== 'ALL' && champCanPlayRole(c, d.roleFilter)
@@ -16541,14 +16534,50 @@ function renderDraftChampGrid() {
     const evalRole = d.roleFilter !== 'ALL' ? d.roleFilter : (d.targetRoleIdx >= 0 && !d.bluePicks[d.targetRoleIdx] ? ROLES[d.targetRoleIdx] : 'ALL');
     const tier = getChampRoleTier(c, evalRole, G.patch);
     const myP = M.blue.roster[rIdx];
-    const oppP = M.red.roster[rIdx];
-    const mast = myP?.pool[c.id] || 'C';
+    const mast = myP?.pool?.[c.id] || 'C';
     const mastPct = getMasteryPercent(myP, c, rIdx);
+    return { rIdx, evalRole, tier, myP, mast, mastPct };
+  };
+  const evalCache = new Map();
+  list.forEach(c => evalCache.set(c.id, getCardEval(c)));
+
+  if (sortBy === 'name') {
+    list.sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+  } else if (sortBy === 'mastery') {
+    list.sort((a, b) => {
+      const ea = evalCache.get(a.id), eb = evalCache.get(b.id);
+      return (eb.mastPct - ea.mastPct)
+        || ((POOL_GRADE_VAL[eb.mast] || 0) - (POOL_GRADE_VAL[ea.mast] || 0))
+        || ((TIER_RANK_VAL[eb.tier] ?? 0) - (TIER_RANK_VAL[ea.tier] ?? 0))
+        || a.name.localeCompare(b.name, 'en', { sensitivity: 'base' });
+    });
+  } else {
+    // 'meta': sắp xếp theo độ mạnh của tướng ở ĐÚNG lane đang lọc / đang chọn
+    list.sort((a, b) => {
+      const ea = evalCache.get(a.id), eb = evalCache.get(b.id);
+      const roleMatchA = ea.evalRole !== 'ALL' && a.role === ea.evalRole ? 0 : 1;
+      const roleMatchB = eb.evalRole !== 'ALL' && b.role === eb.evalRole ? 0 : 1;
+      return ((TIER_RANK_VAL[eb.tier] ?? 0) - (TIER_RANK_VAL[ea.tier] ?? 0))
+        || (roleMatchA - roleMatchB)
+        || (eb.mastPct - ea.mastPct)
+        || a.name.localeCompare(b.name, 'en', { sensitivity: 'base' });
+    });
+  }
+  const sortLabelMap = { name: 'A–Z', mastery: 'Thông thạo', meta: 'Meta' };
+  const countEl = $('draftChampCount');
+  if (countEl) countEl.textContent = `${list.length}/${BASE_CHAMPIONS.length} tướng${d.roleFilter !== 'ALL' ? ` (${d.roleFilter})` : ''} • ${sortLabelMap[sortBy] || 'Meta'}`;
+
+  grid.innerHTML = list.length ? list.map(c => {
+    const blk = isChampBlocked(c.id);
+    const isFear = M.fearlessLocked.includes(c.id);
+    const roles = getChampRoles(c);
+    const { rIdx, evalRole, tier, myP, mast, mastPct } = evalCache.get(c.id);
+    const oppP = M.red.roster[rIdx];
     const mastTag = mast === 'S+' || mast === 'S'
       ? `<span class="badge tier-${mast === 'S+' ? 'Sp' : 'S'}" style="font-size:9px;padding:1px 4px;">Tủ ${mast} ${mastPct}%</span>`
       : mast === 'A'
         ? `<span class="badge tier-A" style="font-size:9px;padding:1px 4px;">${mastPct}%</span>`
-        : '';
+        : (sortBy === 'mastery' ? `<span class="badge tier-B" style="font-size:9px;padding:1px 4px;">${mastPct}%</span>` : '');
     const badges = getChampDraftBadges(c, d.bluePicks, d.redPicks, rIdx).slice(0, 2);
     const traits = getChampTraits(c);
     const skills = CHAMP_SKILLS[c.id] || [];
@@ -16683,78 +16712,24 @@ function renderDraftScreen() {
   const myPanelActiveCls = isMyBanTurn ? 'draft-side-active-ban' : isBluePickTurn ? 'draft-side-active-my' : '';
   const oppPanelActiveCls = (isOppBanTurn || isOppPickTurn) ? 'draft-side-active-opp' : '';
 
-  $('matchOverlay').innerHTML = `
-  <div style="max-width:1460px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:8px;">
-    <div class="panel flex flex-wrap items-center justify-between gap-2" style="padding:10px 14px;">
-      <div>
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="badge tier-A">${M.meta.stage} • ${M.meta.format} ${M.meta.fearless ? '• 🔒 FULL FEARLESS' : '• TIÊU CHUẨN'}</span>
-          <span class="badge ${myMapIsRed ? 'tier-D' : 'tier-A'}">${mySideTag}</span>
-          <span class="badge tier-S">${myOrderTag}</span>
-          ${M.meta.msiByeBonus ? '<span class="badge tag-legend">✨ ĐẶC CÁCH MIỄN PLAY-IN MSI (+1.8 Đầu)</span>' : ''}
-        </div>
-        <h2 class="font-title text-gold-bright mt-1">${M.blue.name} (${M.blueSeries}) vs (${M.redSeries}) ${M.red.name} — Ván ${M.gameNum}</h2>
-        ${M.solo1v1 ? `<div class="mt-1" style="font-size:11px;color:${M.solo1v1.blueWon ? '#4ADE80' : '#F87171'};font-weight:600;">${M.solo1v1.text}</div>` : (M.gameSetup?.reason ? `<div class="text-muted mt-1" style="font-size:11px;">${M.gameSetup.reason}</div>` : (M.meta.ruleNote ? `<div class="text-muted mt-1" style="font-size:11px;">📜 ${M.meta.ruleNote}</div>` : ''))}
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <button id="btnDraftSoundToggle" class="btn btn-sm btn-ghost" onclick="SFX.toggleMute()" title="Bật / Tắt Âm Thanh">${SFX.isMuted() ? '🔇' : '🔊'}</button>
-        <span class="badge tier-S" title="Chuẩn thi đấu chuyên nghiệp: 5 lượt Cấm mỗi đội">🛡️ 5 Cấm Chuẩn Pro</span>
-        <button class="btn btn-sm" ${done ? 'disabled' : ''} onclick="autoDraft()">✨ Cấm/Chọn Nhanh AI</button>
-        <button class="btn btn-cyan" ${!done ? 'disabled' : ''} onclick="startLiveRiftGame()">▶ Vào Trận Ván ${M.gameNum}</button>
-      </div>
-    </div>
+  const myDraftPanelCls = myMapIsRed ? 'panel' : 'panel-cyan';
+  const myDraftPanelStyle = myMapIsRed ? 'border-color:rgba(232,64,87,0.55);' : '';
+  const myDraftNameCls = myMapIsRed ? 'text-red' : 'text-cyan';
+  const myDraftBanCol = myMapIsRed ? '#E84057' : '#0AC8B9';
 
-    <!-- Crystal-Clear 2-Color Turn Banner (BAN = Orange/Red vs PICK = Cyan/Emerald vs OPPONENT = Crimson/Purple) -->
-    <div class="draft-turn-banner ${bannerCls}">
-      <div>
-        <div style="font-size:16px;font-weight:900;">${turnTitle}</div>
-        <div style="font-size:11.5px;opacity:0.92;font-weight:600;margin-top:2px;">${turnSub}</div>
-      </div>
-      <div class="flex flex-wrap items-center gap-2" style="font-size:10.5px;">
-        <span class="draft-step-pill is-ban" style="opacity:1;">🚫 CAM/ĐỎ: Cấm Tướng</span>
-        <span class="draft-step-pill is-pick-my" style="opacity:1;">⚔️ XANH NGỌC: Bạn Chọn</span>
-        <span class="draft-step-pill is-pick-opp" style="opacity:1;">🎯 TÍM ĐỎ: Đối Thủ Chọn</span>
-      </div>
-    </div>
+  const oppDraftPanelCls = myMapIsRed ? 'panel-cyan' : 'panel';
+  const oppDraftPanelStyle = myMapIsRed ? '' : 'border-color:rgba(232,64,87,0.5);';
+  const oppDraftNameCls = myMapIsRed ? 'text-cyan' : 'text-red';
+  const oppDraftBanCol = myMapIsRed ? '#0AC8B9' : '#E84057';
 
-    <!-- Visual Step Timeline -->
-    <div class="draft-timeline-bar">
-      <span class="text-muted" style="font-size:10px;font-weight:800;margin-right:4px;">TIẾN TRÌNH (${Math.min(d.step + 1, d.seq.length)}/${d.seq.length}):</span>
-      ${timelineHtml}
-    </div>
-
-    <!-- Live Draft Matchup Analysis -->
-    <div class="panel" style="padding:10px 14px;">
-      <div class="grid grid-3" style="gap:10px;font-size:11.5px;">
-        <div class="card flex items-center justify-between">
-          <div><span class="text-muted">Đội hình ${M.blue.short}:</span> <b class="text-cyan">${COMP_LABELS[analysis.blue.comp.id]}</b> ${analysis.blue.counterNote ? `<span class="badge tier-S">${analysis.blue.counterNote}</span>` : ''}</div>
-          <span class="text-gold font-num">Tủ: ${analysis.blue.masteryScore >= 0 ? '+' : ''}${analysis.blue.masteryScore}</span>
-        </div>
-        <div class="card flex items-center justify-around text-center">
-          <div><div class="text-muted" style="font-size:10px;">ĐẦU TRẬN (0-14p)</div><b class="font-num ${analysis.blue.early >= analysis.red.early ? 'text-cyan' : 'text-red'}">${analysis.blue.early}</b> <span class="text-muted">vs</span> <b class="font-num">${analysis.red.early}</b></div>
-          <div><div class="text-muted" style="font-size:10px;">GIỮA TRẬN (14-26p)</div><b class="font-num ${analysis.blue.mid >= analysis.red.mid ? 'text-cyan' : 'text-red'}">${analysis.blue.mid}</b> <span class="text-muted">vs</span> <b class="font-num">${analysis.red.mid}</b></div>
-          <div><div class="text-muted" style="font-size:10px;">CUỐI TRẬN (26p+)</div><b class="font-num ${analysis.blue.late >= analysis.red.late ? 'text-cyan' : 'text-red'}">${analysis.blue.late}</b> <span class="text-muted">vs</span> <b class="font-num">${analysis.red.late}</b></div>
-        </div>
-        <div class="card flex items-center justify-between">
-          <div><span class="text-muted">Đội hình ${M.red.short}:</span> <b class="text-red">${COMP_LABELS[analysis.red.comp.id]}</b> ${analysis.red.counterNote ? `<span class="badge tier-D">${analysis.red.counterNote}</span>` : ''}</div>
-          <span class="text-muted font-num">Meta: ${analysis.red.metaScore >= 0 ? '+' : ''}${analysis.red.metaScore}</span>
-        </div>
-      </div>
-      <div class="flex flex-wrap items-center justify-between gap-2 mt-2" style="font-size:10.5px;border-top:1px solid rgba(148,163,184,0.14);padding-top:7px;">
-        <div class="flex flex-wrap items-center gap-1"><span class="text-cyan" style="font-weight:700;">🤝 ${escHtml(M.blue.short)}:</span> ${renderSynList(analysis.blue.champSynergies)}</div>
-        <div class="font-num"><span class="text-muted">⚔️ Kèo đi đường (tính Thông Thạo):</span> <b class="${edgeCls}">${edgeSum >= 0 ? '+' : ''}${edgeSum}</b></div>
-        <div class="flex flex-wrap items-center gap-1"><span class="text-red" style="font-weight:700;">🤝 ${escHtml(M.red.short)}:</span> ${renderSynList(analysis.red.champSynergies)}</div>
-      </div>
-    </div>
-
-    <div class="draft-layout-grid">
+  const mySidePanelHtml = `
       <!-- Own Team Side (with First Selection Side & Pick Order Tags) -->
-      <div class="panel-cyan flex-col gap-2 ${myPanelActiveCls}">
+      <div class="${myDraftPanelCls} flex-col gap-2 ${myPanelActiveCls}" style="${myDraftPanelStyle}">
         <div class="flex items-center justify-between gap-1">
-          <div class="flex items-center gap-2" style="min-width:0;">${renderAsset('teams', M.blue.id, M.blue.short, M.blue.color, 'asset-sm')}<div style="min-width:0;"><strong class="text-cyan" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;">${escHtml(M.blue.name)} (BẠN)</strong><span style="font-size:9.5px;font-weight:700;color:${myMapIsRed ? '#FDA4AF' : '#38BDF8'};">${mySideTag} • ${myOrderTag}</span></div></div>
+          <div class="flex items-center gap-2" style="min-width:0;">${renderAsset('teams', M.blue.id, M.blue.short, M.blue.color, 'asset-sm')}<div style="min-width:0;"><strong class="${myDraftNameCls}" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;">${escHtml(M.blue.name)} (BẠN)</strong><span style="font-size:9.5px;font-weight:700;color:${myMapIsRed ? '#FDA4AF' : '#38BDF8'};">${mySideTag} • ${myOrderTag}</span></div></div>
           <button class="btn btn-sm btn-ghost" style="font-size:10px;padding:2px 7px;white-space:nowrap;" onclick="openTeamScoutModal('${M.blue.id}')" title="Xem đầy đủ đội hình, chỉ số & toàn bộ bể tướng tủ của đội mình">🔍 Đội Mình</button>
         </div>
-        ${renderBanRow(d.blueBans, '#0AC8B9', isMyBanTurn)}
+        ${renderBanRow(d.blueBans, myDraftBanCol, isMyBanTurn)}
         ${ROLES.map((r, i) => {
           const p = M.blue.roster[i]; const c = d.bluePicks[i];
           const mast = c ? (p.pool[c.id] || 'C') : '';
@@ -16831,10 +16806,10 @@ function renderDraftScreen() {
         }).join('')}
         <div class="card mt-1" style="font-size:11px;">
           <div class="flex items-center justify-between">
-            <div class="text-cyan"><b>⭐ Bể Tướng Tủ ${escHtml(M.blue.short)}:</b></div>
+            <div class="${myDraftNameCls}"><b>⭐ Bể Tướng Tủ ${escHtml(M.blue.short)}:</b></div>
             <button class="btn btn-sm btn-ghost" style="font-size:9.5px;padding:1px 6px;" onclick="openTeamScoutModal('${M.blue.id}')">Xem đội mình →</button>
           </div>
-          <div class="text-muted mt-1">OVR: <b class="text-cyan">${calcTeamOvr(M.blue)}</b> • Hợp Meta: <b class="text-gold">${calcMetaFit(M.blue, G.patch)}%</b> • Synergy: <b>${M.blue.synergy}%</b></div>
+          <div class="text-muted mt-1">OVR: <b class="${myDraftNameCls}">${calcTeamOvr(M.blue)}</b> • Hợp Meta: <b class="text-gold">${calcMetaFit(M.blue, G.patch)}%</b> • Synergy: <b>${M.blue.synergy}%</b></div>
           <div class="flex flex-wrap gap-1 mt-1">
             ${getTeamPriorityBans(M.blue, 4).map(b => {
               const blocked = isChampBlocked(b.champ.id);
@@ -16856,31 +16831,16 @@ function renderDraftScreen() {
             <option value="counter_heal" ${d.buildPlan === 'counter_heal' ? 'selected' : ''}>Khắc Chế Hồi Máu (Cắt Hồi Máu)</option>
           </select>
         </div>
-      </div>
+      </div>`;
 
-      <!-- Champion Pool (Color-Coded Frame for BAN vs PICK vs OPPONENT TURN) -->
-      <div class="panel flex-col gap-2 ${poolModeCls}">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          ${poolHeaderTag}
-          <span class="text-gold" style="font-size:11px;font-weight:700;">${M.fearlessLocked.length ? `🔒 Fearless đã khóa: ${M.fearlessLocked.length} tướng` : `Bản vá ${G.patch.version} • ${G.patch.mapMeta.name}`}</span>
-        </div>
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap gap-1">${['ALL', ...ROLES].map(r => `<button class="btn btn-sm ${d.roleFilter === r ? 'btn-cyan' : 'btn-ghost'}" onclick="M.draft.roleFilter='${r}';renderDraftScreen()">${r}</button>`).join('')}</div>
-        </div>
-        <div class="flex items-center justify-between gap-2">
-          <input type="text" class="w-full" placeholder="${isMyBanTurn ? '🚫 Tìm tướng cần CẤM...' : isBluePickTurn ? '⚔️ Tìm tướng cần CHỌN...' : `Tìm nhanh trong ${BASE_CHAMPIONS.length} tướng LMHT...`}" value="${(d.search || '').replace(/"/g, '&quot;')}" oninput="M.draft.search=this.value;renderDraftChampGrid()">
-          <span id="draftChampCount" class="text-cyan font-num" style="font-size:11px;white-space:nowrap;"></span>
-        </div>
-        <div id="draftChampGrid" class="grid grid-5" style="max-height:460px;overflow-y:auto;"></div>
-      </div>
-
+  const oppSidePanelHtml = `
       <!-- Opponent Side -->
-      <div class="panel flex-col gap-2 ${oppPanelActiveCls}" style="border-color:rgba(232,64,87,0.5);">
+      <div class="${oppDraftPanelCls} flex-col gap-2 ${oppPanelActiveCls}" style="${oppDraftPanelStyle}">
         <div class="flex items-center justify-between gap-1">
-          <div class="flex items-center gap-2" style="min-width:0;">${renderAsset('teams', M.red.id, M.red.short, M.red.color, 'asset-sm')}<div style="min-width:0;"><strong class="text-red" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;">${escHtml(M.red.name)}</strong><span style="font-size:9.5px;font-weight:700;color:${myMapIsRed ? '#38BDF8' : '#FDA4AF'};">${oppSideTag} • ${oppOrderTag}</span></div></div>
+          <div class="flex items-center gap-2" style="min-width:0;">${renderAsset('teams', M.red.id, M.red.short, M.red.color, 'asset-sm')}<div style="min-width:0;"><strong class="${oppDraftNameCls}" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;">${escHtml(M.red.name)}</strong><span style="font-size:9.5px;font-weight:700;color:${myMapIsRed ? '#38BDF8' : '#FDA4AF'};">${oppSideTag} • ${oppOrderTag}</span></div></div>
           <button class="btn btn-sm btn-ghost" style="font-size:10px;padding:2px 7px;white-space:nowrap;" onclick="openTeamScoutModal('${M.red.id}')" title="Xem đầy đủ đội hình, chỉ số & toàn bộ bể tướng tủ của ${escHtml(M.red.name)}">🔍 Do Thám</button>
         </div>
-        ${renderBanRow(d.redBans, '#E84057', isOppBanTurn)}
+        ${renderBanRow(d.redBans, oppDraftBanCol, isOppBanTurn)}
         ${ROLES.map((r, i) => {
           const p = M.red.roster[i]; const c = d.redPicks[i];
           const mast = c ? (p.pool[c.id] || 'C') : '';
@@ -16927,7 +16887,7 @@ function renderDraftScreen() {
             <div class="text-gold"><b>🎯 Ưu tiên Cấm vs ${escHtml(M.red.short)}:</b>${isMyBanTurn ? ' <span class="text-red" style="font-size:9.5px;">(Nhấn chip để Cấm ngay!)</span>' : ''}</div>
             <button class="btn btn-sm btn-ghost" style="font-size:9.5px;padding:1px 6px;" onclick="openTeamScoutModal('${M.red.id}')">Xem tất cả →</button>
           </div>
-          <div class="text-muted mt-1">OVR: <b class="text-red">${calcTeamOvr(M.red)}</b> • Hợp Meta: <b class="text-cyan">${calcMetaFit(M.red, G.patch)}%</b> • Synergy: <b>${M.red.synergy}%</b></div>
+          <div class="text-muted mt-1">OVR: <b class="${oppDraftNameCls}">${calcTeamOvr(M.red)}</b> • Hợp Meta: <b class="text-cyan">${calcMetaFit(M.red, G.patch)}%</b> • Synergy: <b>${M.red.synergy}%</b></div>
           <div class="flex flex-wrap gap-1 mt-1">
             ${getTeamPriorityBans(M.red, 4).map(b => {
               const blocked = isChampBlocked(b.champ.id);
@@ -16939,7 +16899,100 @@ function renderDraftScreen() {
             }).join('')}
           </div>
         </div>
+      </div>`;
+
+  $('matchOverlay').innerHTML = `
+  <div style="max-width:1460px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:8px;">
+    <div class="panel flex flex-wrap items-center justify-between gap-2" style="padding:10px 14px;">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="badge tier-A">${M.meta.stage} • ${M.meta.format} ${M.meta.fearless ? '• 🔒 FULL FEARLESS' : '• TIÊU CHUẨN'}</span>
+          <span class="badge ${myMapIsRed ? 'tier-D' : 'tier-A'}">${mySideTag}</span>
+          <span class="badge tier-S">${myOrderTag}</span>
+          ${M.meta.msiByeBonus ? '<span class="badge tag-legend">✨ ĐẶC CÁCH MIỄN PLAY-IN MSI (+1.8 Đầu)</span>' : ''}
+        </div>
+        <h2 class="font-title text-gold-bright mt-1">${M.blue.name} (${M.blueSeries}) vs (${M.redSeries}) ${M.red.name} — Ván ${M.gameNum}</h2>
+        ${M.solo1v1 ? `<div class="mt-1" style="font-size:11px;color:${M.solo1v1.blueWon ? '#4ADE80' : '#F87171'};font-weight:600;">${M.solo1v1.text}</div>` : (M.gameSetup?.reason ? `<div class="text-muted mt-1" style="font-size:11px;">${M.gameSetup.reason}</div>` : (M.meta.ruleNote ? `<div class="text-muted mt-1" style="font-size:11px;">📜 ${M.meta.ruleNote}</div>` : ''))}
       </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnDraftSoundToggle" class="btn btn-sm btn-ghost" onclick="SFX.toggleMute()" title="Bật / Tắt Âm Thanh">${SFX.isMuted() ? '🔇' : '🔊'}</button>
+        <span class="badge tier-S" title="Chuẩn thi đấu chuyên nghiệp: 5 lượt Cấm mỗi đội">🛡️ 5 Cấm Chuẩn Pro</span>
+        <button class="btn btn-sm" ${done ? 'disabled' : ''} onclick="autoDraft()">✨ Cấm/Chọn Nhanh AI</button>
+        <button class="btn btn-cyan" ${!done ? 'disabled' : ''} onclick="startLiveRiftGame()">▶ Vào Trận Ván ${M.gameNum}</button>
+      </div>
+    </div>
+
+    <!-- Crystal-Clear 2-Color Turn Banner (BAN = Orange/Red vs PICK = Cyan/Emerald vs OPPONENT = Crimson/Purple) -->
+    <div class="draft-turn-banner ${bannerCls}">
+      <div>
+        <div style="font-size:16px;font-weight:900;">${turnTitle}</div>
+        <div style="font-size:11.5px;opacity:0.92;font-weight:600;margin-top:2px;">${turnSub}</div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2" style="font-size:10.5px;">
+        <span class="draft-step-pill is-ban" style="opacity:1;">🚫 CAM/ĐỎ: Cấm Tướng</span>
+        <span class="draft-step-pill is-pick-my" style="opacity:1;">⚔️ XANH NGỌC: Bạn Chọn</span>
+        <span class="draft-step-pill is-pick-opp" style="opacity:1;">🎯 TÍM ĐỎ: Đối Thủ Chọn</span>
+      </div>
+    </div>
+
+    <!-- Visual Step Timeline -->
+    <div class="draft-timeline-bar">
+      <span class="text-muted" style="font-size:10px;font-weight:800;margin-right:4px;">TIẾN TRÌNH (${Math.min(d.step + 1, d.seq.length)}/${d.seq.length}):</span>
+      ${timelineHtml}
+    </div>
+
+    <!-- Live Draft Matchup Analysis -->
+    <div class="panel" style="padding:10px 14px;">
+      <div class="grid grid-3" style="gap:10px;font-size:11.5px;">
+        <div class="card flex items-center justify-between">
+          <div><span class="text-muted">Đội hình ${M.blue.short}:</span> <b class="${myDraftNameCls}">${COMP_LABELS[analysis.blue.comp.id]}</b> ${analysis.blue.counterNote ? `<span class="badge tier-S">${analysis.blue.counterNote}</span>` : ''}</div>
+          <span class="text-gold font-num">Tủ: ${analysis.blue.masteryScore >= 0 ? '+' : ''}${analysis.blue.masteryScore}</span>
+        </div>
+        <div class="card flex items-center justify-around text-center">
+          <div><div class="text-muted" style="font-size:10px;">ĐẦU TRẬN (0-14p)</div><b class="font-num ${analysis.blue.early >= analysis.red.early ? 'text-cyan' : 'text-red'}">${analysis.blue.early}</b> <span class="text-muted">vs</span> <b class="font-num">${analysis.red.early}</b></div>
+          <div><div class="text-muted" style="font-size:10px;">GIỮA TRẬN (14-26p)</div><b class="font-num ${analysis.blue.mid >= analysis.red.mid ? 'text-cyan' : 'text-red'}">${analysis.blue.mid}</b> <span class="text-muted">vs</span> <b class="font-num">${analysis.red.mid}</b></div>
+          <div><div class="text-muted" style="font-size:10px;">CUỐI TRẬN (26p+)</div><b class="font-num ${analysis.blue.late >= analysis.red.late ? 'text-cyan' : 'text-red'}">${analysis.blue.late}</b> <span class="text-muted">vs</span> <b class="font-num">${analysis.red.late}</b></div>
+        </div>
+        <div class="card flex items-center justify-between">
+          <div><span class="text-muted">Đội hình ${M.red.short}:</span> <b class="${oppDraftNameCls}">${COMP_LABELS[analysis.red.comp.id]}</b> ${analysis.red.counterNote ? `<span class="badge tier-D">${analysis.red.counterNote}</span>` : ''}</div>
+          <span class="text-muted font-num">Meta: ${analysis.red.metaScore >= 0 ? '+' : ''}${analysis.red.metaScore}</span>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 mt-2" style="font-size:10.5px;border-top:1px solid rgba(148,163,184,0.14);padding-top:7px;">
+        <div class="flex flex-wrap items-center gap-1"><span class="${myDraftNameCls}" style="font-weight:700;">🤝 ${escHtml(M.blue.short)}:</span> ${renderSynList(analysis.blue.champSynergies)}</div>
+        <div class="font-num"><span class="text-muted">⚔️ Kèo đi đường (tính Thông Thạo):</span> <b class="${edgeCls}">${edgeSum >= 0 ? '+' : ''}${edgeSum}</b></div>
+        <div class="flex flex-wrap items-center gap-1"><span class="${oppDraftNameCls}" style="font-weight:700;">🤝 ${escHtml(M.red.short)}:</span> ${renderSynList(analysis.red.champSynergies)}</div>
+      </div>
+    </div>
+
+    <div class="draft-layout-grid">
+      ${myMapIsRed ? oppSidePanelHtml : mySidePanelHtml}
+
+      <!-- Champion Pool (Color-Coded Frame for BAN vs PICK vs OPPONENT TURN) -->
+      <div class="panel flex-col gap-2 ${poolModeCls}">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          ${poolHeaderTag}
+          <span class="text-gold" style="font-size:11px;font-weight:700;">${M.fearlessLocked.length ? `🔒 Fearless đã khóa: ${M.fearlessLocked.length} tướng` : `Bản vá ${G.patch.version} • ${G.patch.mapMeta.name}`}</span>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap gap-1">${['ALL', ...ROLES].map(r => `<button class="btn btn-sm ${d.roleFilter === r ? 'btn-cyan' : 'btn-ghost'}" onclick="M.draft.roleFilter='${r}';renderDraftScreen()">${r}</button>`).join('')}</div>
+          <div class="flex flex-wrap items-center gap-1" title="Sắp xếp danh sách tướng">
+            <span class="text-muted" style="font-size:10px;font-weight:700;">Xếp:</span>
+            ${[
+              { id: 'meta', label: '🔥 Meta' },
+              { id: 'mastery', label: '⭐ Thông thạo' },
+              { id: 'name', label: '🔤 Tên' }
+            ].map(opt => `<button class="btn btn-sm ${(d.sortBy || 'meta') === opt.id ? 'btn-gold' : 'btn-ghost'}" style="padding:2px 7px;font-size:10.5px;" onclick="M.draft.sortBy='${opt.id}';renderDraftScreen()">${opt.label}</button>`).join('')}
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <input type="text" class="w-full" placeholder="${isMyBanTurn ? '🚫 Tìm tướng cần CẤM...' : isBluePickTurn ? '⚔️ Tìm tướng cần CHỌN...' : `Tìm nhanh trong ${BASE_CHAMPIONS.length} tướng LMHT...`}" value="${(d.search || '').replace(/"/g, '&quot;')}" oninput="M.draft.search=this.value;renderDraftChampGrid()">
+          <span id="draftChampCount" class="text-cyan font-num" style="font-size:11px;white-space:nowrap;"></span>
+        </div>
+        <div id="draftChampGrid" class="grid grid-5" style="max-height:460px;overflow-y:auto;"></div>
+      </div>
+
+      ${myMapIsRed ? mySidePanelHtml : oppSidePanelHtml}
     </div>
   </div>`;
   renderDraftChampGrid();
@@ -20035,38 +20088,49 @@ function resetAllLaneOrders() {
 
 function renderLiveMatchShell() {
   const L = M.live;
+  const myMapIsRed = M.playerMapSide === 'red';
   const bLogo = AssetDB.get('teams', M.blue.id);
   const rLogo = AssetDB.get('teams', M.red.id);
   const towBlueImg = AssetDB.get('map', 'tower_blue');
   const towRedImg = AssetDB.get('map', 'tower_red');
   const grubsImg = AssetDB.get('map', 'grubs');
-  const bSideTag = M.playerMapSide === 'red' ? '🔴 ĐỎ' : '🔵 XANH';
-  const rSideTag = M.playerMapSide === 'red' ? '🔵 XANH' : '🔴 ĐỎ';
-  const bRank = `${M.blue.region || 'PRO'} • W${M.blueSeries} • ${bSideTag}`;
-  const rRank = `${M.red.region || 'PRO'} • W${M.redSeries} • ${rSideTag}`;
+
+  // Official LoL Esports Broadcast convention: Left = Blue Side (🔵 XANH), Right = Red Side (🔴 ĐỎ)
+  const playerHud = {
+    team: M.blue, logo: bLogo,
+    rank: `BẠN • ${M.blue.region || 'PRO'} • W${M.blueSeries} • ${myMapIsRed ? '🔴 ĐỎ' : '🔵 XANH'}`,
+    tId: 'hudBT', gId: 'hudBG', leadId: 'hudBLead', kId: 'hudBK', grId: 'hudBGr', dragId: 'hudBDragSlots'
+  };
+  const oppHud = {
+    team: M.red, logo: rLogo,
+    rank: `${M.red.region || 'PRO'} • W${M.redSeries} • ${myMapIsRed ? '🔵 XANH' : '🔴 ĐỎ'}`,
+    tId: 'hudRT', gId: 'hudRG', leadId: 'hudRLead', kId: 'hudRK', grId: 'hudRGr', dragId: 'hudRDragSlots'
+  };
+  const leftSide = myMapIsRed ? oppHud : playerHud;
+  const rightSide = myMapIsRed ? playerHud : oppHud;
 
   $('matchOverlay').innerHTML = `
   <div style="max-width:1540px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:7px;">
-    <!-- Worlds / LCK Broadcast Top Scoreboard HUD (Image 1 Style) -->
+    <!-- Worlds / LCK Broadcast Top Scoreboard HUD (Left = Blue Side, Right = Red Side) -->
     <div class="bc-hud-wrap">
       <div class="bc-hud">
         <div class="bc-hud-main">
-          <!-- Blue Side -->
+          <!-- Blue Side (Left) -->
           <div class="bc-side bc-side-blue">
             <div class="bc-team-id">
-              <div class="bc-team-logo">${bLogo ? `<img src="${bLogo}" alt="${M.blue.short}">` : `<span style="color:${M.blue.color};font-weight:900;">${M.blue.short}</span>`}</div>
+              <div class="bc-team-logo">${leftSide.logo ? `<img src="${leftSide.logo}" alt="${leftSide.team.short}">` : `<span style="color:${leftSide.team.color};font-weight:900;">${leftSide.team.short}</span>`}</div>
               <div>
-                <div class="bc-team-short" style="color:#38BDF8;">${M.blue.short}</div>
-                <div class="bc-team-sub">${bRank}</div>
+                <div class="bc-team-short" style="color:#38BDF8;">${leftSide.team.short}</div>
+                <div class="bc-team-sub">${leftSide.rank}</div>
               </div>
             </div>
             <div class="bc-metrics">
-              <span class="bc-stat" title="Trụ đã phá">${towBlueImg ? `<img src="${towBlueImg}" alt="T">` : '🏰'}<span id="hudBT">0</span></span>
+              <span class="bc-stat" title="Trụ đã phá">${towBlueImg ? `<img src="${towBlueImg}" alt="T">` : '🏰'}<span id="${leftSide.tId}">0</span></span>
               <div class="bc-gold-wrap">
-                <span class="bc-stat"><span style="color:#FACC15;font-size:12px;">🪙</span><span id="hudBG">2.5K</span></span>
-                <span id="hudBLead" class="bc-lead-pill bc-lead-blue hidden">+0.0K</span>
+                <span class="bc-stat"><span style="color:#FACC15;font-size:12px;">🪙</span><span id="${leftSide.gId}">2.5K</span></span>
+                <span id="${leftSide.leadId}" class="bc-lead-pill bc-lead-blue hidden">+0.0K</span>
               </div>
-              <span id="hudBK" class="bc-kills">0</span>
+              <span id="${leftSide.kId}" class="bc-kills">0</span>
             </div>
           </div>
 
@@ -20079,33 +20143,33 @@ function renderLiveMatchShell() {
             <span style="font-size:9px;font-weight:800;color:#94A3B8;letter-spacing:0.6px;margin-top:1px;">${M.meta?.format || `BO${M.winsNeeded * 2 - 1}`}</span>
           </div>
 
-          <!-- Red Side (Mirrored) -->
+          <!-- Red Side (Right, Mirrored) -->
           <div class="bc-side bc-side-red">
             <div class="bc-team-id">
-              <div class="bc-team-logo">${rLogo ? `<img src="${rLogo}" alt="${M.red.short}">` : `<span style="color:${M.red.color};font-weight:900;">${M.red.short}</span>`}</div>
+              <div class="bc-team-logo">${rightSide.logo ? `<img src="${rightSide.logo}" alt="${rightSide.team.short}">` : `<span style="color:${rightSide.team.color};font-weight:900;">${rightSide.team.short}</span>`}</div>
               <div>
-                <div class="bc-team-short" style="color:#F87171;">${M.red.short}</div>
-                <div class="bc-team-sub">${rRank}</div>
+                <div class="bc-team-short" style="color:#F87171;">${rightSide.team.short}</div>
+                <div class="bc-team-sub">${rightSide.rank}</div>
               </div>
             </div>
             <div class="bc-metrics">
-              <span class="bc-stat" title="Trụ đã phá"><span id="hudRT">0</span>${towRedImg ? `<img src="${towRedImg}" alt="T">` : '🏰'}</span>
+              <span class="bc-stat" title="Trụ đã phá"><span id="${rightSide.tId}">0</span>${towRedImg ? `<img src="${towRedImg}" alt="T">` : '🏰'}</span>
               <div class="bc-gold-wrap">
-                <span class="bc-stat"><span id="hudRG">2.5K</span><span style="color:#FACC15;font-size:12px;">🪙</span></span>
-                <span id="hudRLead" class="bc-lead-pill bc-lead-red hidden">+0.0K</span>
+                <span class="bc-stat"><span id="${rightSide.gId}">2.5K</span><span style="color:#FACC15;font-size:12px;">🪙</span></span>
+                <span id="${rightSide.leadId}" class="bc-lead-pill bc-lead-red hidden">+0.0K</span>
               </div>
-              <span id="hudRK" class="bc-kills">0</span>
+              <span id="${rightSide.kId}" class="bc-kills">0</span>
             </div>
           </div>
         </div>
 
         <!-- Lower Sub-Bar: Voidgrubs + Blue Dragons + Clock + Red Dragons + Voidgrubs -->
         <div class="bc-hud-sub">
-          <span class="bc-sub-obj" title="Sâu Hư Không ${M.blue.short}">${grubsImg ? `<img src="${grubsImg}" alt="G">` : '🪲'}<span id="hudBGr">0</span></span>
-          <div id="hudBDragSlots" class="bc-drags"></div>
+          <span class="bc-sub-obj" title="Sâu Hư Không ${leftSide.team.short}">${grubsImg ? `<img src="${grubsImg}" alt="G">` : '🪲'}<span id="${leftSide.grId}">0</span></span>
+          <div id="${leftSide.dragId}" class="bc-drags"></div>
           <span id="hudTime" class="bc-sub-clock">00:00</span>
-          <div id="hudRDragSlots" class="bc-drags"></div>
-          <span class="bc-sub-obj" title="Sâu Hư Không ${M.red.short}"><span id="hudRGr">0</span>${grubsImg ? `<img src="${grubsImg}" alt="G">` : '🪲'}</span>
+          <div id="${rightSide.dragId}" class="bc-drags"></div>
+          <span class="bc-sub-obj" title="Sâu Hư Không ${rightSide.team.short}"><span id="${rightSide.grId}">0</span>${grubsImg ? `<img src="${grubsImg}" alt="G">` : '🪲'}</span>
         </div>
       </div>
 
@@ -22719,8 +22783,9 @@ function updateLiveHudAndBoard() {
     });
     return (reverse ? arr.reverse() : arr).join('');
   };
-  if ($('hudBDragSlots')) $('hudBDragSlots').innerHTML = renderDragSlots(L.bDragTypes || [], true);
-  if ($('hudRDragSlots')) $('hudRDragSlots').innerHTML = renderDragSlots(L.rDragTypes || [], false);
+  const myMapIsRed = M.playerMapSide === 'red';
+  if ($('hudBDragSlots')) $('hudBDragSlots').innerHTML = renderDragSlots(L.bDragTypes || [], !myMapIsRed);
+  if ($('hudRDragSlots')) $('hudRDragSlots').innerHTML = renderDragSlots(L.rDragTypes || [], myMapIsRed);
 
   // Next objective countdown
   const dragLeft = Math.max(0, Math.ceil(L.obj.dragon.spawnAt - L.sec));
@@ -22813,9 +22878,9 @@ function updateLiveHudAndBoard() {
           <span class="text-muted">·</span>
           <span>💎 Tím: <b style="color:#F472B6;" class="font-num">${bCnt.control}/${VISION_RULES.MAX_TEAM_CONTROL}</b></span>
           ${bCnt.farsight > 0 ? `<span class="text-muted">·</span><span>🔵 Xa: <b class="text-cyan font-num">${bCnt.farsight}</b></span>` : ''}
-          ${!L.fogOfWar ? `<span class="text-muted">| Đỏ: <b class="text-red font-num">${rCnt.stealth}X/${rCnt.control}T</b></span>` : ''}
+          ${!L.fogOfWar ? `<span class="text-muted">| ${myMapIsRed ? 'Xanh' : 'Đỏ'}: <b class="${myMapIsRed ? 'text-cyan' : 'text-red'} font-num">${rCnt.stealth}X/${rCnt.control}T</b></span>` : ''}
           <span class="text-muted">·</span>
-          <span>TN: <b class="text-cyan font-num">${L.bVision}</b>–<b class="text-red font-num">${L.rVision}</b></span>
+          <span>TN: <b class="${myMapIsRed ? 'text-red' : 'text-cyan'} font-num">${L.bVision}</b>–<b class="${myMapIsRed ? 'text-cyan' : 'text-red'} font-num">${L.rVision}</b></span>
         </div>
         <div>${bloomBtnHtml}</div>
       </div>
@@ -22825,7 +22890,7 @@ function updateLiveHudAndBoard() {
       </div>`;
   }
 
-  // Ultimate R & Teleport Readiness Summary Bar (above 5v5 Board)
+  // Ultimate R & Teleport Readiness Summary Bar (above 5v5 Board — Left = Blue Side, Right = Red Side)
   const ultBar = $('ultSummaryBar');
   if (ultBar) {
     const bUlts = getReadyUltsCount('blue');
@@ -22837,16 +22902,21 @@ function updateLiveHudAndBoard() {
       : ultDiff <= -2
         ? `<span class="badge tier-D">⚠️ Thua ${Math.abs(ultDiff)} Chiêu Cuối R — Tránh giao tranh tổng!</span>`
         : `<span class="text-muted">🌀 TP sẵn sàng: <b class="text-cyan">${bTPs}</b></span>`;
+    const leftUltTeam = myMapIsRed ? M.red.short : `${M.blue.short} (BẠN)`;
+    const rightUltTeam = myMapIsRed ? `${M.blue.short} (BẠN)` : M.red.short;
+    const leftUlts = myMapIsRed ? rUlts : bUlts;
+    const rightUlts = myMapIsRed ? bUlts : rUlts;
     ultBar.innerHTML = `
-      <div>🔵 <b>${M.blue.short}</b> Chiêu Cuối R: <b class="font-num" style="color:${bUlts >= 4 ? '#4ADE80' : '#38BDF8'};">${bUlts}/5</b></div>
+      <div>🔵 <b>${leftUltTeam}</b> Chiêu Cuối R: <b class="font-num" style="color:${leftUlts >= 4 ? (myMapIsRed ? '#38BDF8' : '#4ADE80') : '#38BDF8'};">${leftUlts}/5</b></div>
       <div>${callHint}</div>
-      <div>Chiêu Cuối R <b>${M.red.short}</b>: <b class="font-num" style="color:${rUlts >= 4 ? '#F87171' : '#94A3B8'};">${rUlts}/5</b> 🔴</div>`;
+      <div>Chiêu Cuối R <b>${rightUltTeam}</b>: <b class="font-num" style="color:${rightUlts >= 4 ? (myMapIsRed ? '#4ADE80' : '#F87171') : '#94A3B8'};">${rightUlts}/5</b> 🔴</div>`;
   }
 
   // Image-2 Symmetrical 5v5 Broadcast Matchup Board
   const board = $('liveBoard');
   if (!board) return;
-  const renderUnitSide = (u, isRed) => {
+  const renderUnitSide = (u, isRightCol) => {
+    const isEnemy = u.side === 'red';
     const order = u.buildOrder && u.buildOrder.length ? u.buildOrder : u.ch.items;
     const trinkId = u.trinket || 'stealth_ward';
     const trinkUrl = AssetDB.get('items', trinkId);
@@ -22903,28 +22973,28 @@ function updateLiveHudAndBoard() {
 
     const mScore = Math.round(u.mentalScore || 0);
     const mentalHtml = mScore <= -35
-      ? (!isRed
+      ? (!isEnemy
         ? `<button class="bc-mental-badge bc-mental-tilt bc-mental-btn" onclick="calmPlayerMental(${u.idx})" title="😤 Đang TILT (${mScore} điểm tâm lý: -10% CS/Vàng & -1.6 lực combat). Bấm để HLV Động Viên (4⚡)!">😤</button>`
         : `<span class="bc-mental-badge bc-mental-tilt" title="😤 Đối thủ đang TILT (${mScore} điểm tâm lý: -10% CS/Vàng & giảm lực combat)">😤</span>`)
       : mScore >= 35
         ? `<span class="bc-mental-badge bc-mental-clutch" title="🔥 Trạng thái CLUTCH (${mScore} điểm tâm lý: +6% farm & +1.8 lực giao tranh)!">🔥</span>`
         : '';
 
-    const isPinnedFocus = isRed && L.focusEnemyIdx === u.idx;
-    const isPinnedProtect = !isRed && L.protectAllyIdx === u.idx;
-    const pinBtnHtml = isRed
+    const isPinnedFocus = isEnemy && L.focusEnemyIdx === u.idx;
+    const isPinnedProtect = !isEnemy && L.protectAllyIdx === u.idx;
+    const pinBtnHtml = isEnemy
       ? `<button class="bc-pin-btn ${isPinnedFocus ? 'is-focus' : ''}" onclick="toggleFocusEnemy(${u.idx})" title="Ghim ưu tiên DỒN SÁT THƯƠNG / BẮT ${u.p.name} (${u.ch.name}) — Miễn phí (0⚡)">🎯</button>`
       : `<button class="bc-pin-btn ${isPinnedProtect ? 'is-protect' : ''}" onclick="toggleProtectAlly(${u.idx})" title="Ghim ưu tiên BẢO KÊ / BUFF KHIÊN ${u.p.name} (${u.ch.name}) — Miễn phí (0⚡)">🛡️</button>`;
 
     const hpPct = u.alive ? clamp(Math.round((u.hp / u.maxHp) * 100), 4, 100) : 0;
     const champUrl = AssetDB.get('champions', u.ch.id);
-    const wardTag = u.side === 'blue' && u.wardTask ? ' 👁️' : (u.side === 'blue' && u.state === 'camp' ? ' 🌊' : '');
+    const wardTag = !isEnemy && u.wardTask ? ' 👁️' : (!isEnemy && u.state === 'camp' ? ' 🌊' : '');
 
-    return `<div class="bc-unit ${isRed ? 'bc-unit-red' : ''} ${!u.alive ? 'is-dead' : ''} ${u.spikeTicks > 0 ? 'item-spike' : ''} ${isPinnedFocus ? 'is-pinned-focus' : ''} ${isPinnedProtect ? 'is-pinned-protect' : ''}">
+    return `<div class="bc-unit ${isRightCol ? 'bc-unit-red' : ''} ${!u.alive ? 'is-dead' : ''} ${u.spikeTicks > 0 ? 'item-spike' : ''} ${isPinnedFocus ? 'is-pinned-focus' : ''} ${isPinnedProtect ? 'is-pinned-protect' : ''}">
       <div class="bc-items-grp">${trinketHtml}${slotsHtml}</div>
       <div class="bc-spells-ult">${spellsHtml}${ultHtml}${defPillHtml}${gaPillHtml}</div>
       <div class="bc-kda-cs">
-        <div class="bc-kda" style="color:${isRed ? '#FDA4AF' : '#93C5FD'};">${u.k}/${u.d}/${u.a}</div>
+        <div class="bc-kda" style="color:${isRightCol ? '#FDA4AF' : '#93C5FD'};">${u.k}/${u.d}/${u.a}</div>
         <div class="bc-cs">⚔ ${Math.floor(u.cs)}</div>
       </div>
       <div class="bc-champ-col">
@@ -22935,7 +23005,7 @@ function updateLiveHudAndBoard() {
           ${pinBtnHtml}
         </div>
         <div class="bc-hp-row">
-          <div class="bc-hp-track"><div class="bc-hp-fill ${isRed ? 'bc-hp-red' : 'bc-hp-blue'}" style="width:${hpPct}%;"></div></div>
+          <div class="bc-hp-track"><div class="bc-hp-fill ${isRightCol ? 'bc-hp-red' : 'bc-hp-blue'}" style="width:${hpPct}%;"></div></div>
           <span class="bc-lvl">${u.lvl}</span>
         </div>
       </div>
@@ -22950,13 +23020,15 @@ function updateLiveHudAndBoard() {
   board.innerHTML = ROLES.map((role, i) => {
     const bu = L.units.find(u => u.side === 'blue' && u.idx === i);
     const ru = L.units.find(u => u.side === 'red' && u.idx === i);
+    const leftU = myMapIsRed ? ru : bu;
+    const rightU = myMapIsRed ? bu : ru;
     const diff = bu.gold - ru.gold;
     return `<div class="bc-match-row">
-      ${renderUnitSide(bu, false)}
-      <div class="bc-role-mid" title="Chênh lệch vàng ${role}: ${diff >= 0 ? '+' : ''}${(diff / 1000).toFixed(1)}K">
+      ${renderUnitSide(leftU, false)}
+      <div class="bc-role-mid" title="Chênh lệch vàng ${role} (${M.blue.short}): ${diff >= 0 ? '+' : ''}${(diff / 1000).toFixed(1)}K">
         <span>${role}</span>
       </div>
-      ${renderUnitSide(ru, true)}
+      ${renderUnitSide(rightU, true)}
     </div>`;
   }).join('');
 }
@@ -22979,14 +23051,20 @@ function drawGoldChart() {
   const xOf = (i) => (i / (hist.length - 1)) * (w - 16) + 8;
   const yOf = (d) => clamp(midY - (d / maxAbs) * (midY - 10), 6, h - 6);
 
+  const myMapIsRed = M.playerMapSide === 'red';
+  const myLeadFill = myMapIsRed ? 'rgba(232,64,87,0.28)' : 'rgba(10,200,185,0.28)';
+  const oppLeadFill = myMapIsRed ? 'rgba(10,200,185,0.28)' : 'rgba(232,64,87,0.28)';
+  const myLeadStroke = myMapIsRed ? '#E84057' : '#0AC8B9';
+  const oppLeadStroke = myMapIsRed ? '#0AC8B9' : '#E84057';
+
   // Fill segments
   for (let i = 1; i < hist.length; i++) {
     const x0 = xOf(i - 1), y0 = yOf(hist[i - 1].diff);
     const x1 = xOf(i), y1 = yOf(hist[i].diff);
     const avg = (hist[i - 1].diff + hist[i].diff) / 2;
-    ctx.fillStyle = avg >= 0 ? 'rgba(10,200,185,0.28)' : 'rgba(232,64,87,0.28)';
+    ctx.fillStyle = avg >= 0 ? myLeadFill : oppLeadFill;
     ctx.beginPath(); ctx.moveTo(x0, midY); ctx.lineTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x1, midY); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = avg >= 0 ? '#0AC8B9' : '#E84057'; ctx.lineWidth = 2;
+    ctx.strokeStyle = avg >= 0 ? myLeadStroke : oppLeadStroke; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
   }
 
@@ -23005,6 +23083,12 @@ function drawLiveRift() {
   const ctx = c.getContext('2d');
   const w = c.width, h = c.height;
   const visSources = getBlueVisionSources();
+  // Exact diagonal reflection (x, y) -> (y, x) on Summoner's Rift when Player plays Red Side (top-right base)
+  // Top stays Top, Mid stays Mid, Bot stays Bot, Baron stays Top River, Dragon stays Bot River, Blue Base <-> Red Base swap cleanly!
+  const flipMap = M.playerMapSide === 'red';
+  const mx = (x, y) => (flipMap ? y : x) * w;
+  const my = (x, y) => (flipMap ? x : y) * h;
+  const visualSide = (simSide) => flipMap ? (simSide === 'blue' ? 'red' : 'blue') : simSide;
 
   // 1. Official Riot Summoner's Rift 2D Map (transforms to Elemental Rift after 2nd Dragon!)
   const elemMapId = (L.obj.dragon.count >= 2 && ['infernal', 'mountain', 'ocean', 'cloud', 'hextech'].includes(L.obj.dragon.type.id))
@@ -23035,7 +23119,7 @@ function drawLiveRift() {
       || L.sweeps.some(sw => sw.side === 'blue' && sw.until > L.sec && Math.hypot(sw.x - wd.x, sw.y - wd.y) <= sw.r)
       || activeWards.some(bw => bw.side === 'blue' && bw.control && Math.hypot(bw.x - wd.x, bw.y - wd.y) <= bw.r));
     if (wd.side === 'red' && !redRevealed) return;
-    const wx = wd.x * w, wy = wd.y * h, wr = wd.r * w;
+    const wx = mx(wd.x, wd.y), wy = my(wd.x, wd.y), wr = wd.r * w;
     const g = ctx.createRadialGradient(wx, wy, 2, wx, wy, wr);
     if (wd.side === 'blue') {
       if (wd.control) {
@@ -23070,7 +23154,8 @@ function drawLiveRift() {
 
   // 1.6 Active Scryer's Bloom (Hoa Soi Sáng) Sweeping Vision Cones
   (L.scryerCones || []).filter(c => c.until > L.sec).forEach(c => {
-    const cx = c.x * w, cy = c.y * h, cr = c.r * w;
+    const cx = mx(c.x, c.y), cy = my(c.x, c.y), cr = c.r * w;
+    const aCenter = flipMap ? (Math.PI / 2 - c.angle) : c.angle;
     const elapsed = clamp((L.sec - c.startAt) / 1.4, 0.2, 1);
     const fade = clamp((c.until - L.sec) / 3.0, 0.2, 1);
     ctx.save();
@@ -23078,13 +23163,13 @@ function drawLiveRift() {
     ctx.fillStyle = c.side === 'blue' ? 'rgba(56, 189, 248, 0.16)' : 'rgba(251, 113, 133, 0.14)';
     ctx.beginPath();
     ctx.moveTo(cx, cy);
-    ctx.arc(cx, cy, cr * elapsed, c.angle - c.halfSpread, c.angle + c.halfSpread);
+    ctx.arc(cx, cy, cr * elapsed, aCenter - c.halfSpread, aCenter + c.halfSpread);
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = c.side === 'blue' ? 'rgba(125, 211, 252, 0.82)' : 'rgba(251, 113, 133, 0.72)';
     ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.arc(cx, cy, cr * elapsed, c.angle - c.halfSpread, c.angle + c.halfSpread);
+    ctx.arc(cx, cy, cr * elapsed, aCenter - c.halfSpread, aCenter + c.halfSpread);
     ctx.stroke();
     ctx.restore();
   });
@@ -23143,16 +23228,17 @@ function drawLiveRift() {
 
   // 3. Official Riot Structures (22 Turrets, 6 Inhibitors, 2 Nexuses) with live HP ring
   ['blue', 'red'].forEach(side => {
-    const col = side === 'blue' ? '#0AC8B9' : '#E84057';
+    const vSide = visualSide(side);
+    const col = vSide === 'blue' ? '#0AC8B9' : '#E84057';
     const st = L.structs[side];
     const drawStruct = (obj, kind) => {
-      const px = obj.x * w, py = obj.y * h;
+      const px = mx(obj.x, obj.y), py = my(obj.x, obj.y);
       const sz = kind === 'nexus' ? Math.max(26, w * 0.056) : kind === 'inhib' ? Math.max(18, w * 0.038) : Math.max(17, w * 0.036);
       const assetId = kind === 'nexus'
-        ? (side === 'blue' ? 'nexus_blue' : 'nexus_red')
+        ? (vSide === 'blue' ? 'nexus_blue' : 'nexus_red')
         : kind === 'inhib'
-        ? (obj.alive ? (side === 'blue' ? 'inhib_blue' : 'inhib_red') : 'inhib_dead')
-        : (obj.alive ? (side === 'blue' ? 'tower_blue' : 'tower_red') : (side === 'blue' ? 'tower_blue_dead' : 'tower_red_dead'));
+        ? (obj.alive ? (vSide === 'blue' ? 'inhib_blue' : 'inhib_red') : 'inhib_dead')
+        : (obj.alive ? (vSide === 'blue' ? 'tower_blue' : 'tower_red') : (vSide === 'blue' ? 'tower_blue_dead' : 'tower_red_dead'));
       const img = AssetDB.getCanvasImg('map', assetId);
 
       if (!obj.alive) {
@@ -23206,7 +23292,7 @@ function drawLiveRift() {
       fctx.fillRect(0, 0, w, h);
       fctx.globalCompositeOperation = 'destination-out';
       visSources.forEach(s => {
-        const sx = s.x * w, sy = s.y * h, sr = s.r * w;
+        const sx = mx(s.x, s.y), sy = my(s.x, s.y), sr = s.r * w;
         const rg = fctx.createRadialGradient(sx, sy, sr * 0.45, sx, sy, sr * 1.12);
         rg.addColorStop(0, 'rgba(0,0,0,1)');
         rg.addColorStop(0.78, 'rgba(0,0,0,0.88)');
@@ -23224,7 +23310,8 @@ function drawLiveRift() {
     const smallR = Math.max(3.6, w * 0.0085);
     const buffR = Math.max(6.2, w * 0.0145);
     L.jungleCamps.forEach(camp => {
-      const cx = camp.x * w, cy = camp.y * h;
+      const cx = mx(camp.x, camp.y), cy = my(camp.x, camp.y);
+      const vBuff = flipMap ? (camp.buffType === 'red' ? 'blue' : 'red') : camp.buffType;
       const inSpec = !L.fogOfWar || camp.side === 'blue';
       const showAlive = inSpec ? camp.alive : camp.knownAlive;
       const showRespawnAt = inSpec ? camp.respawnAt : camp.knownRespawnAt;
@@ -23235,10 +23322,10 @@ function drawLiveRift() {
         ctx.save();
         ctx.globalAlpha = isVisibleNow ? 0.96 : 0.62;
         if (camp.isBuff) {
-          // Larger glowing dot for Red Buff & Blue Buff
-          const outerCol = camp.buffType === 'red' ? 'rgba(239, 68, 68, 0.38)' : 'rgba(59, 130, 246, 0.40)';
-          const fillCol = camp.buffType === 'red' ? '#EF4444' : '#3B82F6';
-          const coreCol = camp.buffType === 'red' ? '#FDBA74' : '#BAE6FD';
+          // Larger glowing dot for Red Buff & Blue Buff (aligned with actual SR buff quadrant!)
+          const outerCol = vBuff === 'red' ? 'rgba(239, 68, 68, 0.38)' : 'rgba(59, 130, 246, 0.40)';
+          const fillCol = vBuff === 'red' ? '#EF4444' : '#3B82F6';
+          const coreCol = vBuff === 'red' ? '#FDBA74' : '#BAE6FD';
           ctx.fillStyle = outerCol;
           ctx.beginPath(); ctx.arc(cx, cy, r + 3.2, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = fillCol;
@@ -23265,7 +23352,7 @@ function drawLiveRift() {
         const tw = Math.max(24, ctx.measureText(tTxt).width + 6);
         const th = camp.isBuff ? 13 : 11;
         ctx.fillStyle = soon ? 'rgba(120, 53, 15, 0.92)' : 'rgba(5, 11, 20, 0.85)';
-        ctx.strokeStyle = soon ? '#FACC15' : (camp.isBuff ? (camp.buffType === 'red' ? '#F87171' : '#60A5FA') : 'rgba(251, 191, 36, 0.55)');
+        ctx.strokeStyle = soon ? '#FACC15' : (camp.isBuff ? (vBuff === 'red' ? '#F87171' : '#60A5FA') : 'rgba(251, 191, 36, 0.55)');
         ctx.lineWidth = soon ? 1.4 : 1;
         ctx.beginPath(); ctx.roundRect(cx - tw / 2, cy - th / 2, tw, th, 3); ctx.fill(); ctx.stroke();
         ctx.fillStyle = soon ? '#FEF08A' : (camp.isBuff ? '#F8FAFC' : '#FDE68A');
@@ -23280,7 +23367,7 @@ function drawLiveRift() {
   (L.blooms || []).forEach(b => {
     if (!b.alive) return;
     if (b.side === 'red' && L.fogOfWar && !isPointVisibleToBlue(b.x, b.y, visSources)) return;
-    const bx = b.x * w, by = b.y * h;
+    const bx = mx(b.x, b.y), by = my(b.x, b.y);
     ctx.save();
     ctx.fillStyle = 'rgba(56, 189, 248, 0.20)';
     ctx.beginPath(); ctx.arc(bx, by, 9, 0, Math.PI * 2); ctx.fill();
@@ -23304,7 +23391,7 @@ function drawLiveRift() {
       || L.sweeps.some(sw => sw.side === 'blue' && sw.until > L.sec && Math.hypot(sw.x - wd.x, sw.y - wd.y) <= sw.r)
       || activeWards.some(bw => bw.side === 'blue' && bw.control && Math.hypot(bw.x - wd.x, bw.y - wd.y) <= bw.r));
     if (wd.side === 'red' && !redRevealed) return;
-    const wx = wd.x * w, wy = wd.y * h;
+    const wx = mx(wd.x, wd.y), wy = my(wd.x, wd.y);
     const isPermanent = wd.control || wd.wardType === 'farsight';
     const lifeRatio = isPermanent ? 1 : clamp((wd.expiresAt - L.sec) / (wd.duration || 120), 0, 1);
     ctx.save();
@@ -23361,7 +23448,7 @@ function drawLiveRift() {
 
   // Sweeper Radar VFX
   L.sweeps.filter(sw => sw.until > L.sec).forEach(sw => {
-    const sx = sw.x * w, sy = sw.y * h, sr = sw.r * w;
+    const sx = mx(sw.x, sw.y), sy = my(sw.x, sw.y), sr = sw.r * w;
     const pulse = ((L.sec - sw.startAt) % 2.2) / 2.2;
     ctx.save();
     ctx.fillStyle = sw.side === 'blue' ? 'rgba(250, 204, 21, 0.10)' : 'rgba(232, 64, 87, 0.10)';
@@ -23374,14 +23461,14 @@ function drawLiveRift() {
     ctx.restore();
   });
 
-  // 3.9 Walk-to-Ward Path Lines (Blue champions physically walking out to ward) + River Camp Ambush Zone!
+  // 3.9 Walk-to-Ward Path Lines (Player champions physically walking out to ward) + River Camp Ambush Zone!
   L.units.filter(u => u.side === 'blue' && u.alive && u.wardTask).forEach(u => {
-    const tx = u.wardTask.x * w, ty = u.wardTask.y * h;
+    const tx = mx(u.wardTask.x, u.wardTask.y), ty = my(u.wardTask.x, u.wardTask.y);
     ctx.save();
     ctx.strokeStyle = u.wardTask.control ? 'rgba(244, 114, 182, 0.85)' : 'rgba(56, 189, 248, 0.85)';
     ctx.lineWidth = 1.6;
     ctx.setLineDash([4, 3]);
-    ctx.beginPath(); ctx.moveTo(u.x * w, u.y * h); ctx.lineTo(tx, ty); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(mx(u.x, u.y), my(u.x, u.y)); ctx.lineTo(tx, ty); ctx.stroke();
     ctx.setLineDash([]);
     ctx.strokeStyle = u.wardTask.control ? '#F472B6' : '#38BDF8';
     ctx.beginPath(); ctx.arc(tx, ty, 6 + (L.tickCount % 5), 0, Math.PI * 2); ctx.stroke();
@@ -23390,7 +23477,7 @@ function drawLiveRift() {
 
   if ((L.focusLane === 'camp_top_river' || L.focusLane === 'camp_bot_river') && RIVER_CAMP_SPOTS[L.focusLane]) {
     const sp = RIVER_CAMP_SPOTS[L.focusLane];
-    const cx = sp.x * w, cy = sp.y * h;
+    const cx = mx(sp.x, sp.y), cy = my(sp.x, sp.y);
     const pulseR = 18 + (L.tickCount % 8) * 1.8;
     ctx.save();
     ctx.fillStyle = 'rgba(10, 200, 185, 0.14)';
@@ -23412,6 +23499,8 @@ function drawLiveRift() {
     const { minPush, maxPush } = getLanePushBounds(lane);
     const pB = laneCoord(lane, clamp(L.lanePush[lane] - 0.014, minPush, maxPush));
     const pR = laneCoord(lane, clamp(L.lanePush[lane] + 0.014, minPush, maxPush));
+    const pBx = mx(pB.x, pB.y), pBy = my(pB.x, pB.y);
+    const pRx = mx(pR.x, pR.y), pRy = my(pR.x, pR.y);
     const bSuper = !L.structs.red.lanes[lane][3].alive;
     const rSuper = !L.structs.blue.lanes[lane][3].alive;
     const isFrozen = (lane === 'top' && L.laneOrders?.TOP?.mode === 'freeze')
@@ -23422,23 +23511,23 @@ function drawLiveRift() {
       ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
       ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
       ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(pB.x * w, pB.y * h, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(pBx, pBy, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.font = '10px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('🧊', pB.x * w, pB.y * h - 11);
+      ctx.fillText('🧊', pBx, pBy - 11);
       ctx.restore();
     }
-    ctx.fillStyle = bSuper ? '#FACC15' : '#38BDF8';
-    ctx.beginPath(); ctx.arc(pB.x * w, pB.y * h, bSuper ? 5 : 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = flipMap ? (bSuper ? '#F97316' : '#FB7185') : (bSuper ? '#FACC15' : '#38BDF8');
+    ctx.beginPath(); ctx.arc(pBx, pBy, bSuper ? 5 : 3.5, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#050b14'; ctx.lineWidth = 1; ctx.stroke();
     if (!L.fogOfWar || isPointVisibleToBlue(pR.x, pR.y, visSources)) {
-      ctx.fillStyle = rSuper ? '#F97316' : '#FB7185';
-      ctx.beginPath(); ctx.arc(pR.x * w, pR.y * h, rSuper ? 5 : 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = flipMap ? (rSuper ? '#FACC15' : '#38BDF8') : (rSuper ? '#F97316' : '#FB7185');
+      ctx.beginPath(); ctx.arc(pRx, pRy, rSuper ? 5 : 3.5, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#050b14'; ctx.lineWidth = 1; ctx.stroke();
     }
   });
 
-  // 5. Visual Roam & Invade Tactical Lines (Roaming laners linked to Blue Jungler)
+  // 5. Visual Roam & Invade Tactical Lines (Roaming laners linked to Player Jungler)
   const bJglUnit = L.units.find(u => u.side === 'blue' && u.idx === 1 && u.alive);
   if (bJglUnit && L.roamLanes.length) {
     ctx.save();
@@ -23446,7 +23535,7 @@ function drawLiveRift() {
     ctx.lineWidth = 1.6;
     ctx.setLineDash([4, 4]);
     L.units.filter(u => u.side === 'blue' && u.alive && u.idx !== 1 && u.idx !== 3 && L.roamLanes.includes(u.lane)).forEach(u => {
-      ctx.beginPath(); ctx.moveTo(u.x * w, u.y * h); ctx.lineTo(bJglUnit.x * w, bJglUnit.y * h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(mx(u.x, u.y), my(u.x, u.y)); ctx.lineTo(mx(bJglUnit.x, bJglUnit.y), my(bJglUnit.x, bJglUnit.y)); ctx.stroke();
     });
     ctx.restore();
   }
@@ -23454,7 +23543,7 @@ function drawLiveRift() {
   // Active Play pulsing target beacon
   if (L.activePlay) {
     ctx.strokeStyle = '#FACC15'; ctx.lineWidth = 2.5; ctx.setLineDash([5, 4]);
-    ctx.beginPath(); ctx.arc(L.activePlay.x * w, L.activePlay.y * h, 24 + (L.tickCount % 6) * 2, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(mx(L.activePlay.x, L.activePlay.y), my(L.activePlay.x, L.activePlay.y), 24 + (L.tickCount % 6) * 2, 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
   }
 
@@ -23466,48 +23555,50 @@ function drawLiveRift() {
     ctx.strokeStyle = f.color;
     if (f.type === 'line') {
       ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.moveTo(f.x1 * w, f.y1 * h); ctx.lineTo(f.x2 * w, f.y2 * h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(mx(f.x1, f.y1), my(f.x1, f.y1)); ctx.lineTo(mx(f.x2, f.y2), my(f.x2, f.y2)); ctx.stroke();
       f.a -= 0.09;
     } else if (f.type === 'beam') {
       // Glowing cross-map projectile / global skill beam (Ashe R/E, Jinx R, Ezreal R, Lux R, TF R...)
+      const bx1 = mx(f.x1, f.y1), by1 = my(f.x1, f.y1), bx2 = mx(f.x2, f.y2), by2 = my(f.x2, f.y2);
       ctx.lineCap = 'round';
       ctx.lineWidth = 7;
       ctx.globalAlpha = f.a * 0.28;
-      ctx.beginPath(); ctx.moveTo(f.x1 * w, f.y1 * h); ctx.lineTo(f.x2 * w, f.y2 * h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(bx1, by1); ctx.lineTo(bx2, by2); ctx.stroke();
       ctx.lineWidth = 2.6;
       ctx.globalAlpha = f.a;
-      ctx.beginPath(); ctx.moveTo(f.x1 * w, f.y1 * h); ctx.lineTo(f.x2 * w, f.y2 * h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(bx1, by1); ctx.lineTo(bx2, by2); ctx.stroke();
       ctx.fillStyle = '#FFFFFF';
-      ctx.beginPath(); ctx.arc(f.x2 * w, f.y2 * h, 4.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(bx2, by2, 4.2, 0, Math.PI * 2); ctx.fill();
       f.a -= 0.055;
     } else if (f.type === 'tp') {
+      const tx = mx(f.x, f.y), ty = my(f.x, f.y);
       ctx.lineWidth = 3;
       ctx.setLineDash([5, 3]);
-      ctx.beginPath(); ctx.arc(f.x * w, f.y * h, f.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(tx, ty, f.r, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = 'rgba(192, 132, 252, 0.25)';
-      ctx.beginPath(); ctx.arc(f.x * w, f.y * h, f.r * 0.65, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(tx, ty, f.r * 0.65, 0, Math.PI * 2); ctx.fill();
       f.r += 2.0; f.a -= 0.045;
     } else {
       ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(f.x * w, f.y * h, f.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(mx(f.x, f.y), my(f.x, f.y), f.r, 0, Math.PI * 2); ctx.stroke();
       f.r += 2.2; f.a -= 0.06;
     }
     ctx.restore();
   });
 
-  // 6. 10 Champions (Red units hidden in Fog of War show '?' last-seen ghost unless globally revealed by TF R!)
+  // 6. 10 Champions (Enemy units hidden in Fog of War show '?' last-seen ghost unless globally revealed by TF R!)
   const champR = Math.max(12, w * 0.024);
   const isGlobalRevealed = (L.globalRevealUntil || 0) > L.sec;
   L.units.forEach(u => {
     const unitScryerRevealed = (u.revealedUntil || 0) > L.sec;
     if (u.side === 'red' && u.alive && L.fogOfWar && !isGlobalRevealed && !unitScryerRevealed && !isPointVisibleToBlue(u.x, u.y, visSources)) {
       if (u.lastSeenSec > 0 && (L.sec - u.lastSeenSec) <= 18) {
-        const gx = u.lastSeenX * w, gy = u.lastSeenY * h;
+        const gx = mx(u.lastSeenX, u.lastSeenY), gy = my(u.lastSeenX, u.lastSeenY);
         const fade = clamp(1 - (L.sec - u.lastSeenSec) / 18, 0.25, 0.85);
         ctx.save();
         ctx.globalAlpha = fade;
-        ctx.fillStyle = 'rgba(232, 64, 87, 0.28)';
+        ctx.fillStyle = flipMap ? 'rgba(56, 189, 248, 0.28)' : 'rgba(232, 64, 87, 0.28)';
         ctx.beginPath(); ctx.arc(gx, gy, champR * 0.82, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = '#FACC15'; ctx.lineWidth = 1.6; ctx.setLineDash([3, 3]);
         ctx.beginPath(); ctx.arc(gx, gy, champR * 0.82, 0, Math.PI * 2); ctx.stroke();
@@ -23519,7 +23610,8 @@ function drawLiveRift() {
       return;
     }
 
-    const px = u.x * w, py = u.y * h;
+    const px = mx(u.x, u.y), py = my(u.x, u.y);
+    const vSide = visualSide(u.side);
     const isBlueRoamer = u.side === 'blue' && u.alive && u.idx !== 1 && u.idx !== 3 && L.roamLanes.includes(u.lane);
     const isBlueInvader = u.side === 'blue' && u.alive && u.idx === 1 && L.focusLane === 'invade';
     const isBlueCamper = u.side === 'blue' && u.alive && u.idx === 1 && (L.focusLane === 'camp_top_river' || L.focusLane === 'camp_bot_river');
@@ -23527,7 +23619,7 @@ function drawLiveRift() {
     ctx.save();
     if (!u.alive) ctx.globalAlpha = 0.42;
     ctx.beginPath(); ctx.arc(px, py, champR, 0, Math.PI * 2); ctx.closePath();
-    ctx.fillStyle = u.side === 'blue' ? '#091428' : '#2a0b12'; ctx.fill();
+    ctx.fillStyle = vSide === 'blue' ? '#091428' : '#2a0b12'; ctx.fill();
     const img = AssetDB.getCanvasImg('champions', u.ch.id);
     if (img) {
       ctx.clip(); ctx.drawImage(img, px - champR, py - champR, champR * 2, champR * 2);
@@ -23537,7 +23629,7 @@ function drawLiveRift() {
     }
     ctx.restore();
 
-    ctx.strokeStyle = isBlueCamper ? '#2DD4BF' : isBlueInvader ? '#F97316' : isBlueRoamer ? '#FACC15' : (u.side === 'blue' ? '#0AC8B9' : '#E84057');
+    ctx.strokeStyle = isBlueCamper ? '#2DD4BF' : isBlueInvader ? '#F97316' : isBlueRoamer ? '#FACC15' : (vSide === 'blue' ? '#0AC8B9' : '#E84057');
     ctx.lineWidth = (u.spikeTicks > 0 || isBlueInvader || isBlueRoamer || isBlueCamper) ? 2.8 : 2;
     ctx.beginPath(); ctx.arc(px, py, champR, 0, Math.PI * 2); ctx.stroke();
 
