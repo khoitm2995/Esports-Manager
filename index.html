@@ -17377,30 +17377,84 @@ function awardTeamGold(side, totalGold, focusUnits = null) {
   recipients.forEach(u => { u.gold += share; });
 }
 
+// 18 Bụi Cỏ chuẩn bản đồ Summoner's Rift (cắm mắt, núp bắt lẻ & che khuất tầm nhìn khi không có mắt!)
+const MAP_BUSHES = [
+  // Top Lane & Top River
+  { id: 'top_lane_mid',    x: 0.125, y: 0.165, rx: 0.028, ry: 0.017, ang: -0.78, zone: 'lane_bush', lane: 'top', label: 'Bụi Cỏ Đường Trên' },
+  { id: 'top_tri_blue',    x: 0.205, y: 0.275, rx: 0.025, ry: 0.016, ang:  0.60, zone: 'lane_bush', lane: 'top', label: 'Bụi Chạc Ba Top (Xanh)' },
+  { id: 'top_river',       x: 0.275, y: 0.245, rx: 0.024, ry: 0.015, ang:  0.75, zone: 'baron',     lane: 'top', label: 'Bụi Sông Trên' },
+  { id: 'top_pixel',       x: 0.375, y: 0.345, rx: 0.020, ry: 0.015, ang:  0.78, zone: 'baron',     lane: 'top', label: 'Bụi Chấm Sông Trên' },
+  { id: 'baron_banana',    x: 0.435, y: 0.265, rx: 0.026, ry: 0.015, ang: -0.45, zone: 'baron',     lane: 'top', label: 'Bụi Chuối Cửa Baron' },
+  // Mid Lane & Raptor Entrances
+  { id: 'mid_top_river',   x: 0.435, y: 0.435, rx: 0.025, ry: 0.014, ang: -0.78, zone: 'lane_bush', lane: 'mid', label: 'Bụi Sông Trên Mid' },
+  { id: 'mid_bot_river',   x: 0.565, y: 0.565, rx: 0.025, ry: 0.014, ang: -0.78, zone: 'lane_bush', lane: 'mid', label: 'Bụi Sông Dưới Mid' },
+  { id: 'blue_raptor_bush',x: 0.420, y: 0.570, rx: 0.022, ry: 0.014, ang:  0.50, zone: 'defense',   lane: 'mid', label: 'Bụi Bãi Chim (Xanh)' },
+  { id: 'red_raptor_bush', x: 0.580, y: 0.430, rx: 0.022, ry: 0.014, ang:  0.50, zone: 'invade',    lane: 'mid', label: 'Bụi Bãi Chim (Địch)' },
+  // Bot Lane & Bot River
+  { id: 'bot_pixel',       x: 0.625, y: 0.655, rx: 0.020, ry: 0.015, ang:  0.78, zone: 'dragon',    lane: 'bot', label: 'Bụi Chấm Sông Dưới' },
+  { id: 'dragon_banana',   x: 0.565, y: 0.735, rx: 0.026, ry: 0.015, ang: -0.45, zone: 'dragon',    lane: 'bot', label: 'Bụi Chuối Cửa Rồng' },
+  { id: 'bot_river',       x: 0.725, y: 0.755, rx: 0.024, ry: 0.015, ang:  0.75, zone: 'dragon',    lane: 'bot', label: 'Bụi Sông Dưới' },
+  { id: 'bot_tri_red',     x: 0.795, y: 0.725, rx: 0.025, ry: 0.016, ang:  0.60, zone: 'lane_bush', lane: 'bot', label: 'Bụi Chạc Ba Bot (Địch)' },
+  { id: 'bot_lane_mid',    x: 0.875, y: 0.835, rx: 0.028, ry: 0.017, ang: -0.78, zone: 'lane_bush', lane: 'bot', label: 'Bụi Cỏ Đường Dưới' },
+  // Deep Jungle Buff Bushes
+  { id: 'blue_blue_bush',  x: 0.305, y: 0.460, rx: 0.023, ry: 0.014, ang:  0.35, zone: 'defense',   lane: 'jgl', label: 'Bụi Bùa Xanh (Nhà)' },
+  { id: 'blue_red_bush',   x: 0.485, y: 0.765, rx: 0.023, ry: 0.014, ang: -0.35, zone: 'defense',   lane: 'jgl', label: 'Bụi Bùa Đỏ (Nhà)' },
+  { id: 'red_red_bush',    x: 0.515, y: 0.235, rx: 0.023, ry: 0.014, ang: -0.35, zone: 'invade',    lane: 'jgl', label: 'Bụi Bùa Đỏ (Địch)' },
+  { id: 'red_blue_bush',   x: 0.695, y: 0.540, rx: 0.023, ry: 0.014, ang:  0.35, zone: 'invade',    lane: 'jgl', label: 'Bụi Bùa Xanh (Địch)' }
+];
+
+function getBushAtPoint(x, y, pad = 0.014) {
+  for (let i = 0; i < MAP_BUSHES.length; i++) {
+    const b = MAP_BUSHES[i];
+    const r = Math.max(b.rx, b.ry) + pad;
+    const dx = x - b.x, dy = y - b.y;
+    if (dx * dx + dy * dy <= r * r) return b;
+  }
+  return null;
+}
+
 const WARD_SPOTS = {
   dragon: [
-    { x: 0.61, y: 0.64 }, { x: 0.72, y: 0.73 }, { x: 0.56, y: 0.74 }, { x: 0.77, y: 0.62 }
+    { x: 0.625, y: 0.655, bushId: 'bot_pixel' },
+    { x: 0.725, y: 0.755, bushId: 'bot_river' },
+    { x: 0.565, y: 0.735, bushId: 'dragon_banana' },
+    { x: 0.795, y: 0.725, bushId: 'bot_tri_red' }
   ],
   baron: [
-    { x: 0.39, y: 0.36 }, { x: 0.28, y: 0.27 }, { x: 0.44, y: 0.26 }, { x: 0.23, y: 0.38 }
+    { x: 0.375, y: 0.345, bushId: 'top_pixel' },
+    { x: 0.275, y: 0.245, bushId: 'top_river' },
+    { x: 0.435, y: 0.265, bushId: 'baron_banana' },
+    { x: 0.205, y: 0.275, bushId: 'top_tri_blue' }
   ],
   invade: [
-    { x: 0.58, y: 0.44 }, { x: 0.68, y: 0.33 }, { x: 0.53, y: 0.24 }, { x: 0.74, y: 0.48 }
+    { x: 0.580, y: 0.430, bushId: 'red_raptor_bush' },
+    { x: 0.695, y: 0.540, bushId: 'red_blue_bush' },
+    { x: 0.515, y: 0.235, bushId: 'red_red_bush' },
+    { x: 0.725, y: 0.755, bushId: 'bot_river' }
   ],
   defense: [
-    { x: 0.42, y: 0.56 }, { x: 0.32, y: 0.67 }, { x: 0.47, y: 0.76 }, { x: 0.26, y: 0.52 }
+    { x: 0.420, y: 0.570, bushId: 'blue_raptor_bush' },
+    { x: 0.305, y: 0.460, bushId: 'blue_blue_bush' },
+    { x: 0.485, y: 0.765, bushId: 'blue_red_bush' },
+    { x: 0.205, y: 0.275, bushId: 'top_tri_blue' }
   ],
   lane_bush: [
-    { x: 0.23, y: 0.26, lane: 'top' }, { x: 0.43, y: 0.44, lane: 'mid' }, { x: 0.56, y: 0.57, lane: 'mid' }, { x: 0.75, y: 0.77, lane: 'bot' }
+    { x: 0.205, y: 0.275, lane: 'top', bushId: 'top_tri_blue' },
+    { x: 0.435, y: 0.435, lane: 'mid', bushId: 'mid_top_river' },
+    { x: 0.565, y: 0.565, lane: 'mid', bushId: 'mid_bot_river' },
+    { x: 0.725, y: 0.755, lane: 'bot', bushId: 'bot_river' }
   ],
   lane_bush_red: [
-    { x: 0.27, y: 0.22, lane: 'top' }, { x: 0.45, y: 0.42, lane: 'mid' }, { x: 0.57, y: 0.54, lane: 'mid' }, { x: 0.79, y: 0.74, lane: 'bot' }
+    { x: 0.275, y: 0.245, lane: 'top', bushId: 'top_river' },
+    { x: 0.435, y: 0.435, lane: 'mid', bushId: 'mid_top_river' },
+    { x: 0.565, y: 0.565, lane: 'mid', bushId: 'mid_bot_river' },
+    { x: 0.795, y: 0.725, lane: 'bot', bushId: 'bot_tri_red' }
   ]
 };
 
 const RIVER_CAMP_SPOTS = {
-  camp_top_river: { x: 0.375, y: 0.345, label: 'Sông Trên (Cánh Baron/Sâu)' },
-  camp_bot_river: { x: 0.625, y: 0.655, label: 'Sông Dưới (Cánh Rồng)' }
+  camp_top_river: { x: 0.375, y: 0.345, bushId: 'top_pixel', label: 'Bụi Chấm Sông Trên (Baron/Sâu)' },
+  camp_bot_river: { x: 0.625, y: 0.655, bushId: 'bot_pixel', label: 'Bụi Chấm Sông Dưới (Rồng)' }
 };
 
 const WIN_COND_LABELS = {
@@ -17916,30 +17970,50 @@ function getBlueVisionSources() {
   if (!L) return [];
   const sources = [];
   L.units.forEach(u => {
-    if (u.side === 'blue' && u.alive) sources.push({ x: u.x, y: u.y, r: 0.13 });
+    if (u.side === 'blue' && u.alive) sources.push({ x: u.x, y: u.y, r: 0.13, kind: 'unit' });
   });
   const bs = L.structs.blue;
-  ['top', 'mid', 'bot'].forEach(l => bs.lanes[l].forEach(o => { if (o.alive) sources.push({ x: o.x, y: o.y, r: 0.11 }); }));
-  bs.nexusTowers.forEach(o => { if (o.alive) sources.push({ x: o.x, y: o.y, r: 0.115 }); });
-  if (bs.nexus.alive) sources.push({ x: bs.nexus.x, y: bs.nexus.y, r: 0.15 });
+  ['top', 'mid', 'bot'].forEach(l => bs.lanes[l].forEach(o => { if (o.alive) sources.push({ x: o.x, y: o.y, r: 0.11, kind: 'struct' }); }));
+  bs.nexusTowers.forEach(o => { if (o.alive) sources.push({ x: o.x, y: o.y, r: 0.115, kind: 'struct' }); });
+  if (bs.nexus.alive) sources.push({ x: bs.nexus.x, y: bs.nexus.y, r: 0.15, kind: 'struct' });
   ['top', 'mid', 'bot'].forEach(l => {
     const p = laneCoord(l, L.lanePush[l] - 0.015);
-    sources.push({ x: p.x, y: p.y, r: 0.088 });
+    sources.push({ x: p.x, y: p.y, r: 0.088, kind: 'minion' });
   });
   L.wards.forEach(w => {
-    if (w.side === 'blue' && w.expiresAt > L.sec) sources.push({ x: w.x, y: w.y, r: w.r });
+    if (w.side === 'blue' && w.expiresAt > L.sec) sources.push({ x: w.x, y: w.y, r: w.r, kind: 'ward' });
   });
   L.sweeps.forEach(sw => {
-    if (sw.side === 'blue' && sw.until > L.sec) sources.push({ x: sw.x, y: sw.y, r: sw.r });
+    if (sw.side === 'blue' && sw.until > L.sec) sources.push({ x: sw.x, y: sw.y, r: sw.r, kind: 'sweep' });
+  });
+  // 🦀 Miếu Tầm Nhìn Cua Kỳ Cục (Scuttle Speed Shrine — 90s temporary river vision!)
+  (L.scuttleShrines || []).forEach(sh => {
+    if (sh.side === 'blue' && sh.expiresAt > L.sec) sources.push({ x: sh.x, y: sh.y, r: sh.r || 0.145, kind: 'shrine' });
   });
   return sources;
 }
 
-function isPointVisibleToBlue(x, y, sources = null) {
+function isPointVisibleToBlue(x, y, sources = null, checkBushStealth = false) {
   const L = M?.live;
   if (!L || !L.fogOfWar) return true;
   if (L.scryerCones && L.scryerCones.some(c => c.side === 'blue' && c.until > L.sec && isPointInScryerCone(x, y, c))) return true;
   const list = sources || getBlueVisionSources();
+  // Real LoL Bush Stealth: an enemy hiding inside a bush cannot be seen from outside unless Blue has a ward/sweep/shrine/ally inside or right next to that bush!
+  if (checkBushStealth) {
+    const bush = getBushAtPoint(x, y, 0.012);
+    if (bush) {
+      const bushRad = Math.max(bush.rx, bush.ry);
+      for (let i = 0; i < list.length; i++) {
+        const s = list[i];
+        const dx = bush.x - s.x, dy = bush.y - s.y;
+        if (s.kind === 'sweep' && dx * dx + dy * dy <= (s.r + bushRad) * (s.r + bushRad)) return true;
+        if (s.kind === 'ward' && dx * dx + dy * dy <= (bushRad + 0.048) * (bushRad + 0.048)) return true;
+        if (s.kind === 'unit' && dx * dx + dy * dy <= (bushRad + 0.050) * (bushRad + 0.050)) return true;
+        if (s.kind === 'shrine' && dx * dx + dy * dy <= (bushRad + 0.060) * (bushRad + 0.060)) return true;
+      }
+      return false;
+    }
+  }
   for (let i = 0; i < list.length; i++) {
     const s = list[i];
     const dx = x - s.x, dy = y - s.y;
@@ -18005,9 +18079,11 @@ function getStagePower(side) {
   const oppUlts = getReadyUltsCount(side === 'blue' ? 'red' : 'blue');
   const ultMod = clamp((myUlts - oppUlts) * 0.95, -4.2, 4.2);
 
-  // Vision Advantage Modifier
-  const bActiveWards = L.wards.filter(w => w.side === 'blue' && w.expiresAt > L.sec).length;
-  const rActiveWards = L.wards.filter(w => w.side === 'red' && w.expiresAt > L.sec).length;
+  // Vision Advantage Modifier (Wards + Active Scuttle Vision Shrines!)
+  const bActiveWards = L.wards.filter(w => w.side === 'blue' && w.expiresAt > L.sec).length
+    + (L.scuttleShrines || []).filter(sh => sh.side === 'blue' && sh.expiresAt > L.sec).length * 1.5;
+  const rActiveWards = L.wards.filter(w => w.side === 'red' && w.expiresAt > L.sec).length
+    + (L.scuttleShrines || []).filter(sh => sh.side === 'red' && sh.expiresAt > L.sec).length * 1.5;
   const visDiff = (side === 'blue' ? (bActiveWards - rActiveWards) : (rActiveWards - bActiveWards));
   let visionMod = clamp(visDiff * 0.85, -3.0, 3.0);
   if (side === 'blue' && L.blueSweepBuffUntil > L.sec) visionMod += 1.6;
@@ -18171,6 +18247,12 @@ function startLiveRiftGame() {
     analysis,
     structs: createMapStructures(),
     jungleCamps: createJungleCamps(),
+    scuttles: createScuttleCrabs(), // 🦀 2 Cua Kỳ Cục Sông Trên & Sông Dưới (mọc 03:30, hồi 02:30)
+    scuttleShrines: [],             // ✨ Miếu Tầm Nhìn Cua Kỳ Cục (tồn tại 90s sau khi hạ Cua!)
+    scuttleContestOrder: null,      // null | 'top' | 'bot' | 'auto'
+    scuttleSkirmishCd: 0,
+    bushAmbush: null,               // { bushId, x, y, label, until } — Coach click phải vào bụi để núp bắt lẻ!
+    hoveredBushId: null,
     campClearTimer: 26,
     supScoutTimer: 28,
     lanePush: { top: 0.50, mid: 0.50, bot: 0.50 },
@@ -18388,6 +18470,182 @@ function createJungleCamps() {
     mk('r_blue',    'red',  'bot', 'Bùa Xanh (Địch)',   0.745, 0.515, true,  'blue'),
     mk('r_gromp',   'red',  'bot', 'Cóc Gromp (Địch)',  0.835, 0.565, false, null)
   ];
+}
+
+// 🧭 Vòng Rừng Chuẩn Thi Đấu LMHT (Tuần tự theo cánh: Dọn xong 6 bãi hoặc nửa cánh -> ra Cua Kỳ Cục / Gank đúng đường!)
+const JUNGLE_CLEAR_ROUTES = {
+  blue: {
+    bot_to_top: ['b_red', 'b_krugs', 'b_raptors', 'b_wolves', 'b_blue', 'b_gromp'],   // Bắt đầu Đỏ -> lên Top/Cua Trên
+    top_to_bot: ['b_blue', 'b_gromp', 'b_wolves', 'b_raptors', 'b_red', 'b_krugs']    // Bắt đầu Xanh -> xuống Bot/Cua Dưới
+  },
+  red: {
+    bot_to_top: ['r_blue', 'r_gromp', 'r_wolves', 'r_raptors', 'r_red', 'r_krugs'],   // Bắt đầu Xanh -> lên Top/Cua Trên
+    top_to_bot: ['r_red', 'r_krugs', 'r_raptors', 'r_wolves', 'r_blue', 'r_gromp']    // Bắt đầu Đỏ -> xuống Bot/Cua Dưới
+  }
+};
+
+function getDesiredJungleRouteDir(side) {
+  const L = M?.live;
+  if (!L) return 'bot_to_top';
+  if (side === 'blue') {
+    const jOrd = L.laneOrders?.JGL;
+    if (L.focusLane === 'bot' || jOrd?.target === 'bot' || L.winCond === 'protect') return 'top_to_bot';
+    if (L.focusLane === 'top' || jOrd?.target === 'top') return 'bot_to_top';
+    if (L.scuttleContestOrder === 'bot') return 'top_to_bot';
+    if (L.scuttleContestOrder === 'top') return 'bot_to_top';
+    // Alternate route smoothly based on upcoming major objective (Dragon vs Baron/Grubs)
+    return (L.sec < 1080 && (L.obj.dragon.spawnAt - L.sec) < 90) ? 'top_to_bot' : 'bot_to_top';
+  }
+  const redPrefBot = L.redAI?.visionZone === 'dragon' || (L.sec < 1080 && (L.obj.dragon.spawnAt - L.sec) < 75);
+  return redPrefBot ? 'top_to_bot' : 'bot_to_top';
+}
+
+function getNextJungleCampForUnit(u) {
+  const L = M?.live;
+  if (!L || !L.jungleCamps) return null;
+  const side = u.side;
+  const dir = u.jglPathDir || getDesiredJungleRouteDir(side);
+  u.jglPathDir = dir;
+  const route = JUNGLE_CLEAR_ROUTES[side][dir] || JUNGLE_CLEAR_ROUTES[side].bot_to_top;
+  // Stick to current target camp while it is still alive
+  if (u.targetCampId) {
+    const cur = L.jungleCamps.find(c => c.id === u.targetCampId && c.side === side && c.alive);
+    if (cur) return cur;
+  }
+  // Pick the next alive camp in strict sequential order!
+  for (let i = 0; i < route.length; i++) {
+    const camp = L.jungleCamps.find(c => c.id === route[i] && c.alive);
+    if (camp) {
+      u.targetCampId = camp.id;
+      return camp;
+    }
+  }
+  // If all camps are cleared, flip/refresh route preference for next respawn wave
+  u.targetCampId = null;
+  u.jglPathDir = getDesiredJungleRouteDir(side);
+  return null;
+}
+
+// 🦀 Cua Kỳ Cục (Rift Scuttler) — Mọc 03:30 ở cả 2 sông, hồi 02:30, hạ xong tạo Miếu Tầm Nhìn Sông 90s!
+function createScuttleCrabs() {
+  return [
+    {
+      id: 'top',
+      label: 'Cua Sông Trên',
+      x: 0.345, y: 0.365,
+      shrineX: 0.345, shrineY: 0.365,
+      p1: { x: 0.295, y: 0.315 }, p2: { x: 0.395, y: 0.415 },
+      phase: 0.4,
+      alive: false,
+      spawnAt: 210, // 03:30 chuẩn LMHT!
+      respawnDur: 150, // 02:30
+      blueProg: 0, redProg: 0,
+      lastKilledBy: null
+    },
+    {
+      id: 'bot',
+      label: 'Cua Sông Dưới',
+      x: 0.655, y: 0.635,
+      shrineX: 0.655, shrineY: 0.635,
+      p1: { x: 0.605, y: 0.585 }, p2: { x: 0.705, y: 0.685 },
+      phase: 2.1,
+      alive: false,
+      spawnAt: 210, // 03:30 chuẩn LMHT!
+      respawnDur: 150, // 02:30
+      blueProg: 0, redProg: 0,
+      lastKilledBy: null
+    }
+  ];
+}
+
+// 🌿 Bấm trực tiếp vào Bụi Cỏ trên bản đồ để cử đồng đội gần nhất ra Cắm Mắt (vẫn giữ SUP gần AD!)
+function orderUnitToWardBush(bush, isControl = false) {
+  const L = M?.live;
+  if (!L || !bush || L.ended) return null;
+  const min = L.sec / 60;
+  const adcUnit = L.units.find(u => u.side === 'blue' && u.idx === 3);
+  const distFromAdc = (adcUnit && adcUnit.alive) ? Math.hypot(bush.x - adcUnit.x, bush.y - adcUnit.y) : 0;
+  const isTopHalf = bush.lane === 'top' || (bush.x + bush.y < 0.84);
+  const supAllowed = !isTopHalf && distFromAdc <= 0.44;
+  const eligible = L.units
+    .filter(u => u.side === 'blue' && u.alive && (u.idx !== 4 || supAllowed))
+    .sort((a, b) => Math.hypot(a.x - bush.x, a.y - bush.y) - Math.hypot(b.x - bush.x, b.y - bush.y));
+  const wardCapable = eligible.filter(u => isControl
+    ? getUnitWardCounts('blue', u.idx).control < VISION_RULES.MAX_CONTROL_PER_PLAYER
+    : (u.trinket === 'stealth_ward' || (u.idx === 4 && u.supQuestDone)));
+  const walker = wardCapable[0] || eligible[0];
+  if (!walker) return null;
+  walker.wardTask = {
+    x: bush.x, y: bush.y,
+    zone: bush.zone || 'lane_bush',
+    bushId: bush.id,
+    bushLabel: bush.label,
+    control: isControl,
+    wardType: isControl ? 'control' : 'stealth',
+    startedAt: L.sec
+  };
+  SFX.play('tactic');
+  toast(`👁️ Cử ${walker.p.name} (${ROLES[walker.idx]}) đi cắm mắt vào ${bush.label}!`, '#38BDF8');
+  return walker;
+}
+
+// 🌿 Núp Bụi Bắt Lẻ tại đúng bụi cỏ HLV chọn trên bản đồ (38 giây, tự tắt sau khi bắt xong!)
+function orderBushAmbush(bush) {
+  const L = M?.live;
+  if (!L || !bush || L.ended) return;
+  const bJgl = L.units.find(u => u.side === 'blue' && u.idx === 1 && u.alive);
+  if (!bJgl) {
+    toast('⚠️ Rừng đang đếm số, chưa thể ra núp bụi bắt lẻ!', '#F97316');
+    return;
+  }
+  if (L.bushAmbush && L.bushAmbush.bushId === bush.id) {
+    L.bushAmbush = null;
+    toast(`🌿 Đã hủy núp bụi tại ${bush.label} — Rừng quay lại vòng rừng.`, '#94A3B8');
+    updateControlButtons();
+    return;
+  }
+  if (String(L.focusLane || '').startsWith('camp_')) {
+    L.focusLane = 'farm';
+    L.riverCampUntil = 0;
+  }
+  L.bushAmbush = { bushId: bush.id, x: bush.x, y: bush.y, label: bush.label, until: L.sec + 38 };
+  SFX.play('tactic');
+  toast(`🌿 ${bJgl.p.name} đang di chuyển vào ${bush.label} núp bắt lẻ (38s)!`, '#22C55E');
+  updateControlButtons();
+}
+
+// 🦀 Ra lệnh Rừng ưu tiên ăn / tranh Cua Kỳ Cục!
+function orderScuttleContest(targetId = 'auto') {
+  const L = M?.live;
+  if (!L || L.ended) return;
+  if (L.scuttleContestOrder && (targetId === 'auto' || L.scuttleContestOrder === targetId)) {
+    L.scuttleContestOrder = null;
+    toast('🦀 Đã tắt ưu tiên tranh Cua — Rừng quay lại vòng rừng chuẩn.', '#94A3B8');
+    updateControlButtons();
+    return;
+  }
+  const aliveScuttles = (L.scuttles || []).filter(sc => sc.alive);
+  if (!aliveScuttles.length && targetId === 'auto') {
+    const nextSpawn = Math.min(...(L.scuttles || [{ spawnAt: 210 }]).map(sc => sc.spawnAt));
+    const left = Math.max(0, Math.ceil(nextSpawn - L.sec));
+    L.scuttleContestOrder = 'auto';
+    toast(`🦀 Cua Kỳ Cục hồi sau ${fmtTimer(left)} — Rừng sẽ tự vòng ra sông tranh ngay khi Cua mọc!`, '#0AC8B9');
+    updateControlButtons();
+    return;
+  }
+  const chosenId = targetId !== 'auto'
+    ? targetId
+    : (aliveScuttles.length === 1 ? aliveScuttles[0].id : (() => {
+        const bJgl = L.units.find(u => u.side === 'blue' && u.idx === 1);
+        if (!bJgl) return aliveScuttles[0].id;
+        return Math.hypot(bJgl.x - aliveScuttles[0].x, bJgl.y - aliveScuttles[0].y) <= Math.hypot(bJgl.x - aliveScuttles[1].x, bJgl.y - aliveScuttles[1].y)
+          ? aliveScuttles[0].id : aliveScuttles[1].id;
+      })());
+  L.scuttleContestOrder = chosenId;
+  const lbl = chosenId === 'top' ? 'Cua Sông Trên' : 'Cua Sông Dưới';
+  SFX.play('tactic');
+  toast(`🦀 Rừng ưu tiên di chuyển ra ăn/tranh ${lbl} để lấy Miếu Tầm Nhìn 90s!`, '#0AC8B9');
+  updateControlButtons();
 }
 
 const LANE_ORDER_DEFS = {
@@ -20063,6 +20321,21 @@ function updateControlButtons() {
     const left = L.focusLane === 'camp_bot_river' && L.riverCampUntil > L.sec ? ` (${Math.ceil(L.riverCampUntil - L.sec)}s)` : '';
     cbBtn.textContent = `🌊 Rình Sông Dưới${left}`;
   }
+  const scBtn = $('btnScuttleContest');
+  if (scBtn && L.scuttles) {
+    const aliveSc = L.scuttles.filter(sc => sc.alive);
+    scBtn.classList.toggle('btn-active-ctrl', !!L.scuttleContestOrder);
+    if (L.scuttleContestOrder) {
+      const tag = L.scuttleContestOrder === 'top' ? 'Trên' : L.scuttleContestOrder === 'bot' ? 'Dưới' : 'Sông';
+      scBtn.textContent = `🦀 Tranh Cua ${tag}`;
+    } else if (aliveSc.length) {
+      scBtn.textContent = `🦀 Ăn/Tranh Cua (${aliveSc.length})`;
+    } else {
+      const nextAt = Math.min(...L.scuttles.map(sc => sc.spawnAt));
+      const left = Math.max(0, Math.ceil(nextAt - L.sec));
+      scBtn.textContent = `🦀 Cua: ${Math.floor(left / 60)}:${(left % 60).toString().padStart(2, '0')}`;
+    }
+  }
   const keepBtn = $('btnRoam_none');
   if (keepBtn) keepBtn.classList.toggle('btn-active-ctrl', L.roamLanes.length === 0);
   ['top', 'mid', 'bot'].forEach(rl => {
@@ -20421,6 +20694,7 @@ function renderLiveMatchShell() {
           <canvas id="riftCanvas"></canvas>
           <div id="keyMomentMount"></div>
         </div>
+        <div class="text-muted" style="font-size:10px;line-height:1.3;padding:0 2px;">💡 <b>Bấm trực tiếp bản đồ:</b> Bấm <b>🌿 Bụi</b> để cắm mắt (Chuột phải: Rừng núp bụi bắt lẻ) · Bấm <b>🦀 Cua Kỳ Cục</b> để cử Rừng ra ăn/tranh.</div>
 
         <div id="visionStatusBar" class="panel flex flex-wrap items-center justify-between gap-2" style="padding:6px 10px;font-size:11px;"></div>
 
@@ -20471,6 +20745,7 @@ function renderLiveMatchShell() {
               <span class="coach-row-sep" aria-hidden="true"></span>
               <button id="btnFl_camp_top_river" class="btn btn-sm btn-ghost" style="border-style:dashed;" onclick="setLiveFocus('camp_top_river')" title="Tình huống: Rừng núp bụi Sông Trên bắt lẻ người đi cắm mắt (tự tắt sau khi bắt xong hoặc hết 40s, bấm lần nữa để hủy)">🌊 Rình Sông Trên</button>
               <button id="btnFl_camp_bot_river" class="btn btn-sm btn-ghost" style="border-style:dashed;" onclick="setLiveFocus('camp_bot_river')" title="Tình huống: Rừng núp bụi Sông Dưới bắt lẻ Hỗ Trợ/Rừng địch (tự tắt sau khi bắt xong hoặc hết 40s, bấm lần nữa để hủy)">🌊 Rình Sông Dưới</button>
+              <button id="btnScuttleContest" class="btn btn-sm btn-ghost" onclick="orderScuttleContest('auto')" title="Cử Rừng ra ăn/tranh Cua Kỳ Cục (03:30) để mở Miếu Tầm Nhìn Sông 90s">🦀 Tranh Cua</button>
             </div>
 
             <div id="tacticTradeoffHint" class="card" style="padding:5px 8px;font-size:10.5px;line-height:1.35;"></div>
@@ -20537,7 +20812,68 @@ function renderLiveMatchShell() {
     </div>
   </div>`;
   resizeLiveCanvas();
+  bindRiftCanvasInteraction();
   updateControlButtons();
+}
+
+function bindRiftCanvasInteraction() {
+  const c = $('riftCanvas');
+  if (!c || c._riftBound) return;
+  c._riftBound = true;
+  const toLogical = (e) => {
+    const rect = c.getBoundingClientRect();
+    const nx = clamp((e.clientX - rect.left) / Math.max(1, rect.width), 0, 1);
+    const ny = clamp((e.clientY - rect.top) / Math.max(1, rect.height), 0, 1);
+    const flipMap = M?.playerMapSide === 'red';
+    return flipMap ? { x: ny, y: nx } : { x: nx, y: ny };
+  };
+  const findHit = (pt) => {
+    const L = M?.live;
+    if (!L) return null;
+    const hitSc = (L.scuttles || []).find(sc => sc.alive && Math.hypot(pt.x - sc.x, pt.y - sc.y) <= 0.045);
+    if (hitSc) return { type: 'scuttle', item: hitSc };
+    const hitBush = getBushAtPoint(pt.x, pt.y, 0.016);
+    if (hitBush) return { type: 'bush', item: hitBush };
+    return null;
+  };
+  c.addEventListener('mousemove', (e) => {
+    const L = M?.live;
+    if (!L || L.ended) return;
+    const hit = findHit(toLogical(e));
+    L.hoveredBushId = hit?.type === 'bush' ? hit.item.id : null;
+    c.style.cursor = hit ? 'pointer' : 'default';
+    c.title = hit?.type === 'scuttle'
+      ? `🦀 ${hit.item.label} — Bấm để cử Rừng ra ăn/tranh lấy Miếu Tầm Nhìn 90s`
+      : hit?.type === 'bush'
+        ? `🌿 ${hit.item.label} — Bấm trái: Cắm Mắt (Shift+Bấm: Mắt Tím) · Bấm phải: Rừng Núp Bụi Bắt Lẻ`
+        : '';
+  });
+  c.addEventListener('mouseleave', () => {
+    if (M?.live) M.live.hoveredBushId = null;
+    c.style.cursor = 'default';
+  });
+  c.addEventListener('click', (e) => {
+    const L = M?.live;
+    if (!L || L.ended) return;
+    const hit = findHit(toLogical(e));
+    if (!hit) return;
+    if (hit.type === 'scuttle') {
+      orderScuttleContest(hit.item.id);
+    } else if (hit.type === 'bush') {
+      orderUnitToWardBush(hit.item, !!e.shiftKey);
+    }
+    drawLiveRift();
+  });
+  c.addEventListener('contextmenu', (e) => {
+    const L = M?.live;
+    if (!L || L.ended) return;
+    const hit = findHit(toLogical(e));
+    if (hit?.type === 'bush') {
+      e.preventDefault();
+      orderBushAmbush(hit.item);
+      drawLiveRift();
+    }
+  });
 }
 
 function resizeLiveCanvas() {
@@ -21752,36 +22088,153 @@ function liveMatchTick() {
       }
     });
 
-    // Natural Jungler camp clears on own side so camps genuinely disappear & respawn
-    L.campClearTimer = (L.campClearTimer ?? 24) - step;
-    if (L.campClearTimer <= 0 && min >= 1.5 && !L.activePlay) {
-      L.campClearTimer = randInt(24, 34);
-      if (bJglCamp && invOrd?.mode !== 'invade' && !String(L.focusLane || '').startsWith('camp_')) {
-        const bAliveCamps = L.jungleCamps.filter(c => c.side === 'blue' && c.alive);
-        if (bAliveCamps.length) {
-          const pick = bAliveCamps.find(c => c.isBuff) || bAliveCamps[randInt(0, bAliveCamps.length - 1)];
-          pick.alive = false;
-          pick.respawnAt = L.sec + pick.respawnDur;
-          pick.knownAlive = false;
-          pick.knownRespawnAt = pick.respawnAt;
-        }
+    // 🧭 Physical Sequential Camp Clear: Junglers ONLY clear a camp when they physically walk to it & finish hitting it!
+    const clearDurFor = (u, camp) => clamp((camp.isBuff ? 13.5 : 10.5) - (u.lvl || 1) * 0.35 - (u.itemsBuilt || 0) * 0.65, 4.5, 14.5);
+    [bJglCamp, rJglCamp].forEach(jU => {
+      if (!jU || !jU.alive || L.activePlay || jU.wardTask) return;
+      if (min < 1.35) return; // Quái rừng mọc lúc 01:21 - 01:30
+      const nearAlive = L.jungleCamps.find(c => c.alive && Math.hypot(jU.x - c.x, jU.y - c.y) <= 0.058);
+      if (!nearAlive) {
+        jU.campClearProg = Math.max(0, (jU.campClearProg || 0) - step * 0.5);
+        return;
       }
-      if (rJglCamp && !L.redAI.campRiver) {
-        const rAliveCamps = L.jungleCamps.filter(c => c.side === 'red' && c.alive);
-        if (rAliveCamps.length) {
-          const pick = rAliveCamps.find(c => c.isBuff) || rAliveCamps[randInt(0, rAliveCamps.length - 1)];
-          pick.alive = false;
-          pick.respawnAt = L.sec + pick.respawnDur;
-          // Blue only knows if Blue currently has vision on this camp!
-          const seenNow = blueAliveUnits.some(u => Math.hypot(u.x - pick.x, u.y - pick.y) <= 0.14)
-            || activeBlueWards.some(wd => Math.hypot(wd.x - pick.x, wd.y - pick.y) <= wd.r + 0.02);
+      const speedMult = (jU.side === 'blue' && (L.focusLane === 'farm' || L.laneOrders?.JGL?.mode === 'farm')) ? 1.22 : 1.0;
+      jU.campClearProg = (jU.campClearProg || 0) + step * speedMult;
+      if (L.tickCount % 6 === 0 && (jU.side === 'blue' || !L.fogOfWar || isPointVisibleToBlue(nearAlive.x, nearAlive.y))) {
+        L.fx.push({ type: 'ring', x: nearAlive.x, y: nearAlive.y, r: 3, maxR: 11, color: nearAlive.isBuff ? '#F59E0B' : '#FDE047', a: 0.65 });
+      }
+      if (jU.campClearProg >= clearDurFor(jU, nearAlive)) {
+        jU.campClearProg = 0;
+        nearAlive.alive = false;
+        nearAlive.respawnAt = L.sec + nearAlive.respawnDur;
+        jU.gold += nearAlive.isBuff ? 55 : 38;
+        jU.cs += nearAlive.isBuff ? 3 : 2;
+        if (jU.targetCampId === nearAlive.id) jU.targetCampId = null;
+        if (nearAlive.side === 'blue') {
+          nearAlive.knownAlive = false;
+          nearAlive.knownRespawnAt = nearAlive.respawnAt;
+          if (jU.side === 'red') {
+            addLiveLog(`⚠️ Rừng địch ${jU.p.name} vừa cướp mất ${nearAlive.name}!`, '#F97316');
+          }
+        } else {
+          const seenNow = jU.side === 'blue'
+            || blueAliveUnits.some(u => Math.hypot(u.x - nearAlive.x, u.y - nearAlive.y) <= 0.14)
+            || activeBlueWards.some(wd => Math.hypot(wd.x - nearAlive.x, wd.y - nearAlive.y) <= wd.r + 0.02);
           if (seenNow) {
-            pick.knownAlive = false;
-            pick.knownRespawnAt = pick.respawnAt;
-            pick.trackedByBlue = true;
+            nearAlive.knownAlive = false;
+            nearAlive.knownRespawnAt = nearAlive.respawnAt;
+            nearAlive.trackedByBlue = true;
+          }
+          if (jU.side === 'blue') {
+            addLiveLog(`🗡️ ${jU.p.name} cướp gọn ${nearAlive.name} của địch! Hồi sau ${fmtTimer(nearAlive.respawnDur)}.`, '#0AC8B9');
           }
         }
       }
+    });
+  }
+
+  // 🦀 Cua Kỳ Cục (Rift Scuttler): Spawn at 03:30, Patrol River, Contest Skirmish & Spawn 90s Vision Shrine!
+  L.scuttleSkirmishCd = Math.max(0, (L.scuttleSkirmishCd || 0) - step);
+  L.scuttleShrines = (L.scuttleShrines || []).filter(sh => sh.expiresAt > L.sec);
+  if (L.bushAmbush && L.sec >= L.bushAmbush.until) {
+    addLiveLog(`🌿 Hết thời gian núp bụi ${L.bushAmbush.label} — Rừng quay lại vòng rừng.`, '#94A3B8');
+    L.bushAmbush = null;
+  }
+  if (L.scuttles && L.scuttles.length) {
+    const bJglSc = L.units.find(u => u.side === 'blue' && u.idx === 1 && u.alive);
+    const rJglSc = L.units.find(u => u.side === 'red' && u.idx === 1 && u.alive);
+    let spawnedNow = false;
+    L.scuttles.forEach(sc => {
+      if (!sc.alive && L.sec >= sc.spawnAt) {
+        sc.alive = true;
+        sc.blueProg = 0;
+        sc.redProg = 0;
+        spawnedNow = true;
+      }
+      if (!sc.alive) return;
+      // Smooth river patrol movement
+      sc.phase = (sc.phase || 0) + step * 0.28;
+      const t = 0.5 + 0.5 * Math.sin(sc.phase);
+      sc.x = sc.p1.x + (sc.p2.x - sc.p1.x) * t;
+      sc.y = sc.p1.y + (sc.p2.y - sc.p1.y) * t;
+
+      const bNear = bJglSc && !L.activePlay && !bJglSc.wardTask && Math.hypot(bJglSc.x - sc.x, bJglSc.y - sc.y) <= 0.085;
+      const rNear = rJglSc && !L.activePlay && !rJglSc.wardTask && Math.hypot(rJglSc.x - sc.x, rJglSc.y - sc.y) <= 0.085;
+
+      const claimScuttle = (winnerSide, killerUnit, contested = false) => {
+        sc.alive = false;
+        sc.spawnAt = L.sec + sc.respawnDur;
+        sc.blueProg = 0;
+        sc.redProg = 0;
+        sc.lastKilledBy = winnerSide;
+        if (killerUnit) {
+          killerUnit.gold += 85;
+          killerUnit.cs += 4;
+          killerUnit.hp = Math.min(killerUnit.maxHp, Math.round(killerUnit.hp + killerUnit.maxHp * 0.14));
+          if (killerUnit.spellCd && killerUnit.spellCd[1] <= 0 && contested) killerUnit.spellCd[1] = 45;
+        }
+        // Replace existing shrine on this river side and spawn a 90s Vision & Speed Shrine!
+        L.scuttleShrines = (L.scuttleShrines || []).filter(sh => sh.id !== sc.id);
+        L.scuttleShrines.push({
+          id: sc.id,
+          side: winnerSide,
+          x: sc.shrineX,
+          y: sc.shrineY,
+          r: 0.145,
+          startedAt: L.sec,
+          expiresAt: L.sec + 90
+        });
+        if (winnerSide === 'blue') {
+          L.bVision += 4;
+          if (L.scuttleContestOrder === sc.id || L.scuttleContestOrder === 'auto') L.scuttleContestOrder = null;
+          SFX.play('tactic');
+        } else {
+          L.rVision += 4;
+        }
+        L.fx.push({ type: 'ring', x: sc.shrineX, y: sc.shrineY, r: 6, maxR: 34, color: winnerSide === 'blue' ? '#0AC8B9' : '#FB7185', a: 1 });
+        const teamTag = winnerSide === 'blue' ? M.blue.short : M.red.short;
+        addLiveLog(
+          `🦀 ${contested ? 'TRANH CUA THÀNH CÔNG! ' : ''}${killerUnit ? killerUnit.p.name : teamTag} (${teamTag}) hạ gục ${sc.label} — Mở Miếu Tầm Nhìn Sông trong 90s!`,
+          winnerSide === 'blue' ? '#0AC8B9' : '#FB7185'
+        );
+      };
+
+      // ⚔️ Contested Scuttle Skirmish when BOTH Junglers meet at the same Scuttle!
+      if (bNear && rNear && L.scuttleSkirmishCd <= 0 && !L.keyMoment) {
+        L.scuttleSkirmishCd = 28;
+        const bSmite = bJglSc.spellCd?.[1] <= 0 ? 6 : 0;
+        const rSmite = rJglSc.spellCd?.[1] <= 0 ? 6 : 0;
+        const bHelpers = L.units.filter(u => u.side === 'blue' && u.alive && u !== bJglSc && Math.hypot(u.x - sc.x, u.y - sc.y) <= 0.25);
+        const rHelpers = L.units.filter(u => u.side === 'red' && u.alive && u !== rJglSc && Math.hypot(u.x - sc.x, u.y - sc.y) <= 0.25);
+        const lanePrioBonus = sc.id === 'top'
+          ? ((L.lanePush.top - 0.5) + (L.lanePush.mid - 0.5)) * 18
+          : ((L.lanePush.bot - 0.5) + (L.lanePush.mid - 0.5)) * 18;
+        const bScore = (bJglSc.p.stats.mec + bJglSc.lvl * 4 + bJglSc.itemsBuilt * 7 + bSmite + bHelpers.length * 10 + lanePrioBonus) + randInt(-9, 9);
+        const rScore = (rJglSc.p.stats.mec + rJglSc.lvl * 4 + rJglSc.itemsBuilt * 7 + rSmite + rHelpers.length * 10) + randInt(-9, 9);
+        const blueWon = bScore >= rScore;
+        claimScuttle(blueWon ? 'blue' : 'red', blueWon ? bJglSc : rJglSc, true);
+        const winU = blueWon ? bJglSc : rJglSc;
+        const loseU = blueWon ? rJglSc : bJglSc;
+        winU.dmg += 420; loseU.dmg += 260;
+        if (Math.abs(bScore - rScore) >= 11 && Math.random() < 0.45) {
+          const helpers = blueWon ? bHelpers : rHelpers;
+          const fb = killUnit(loseU, winU, [winU, ...helpers], sc.x, sc.y);
+          addLiveLog(`${fb ? '🩸 CHIẾN CÔNG ĐẦU! ' : ''}⚔️ Giao tranh tranh ${sc.label}: ${winU.p.name} hạ luôn ${loseU.p.name} ngay trên sông!`, blueWon ? '#22C55E' : '#E84057');
+        } else if (loseU.spellCd && loseU.spellCd[0] <= 0 && Math.random() < 0.5) {
+          loseU.spellCd[0] = 240;
+          addLiveLog(`⚡ Tranh ${sc.label} nảy lửa: ${loseU.p.name} phải Tốc Biến rút lui về rừng!`, '#FACC15');
+        }
+      } else if (bNear) {
+        sc.blueProg = (sc.blueProg || 0) + step * (bJglSc.spellCd?.[1] <= 0 ? 1.45 : 1.0);
+        if (L.tickCount % 5 === 0) L.fx.push({ type: 'ring', x: sc.x, y: sc.y, r: 3, maxR: 12, color: '#0AC8B9', a: 0.7 });
+        if (sc.blueProg >= 5.5) claimScuttle('blue', bJglSc, false);
+      } else if (rNear) {
+        sc.redProg = (sc.redProg || 0) + step * (rJglSc.spellCd?.[1] <= 0 ? 1.45 : 1.0);
+        if (sc.redProg >= 5.5) claimScuttle('red', rJglSc, false);
+      }
+    });
+    if (spawnedNow && L.sec < 230) {
+      addLiveLog('🦀 Cua Kỳ Cục (03:30) đã xuất hiện ở Sông Trên & Sông Dưới! Bấm 🦀 Tranh Cua hoặc bấm trực tiếp vào Cua trên map để ăn lấy Miếu Tầm Nhìn 90s!', '#0AC8B9');
     }
   }
 
@@ -22131,54 +22584,94 @@ function liveMatchTick() {
       const defX = u.side === 'blue' ? 0.18 : 0.82;
       const defY = u.side === 'blue' ? 0.82 : 0.18;
       u.tx = defX + (u.idx - 2) * 0.022; u.ty = defY + (u.idx - 2) * 0.022;
+    } else if (isJgl && u.side === 'blue' && L.bushAmbush && L.sec < L.bushAmbush.until) {
+      // 🌿 Coach clicked a specific map bush -> Jungler physically walks inside that bush & hides to ambush!
+      u.tx = L.bushAmbush.x;
+      u.ty = L.bushAmbush.y;
+      u.state = 'camp';
+      moveLerp = 0.16;
     } else if (isCampingBlue && RIVER_CAMP_SPOTS[L.focusLane]) {
       const sp = RIVER_CAMP_SPOTS[L.focusLane];
-      u.tx = sp.x + Math.sin(L.sec * 0.18) * 0.008;
-      u.ty = sp.y + Math.cos(L.sec * 0.18) * 0.008;
+      u.tx = sp.x + Math.sin(L.sec * 0.18) * 0.005;
+      u.ty = sp.y + Math.cos(L.sec * 0.18) * 0.005;
       u.state = 'camp';
       moveLerp = 0.15;
     } else if (isCampingRed && RIVER_CAMP_SPOTS[L.redAI.campRiver]) {
       const sp = RIVER_CAMP_SPOTS[L.redAI.campRiver];
-      u.tx = clamp(sp.x + 0.025, 0.12, 0.88);
-      u.ty = clamp(sp.y - 0.02, 0.12, 0.88);
+      u.tx = clamp(sp.x + 0.008, 0.12, 0.88);
+      u.ty = clamp(sp.y - 0.008, 0.12, 0.88);
       u.state = 'camp';
       moveLerp = 0.14;
     } else if (isJgl) {
       const phaseAngle = L.sec * 0.045 + (u.side === 'blue' ? 0 : Math.PI);
-      if (u.side === 'blue' && (L.focusLane === 'invade' || uOrder?.mode === 'invade')) {
+      const aliveScuttles = (L.scuttles || []).filter(sc => sc.alive);
+      // Check if this Jungler wants to take/contest a live Scuttle Crab right now!
+      let targetScuttle = null;
+      if (aliveScuttles.length) {
+        if (u.side === 'blue' && L.scuttleContestOrder) {
+          targetScuttle = L.scuttleContestOrder === 'auto'
+            ? aliveScuttles.slice().sort((a, b) => Math.hypot(u.x - a.x, u.y - a.y) - Math.hypot(u.x - b.x, u.y - b.y))[0]
+            : aliveScuttles.find(sc => sc.id === L.scuttleContestOrder) || null;
+        } else {
+          // Natural Scuttle grab: when finishing a quadrant/clear near a live Scuttle (or in Objective mode)
+          const nearestSc = aliveScuttles.slice().sort((a, b) => Math.hypot(u.x - a.x, u.y - a.y) - Math.hypot(u.x - b.x, u.y - b.y))[0];
+          const ownAliveCnt = (L.jungleCamps || []).filter(c => c.side === u.side && c.alive).length;
+          const distToSc = Math.hypot(u.x - nearestSc.x, u.y - nearestSc.y);
+          if (distToSc <= 0.26 || ownAliveCnt <= 2 || (u.side === 'blue' && uOrder?.mode === 'obj')) {
+            targetScuttle = nearestSc;
+          }
+        }
+      }
+
+      if (targetScuttle) {
+        u.tx = targetScuttle.x;
+        u.ty = targetScuttle.y;
+        u.state = 'scuttle';
+        moveLerp = 0.16;
+      } else if (u.side === 'blue' && (L.focusLane === 'invade' || uOrder?.mode === 'invade')) {
         const invQuad = uOrder?.target === 'bot' ? 'bot' : 'top';
         const quadCamps = (L.jungleCamps || []).filter(c => c.side === 'red' && c.quad === invQuad);
-        const readyCamp = quadCamps.find(c => c.isBuff && (c.knownAlive || (c.knownRespawnAt > 0 && c.knownRespawnAt - L.sec <= 16)))
-          || quadCamps.find(c => c.knownAlive || (c.knownRespawnAt > 0 && c.knownRespawnAt - L.sec <= 16));
+        const readyCamp = quadCamps.find(c => c.isBuff && (c.knownAlive || (c.knownRespawnAt > 0 && c.knownRespawnAt - L.sec <= 14)))
+          || quadCamps.find(c => c.knownAlive || (c.knownRespawnAt > 0 && c.knownRespawnAt - L.sec <= 14));
         if (readyCamp) {
-          u.tx = clamp(readyCamp.x + Math.cos(phaseAngle) * 0.03, 0.36, 0.88);
-          u.ty = clamp(readyCamp.y + Math.sin(phaseAngle) * 0.03, 0.14, 0.64);
+          u.tx = readyCamp.x;
+          u.ty = readyCamp.y;
+          moveLerp = 0.15;
         } else {
-          // Waiting for tracked enemy camps in this quadrant to respawn -> farm own side safely!
-          u.tx = clamp(0.32 + Math.cos(phaseAngle * 1.2) * 0.14, 0.16, 0.50);
-          u.ty = clamp(0.66 + Math.sin(phaseAngle * 1.2) * 0.14, 0.48, 0.82);
+          const ownCamp = getNextJungleCampForUnit(u);
+          if (ownCamp) { u.tx = ownCamp.x; u.ty = ownCamp.y; moveLerp = 0.14; }
+          else { u.tx = 0.36; u.ty = 0.62; }
         }
-      } else if (u.side === 'blue' && (L.focusLane === 'farm' || uOrder?.mode === 'farm')) {
-        u.tx = clamp(0.32 + Math.cos(phaseAngle * 1.3) * 0.15, 0.16, 0.50);
-        u.ty = clamp(0.66 + Math.sin(phaseAngle * 1.3) * 0.15, 0.48, 0.82);
       } else if (u.side === 'blue' && uOrder?.mode === 'counter' && uOrder.target) {
-        const cp = laneCoord(uOrder.target, clampLanePush(uOrder.target, L.lanePush[uOrder.target] - 0.07));
-        u.tx = clamp(cp.x + Math.cos(phaseAngle) * 0.04, 0.12, 0.88);
-        u.ty = clamp(cp.y + Math.sin(phaseAngle) * 0.04, 0.12, 0.88);
-      } else if (u.side === 'blue' && uOrder?.mode === 'obj') {
-        const pitX = min < 16 ? (Math.sin(L.sec * 0.04) > 0 ? 0.64 : 0.36) : 0.36;
-        const pitY = min < 16 ? (Math.sin(L.sec * 0.04) > 0 ? 0.66 : 0.34) : 0.34;
-        u.tx = clamp(pitX + Math.cos(phaseAngle) * 0.07, 0.16, 0.84);
-        u.ty = clamp(pitY + Math.sin(phaseAngle) * 0.07, 0.16, 0.84);
+        const cp = laneCoord(uOrder.target, clampLanePush(uOrder.target, L.lanePush[uOrder.target] - 0.065));
+        u.tx = clamp(cp.x + Math.cos(phaseAngle) * 0.025, 0.12, 0.88);
+        u.ty = clamp(cp.y + Math.sin(phaseAngle) * 0.025, 0.12, 0.88);
+        moveLerp = 0.14;
       } else {
-        const baseX = u.side === 'blue' ? 0.34 : 0.66;
-        const baseY = u.side === 'blue' ? 0.64 : 0.36;
-        u.tx = clamp(baseX + Math.cos(phaseAngle) * 0.14, 0.14, 0.86);
-        u.ty = clamp(baseY + Math.sin(phaseAngle) * 0.14, 0.14, 0.86);
-        if (u.side === 'blue' && ['top', 'mid', 'bot'].includes(L.focusLane)) {
-          const fp = laneCoord(L.focusLane, clampLanePush(L.focusLane, L.lanePush[L.focusLane]));
-          u.tx = u.tx * 0.50 + fp.x * 0.50;
-          u.ty = u.ty * 0.50 + fp.y * 0.50;
+        // 🧭 Realistic Sequential Jungle Clear Path (Red->Krugs->Raptors->Wolves->Blue->Gromp or reverse!)
+        const nextCamp = min >= 1.25 ? getNextJungleCampForUnit(u) : (L.jungleCamps || []).find(c => c.id === (JUNGLE_CLEAR_ROUTES[u.side][getDesiredJungleRouteDir(u.side)][0]));
+        if (nextCamp) {
+          u.tx = nextCamp.x;
+          u.ty = nextCamp.y;
+          u.state = 'farm';
+          moveLerp = 0.14;
+        } else if (u.side === 'blue' && uOrder?.mode === 'obj') {
+          const pitX = min < 16 ? (Math.sin(L.sec * 0.04) > 0 ? 0.64 : 0.36) : 0.36;
+          const pitY = min < 16 ? (Math.sin(L.sec * 0.04) > 0 ? 0.66 : 0.34) : 0.34;
+          u.tx = clamp(pitX + Math.cos(phaseAngle) * 0.05, 0.16, 0.84);
+          u.ty = clamp(pitY + Math.sin(phaseAngle) * 0.05, 0.16, 0.84);
+        } else if (u.side === 'blue' && ['top', 'mid', 'bot'].includes(L.focusLane)) {
+          // After finishing full clear -> hover right near the focused gank lane!
+          const fp = laneCoord(L.focusLane, clampLanePush(L.focusLane, L.lanePush[L.focusLane] - 0.04));
+          u.tx = clamp(fp.x + Math.cos(phaseAngle) * 0.04, 0.14, 0.86);
+          u.ty = clamp(fp.y + Math.sin(phaseAngle) * 0.04, 0.14, 0.86);
+        } else {
+          // Wait near river / next-respawning buff side cleanly (no erratic wide orbiting!)
+          const waitSpot = u.jglPathDir === 'top_to_bot'
+            ? (u.side === 'blue' ? { x: 0.59, y: 0.68 } : { x: 0.69, y: 0.57 })
+            : (u.side === 'blue' ? { x: 0.35, y: 0.38 } : { x: 0.41, y: 0.32 });
+          u.tx = clamp(waitSpot.x + Math.cos(phaseAngle) * 0.03, 0.14, 0.86);
+          u.ty = clamp(waitSpot.y + Math.sin(phaseAngle) * 0.03, 0.14, 0.86);
         }
       }
     } else if (u.side === 'blue' && isSup && uOrder?.mode === 'scout' && Math.sin(L.sec * 0.075) > -0.15) {
@@ -22287,44 +22780,48 @@ function liveMatchTick() {
     }
   }
 
-  // Update Fog-of-War last-seen tracking for Red champions
+  // Update Fog-of-War last-seen tracking for Red champions (respects real Bush Stealth!)
   const visSources = getBlueVisionSources();
   L.units.forEach(u => {
-    if (u.side === 'red' && u.alive && isPointVisibleToBlue(u.x, u.y, visSources)) {
+    if (u.side === 'red' && u.alive && isPointVisibleToBlue(u.x, u.y, visSources, true)) {
       u.lastSeenX = u.x;
       u.lastSeenY = u.y;
       u.lastSeenSec = L.sec;
     }
   });
 
-  // 🌊 River Bush Ambush: Blue Jungler catches enemy champions walking into Top/Bot River (especially warders!)
-  if ((L.focusLane === 'camp_top_river' || L.focusLane === 'camp_bot_river') && L.riverAmbushCd <= 0 && !L.activePlay && !L.keyMoment) {
+  // 🌿 River & Custom Map Bush Ambush: Blue Jungler catches enemy champions walking near the bush!
+  const activeBlueAmbush = L.bushAmbush && L.sec < L.bushAmbush.until
+    ? { x: L.bushAmbush.x, y: L.bushAmbush.y, label: L.bushAmbush.label, isCustom: true }
+    : ((L.focusLane === 'camp_top_river' || L.focusLane === 'camp_bot_river') && RIVER_CAMP_SPOTS[L.focusLane]
+      ? { x: RIVER_CAMP_SPOTS[L.focusLane].x, y: RIVER_CAMP_SPOTS[L.focusLane].y, label: L.focusLane === 'camp_top_river' ? 'Sông Trên' : 'Sông Dưới', isCustom: false }
+      : null);
+  if (activeBlueAmbush && L.riverAmbushCd <= 0 && !L.activePlay && !L.keyMoment) {
     const bJgl = L.units.find(u => u.side === 'blue' && u.idx === 1 && u.alive);
-    const campSpot = RIVER_CAMP_SPOTS[L.focusLane];
-    if (bJgl && campSpot && Math.hypot(bJgl.x - campSpot.x, bJgl.y - campSpot.y) <= 0.12) {
+    if (bJgl && Math.hypot(bJgl.x - activeBlueAmbush.x, bJgl.y - activeBlueAmbush.y) <= 0.11) {
       const redNear = L.units.filter(u => u.side === 'red' && u.alive && Math.hypot(u.x - bJgl.x, u.y - bJgl.y) <= 0.165);
       if (redNear.length) {
-        // Prioritize catching a Red unit that is walking out to ward!
         const victim = redNear.find(u => !!u.wardTask) || redNear[0];
         const wasWarding = !!victim.wardTask;
-        const redHasWard = L.wards.some(w => w.side === 'red' && w.expiresAt > L.sec && Math.hypot(w.x - bJgl.x, w.y - bJgl.y) <= 0.14);
+        const redHasWard = L.wards.some(w => w.side === 'red' && w.expiresAt > L.sec && Math.hypot(w.x - bJgl.x, w.y - bJgl.y) <= 0.10);
         const nearbyHelpers = L.units.filter(u => u.side === 'blue' && u.alive && u !== bJgl && Math.hypot(u.x - bJgl.x, u.y - bJgl.y) <= 0.24);
-        const prob = clamp((redHasWard ? 42 : 84) + nearbyHelpers.length * 10 + (wasWarding ? 8 : 0), 25, 95);
-        const riverLbl = L.focusLane === 'camp_top_river' ? 'Sông Trên' : 'Sông Dưới';
+        const prob = clamp((redHasWard ? 42 : 85) + nearbyHelpers.length * 10 + (wasWarding ? 8 : 0), 25, 95);
         if (Math.random() * 100 < prob) {
           const attackers = [bJgl, ...nearbyHelpers];
           const fb = killUnit(victim, bJgl, attackers, bJgl.x, bJgl.y);
           bJgl.dmg += 760;
           nearbyHelpers.forEach(u => { u.dmg += 340; });
           spendCombatCooldowns(attackers, [victim], 0.45);
-          L.riverAmbushCd = 42;
-          addLiveLog(`${fb ? '🩸 CHIẾN CÔNG ĐẦU! ' : ''}🌊 BẮT LẺ ${riverLbl.toUpperCase()}! ${bJgl.p.name} phục kích từ bụi cỏ hạ gục ${victim.p.name}${wasWarding ? ' ngay lúc đang đi bộ ra cắm mắt (mất trắng mắt)!' : ' khi kiểm soát sông!'}`, '#0AC8B9');
-          clearRiverCamp(false); // Tự tắt Rình Sông sau khi thực hiện pha bắt lẻ!
+          L.riverAmbushCd = 40;
+          addLiveLog(`${fb ? '🩸 CHIẾN CÔNG ĐẦU! ' : ''}🌿 BẮT LẺ TỪ ${activeBlueAmbush.label.toUpperCase()}! ${bJgl.p.name} núp bụi hạ gục ${victim.p.name}${wasWarding ? ' ngay lúc đang đi cắm mắt!' : ' khi địch đi ngang qua!'}`, '#0AC8B9');
+          if (activeBlueAmbush.isCustom) L.bushAmbush = null;
+          else clearRiverCamp(false);
         } else {
           if (victim.spellCd[0] <= 0) victim.spellCd[0] = 240;
-          L.riverAmbushCd = 34;
-          addLiveLog(`🌊 ${bJgl.p.name} phục kích bụi ${riverLbl} nhưng ${redHasWard ? 'bị lộ mắt địch' : 'địch phản xạ nhanh'} — ${victim.p.name} kịp Tốc Biến thoát thân!`, '#94A3B8');
-          clearRiverCamp(false); // Tự tắt Rình Sông sau khi lộ vị trí!
+          L.riverAmbushCd = 32;
+          addLiveLog(`🌿 ${bJgl.p.name} phục kích tại ${activeBlueAmbush.label} nhưng ${redHasWard ? 'bụi đã bị địch cắm mắt' : 'địch phản xạ nhanh'} — ${victim.p.name} kịp Tốc Biến thoát thân!`, '#94A3B8');
+          if (activeBlueAmbush.isCustom) L.bushAmbush = null;
+          else clearRiverCamp(false);
         }
       }
     }
@@ -23065,10 +23562,11 @@ function updateLiveHudAndBoard() {
     const visSrc = getBlueVisionSources();
     const walkingWarder = L.units.find(u => u.side === 'blue' && u.alive && u.wardTask);
     const missingRed = L.fogOfWar
-      ? L.units.filter(u => u.side === 'red' && u.alive && (u.revealedUntil || 0) <= L.sec && !isPointVisibleToBlue(u.x, u.y, visSrc)).map(u => ROLES[u.idx])
+      ? L.units.filter(u => u.side === 'red' && u.alive && (u.revealedUntil || 0) <= L.sec && !isPointVisibleToBlue(u.x, u.y, visSrc, true)).map(u => ROLES[u.idx])
       : [];
+    const activeBlueShrines = (L.scuttleShrines || []).filter(sh => sh.side === 'blue' && sh.expiresAt > L.sec);
     const missHtml = walkingWarder
-      ? `<span class="text-cyan">🚶 <b>${walkingWarder.p.name}</b> đang ra cắm ${walkingWarder.wardTask.control ? 'Mắt Tím' : 'Mắt'}...</span>`
+      ? `<span class="text-cyan">🚶 <b>${walkingWarder.p.name}</b> đang ra cắm ${walkingWarder.wardTask.control ? 'Mắt Tím' : 'Mắt'}${walkingWarder.wardTask.bushLabel ? ` (${walkingWarder.wardTask.bushLabel})` : ''}...</span>`
       : L.fogOfWar
         ? (missingRed.length
           ? `<span class="text-orange">⚠️ Mất dấu: <b>${missingRed.join(', ')}</b></span>`
@@ -23100,6 +23598,7 @@ function updateLiveHudAndBoard() {
           <span class="text-muted">·</span>
           <span>💎 Tím: <b style="color:#F472B6;" class="font-num">${bCnt.control}/${VISION_RULES.MAX_TEAM_CONTROL}</b></span>
           ${bCnt.farsight > 0 ? `<span class="text-muted">·</span><span>🔵 Xa: <b class="text-cyan font-num">${bCnt.farsight}</b></span>` : ''}
+          ${activeBlueShrines.length > 0 ? `<span class="text-muted">·</span><span title="Miếu Tầm Nhìn Cua Kỳ Cục đang hoạt động (90s)">🦀 Miếu: <b class="text-cyan font-num">${activeBlueShrines.length}</b></span>` : ''}
           ${!L.fogOfWar ? `<span class="text-muted">| ${myMapIsRed ? 'Xanh' : 'Đỏ'}: <b class="${myMapIsRed ? 'text-cyan' : 'text-red'} font-num">${rCnt.stealth}X/${rCnt.control}T</b></span>` : ''}
           <span class="text-muted">·</span>
           <span>TN: <b class="${myMapIsRed ? 'text-red' : 'text-cyan'} font-num">${L.bVision}</b>–<b class="${myMapIsRed ? 'text-cyan' : 'text-red'} font-num">${L.rVision}</b></span>
@@ -23332,8 +23831,34 @@ function drawLiveRift() {
     ctx.beginPath(); ctx.moveTo(w * .20, h * .20); ctx.lineTo(w * .80, h * .80); ctx.stroke();
   }
 
-  // 1.5 Ward Vision Illumination Halos (Stealth / Control / Farsight / Flank)
+  // 1.45 Render 18 Summoner's Rift Map Bushes (🌿 Cắm Mắt & Núp Bụi Bắt Lẻ!)
   const activeWards = L.wards.filter(wd => wd.expiresAt > L.sec);
+  MAP_BUSHES.forEach(b => {
+    const bx = mx(b.x, b.y), by = my(b.x, b.y);
+    const rx = Math.max(7.5, b.rx * w), ry = Math.max(5.2, b.ry * h);
+    const ang = flipMap ? (Math.PI / 2 - b.ang) : b.ang;
+    const isHover = L.hoveredBushId === b.id;
+    const isAmbushTarget = (L.bushAmbush && L.bushAmbush.bushId === b.id && L.sec < L.bushAmbush.until)
+      || (L.focusLane === 'camp_top_river' && b.id === 'top_pixel')
+      || (L.focusLane === 'camp_bot_river' && b.id === 'bot_pixel');
+    const hasBlueWardIn = activeWards.some(wd => wd.side === 'blue' && Math.hypot(wd.x - b.x, wd.y - b.y) <= Math.max(b.rx, b.ry) + 0.032);
+
+    ctx.save();
+    ctx.translate(bx, by);
+    ctx.rotate(ang);
+    // Layered organic bush silhouette
+    ctx.fillStyle = hasBlueWardIn ? 'rgba(22, 163, 74, 0.44)' : 'rgba(16, 118, 62, 0.50)';
+    ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = hasBlueWardIn ? 'rgba(74, 222, 128, 0.30)' : 'rgba(34, 197, 94, 0.28)';
+    ctx.beginPath(); ctx.ellipse(-rx * 0.32, -ry * 0.14, rx * 0.48, ry * 0.56, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(rx * 0.30, ry * 0.12, rx * 0.44, ry * 0.52, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = isAmbushTarget ? '#2DD4BF' : isHover ? '#FACC15' : (hasBlueWardIn ? 'rgba(74, 222, 128, 0.65)' : 'rgba(52, 211, 153, 0.38)');
+    ctx.lineWidth = (isHover || isAmbushTarget) ? 1.8 : 1.0;
+    ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  });
+
+  // 1.5 Ward Vision Illumination Halos (Stealth / Control / Farsight / Flank)
   activeWards.forEach(wd => {
     const redRevealed = wd.side === 'red' && (!L.fogOfWar
       || (wd.revealedUntil || 0) > L.sec
@@ -23683,7 +24208,83 @@ function drawLiveRift() {
     ctx.restore();
   });
 
-  // 3.9 Walk-to-Ward Path Lines (Player champions physically walking out to ward) + River Camp Ambush Zone!
+  // 3.76 Render Scuttle Vision Shrines (✨ Miếu Tầm Nhìn Cua Kỳ Cục 90s) & Patrolling Scuttle Crabs (🦀)!
+  (L.scuttleShrines || []).filter(sh => sh.expiresAt > L.sec).forEach(sh => {
+    const sx = mx(sh.x, sh.y), sy = my(sh.x, sh.y), sr = (sh.r || 0.145) * w;
+    const ratio = clamp((sh.expiresAt - L.sec) / 90, 0, 1);
+    const col = sh.side === 'blue' ? '#0AC8B9' : '#FB7185';
+    ctx.save();
+    const sg = ctx.createRadialGradient(sx, sy, 2, sx, sy, sr);
+    sg.addColorStop(0, sh.side === 'blue' ? 'rgba(10, 200, 185, 0.24)' : 'rgba(251, 113, 133, 0.20)');
+    sg.addColorStop(0.7, sh.side === 'blue' ? 'rgba(10, 200, 185, 0.08)' : 'rgba(251, 113, 133, 0.07)');
+    sg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = sg;
+    ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = sh.side === 'blue' ? 'rgba(10, 200, 185, 0.42)' : 'rgba(251, 113, 133, 0.36)';
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    // Center shrine icon with circular 90s remaining arc
+    ctx.fillStyle = 'rgba(5, 11, 20, 0.85)';
+    ctx.beginPath(); ctx.arc(sx, sy, 9.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(sx, sy, 9.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio); ctx.stroke();
+    ctx.fillStyle = col;
+    ctx.font = 'bold 8px Consolas, monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(`${Math.ceil(sh.expiresAt - L.sec)}s`, sx, sy + 0.5);
+    ctx.restore();
+  });
+
+  (L.scuttles || []).forEach(sc => {
+    const sx = mx(sc.x, sc.y), sy = my(sc.x, sc.y);
+    if (sc.alive) {
+      ctx.save();
+      const pulse = 10 + (L.tickCount % 6) * 0.9;
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+      ctx.beginPath(); ctx.arc(sx, sy, pulse, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#052e2b';
+      ctx.strokeStyle = (L.scuttleContestOrder === sc.id || L.scuttleContestOrder === 'auto') ? '#FACC15' : '#34D399';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(sx, sy, 8.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.font = '10px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('🦀', sx, sy + 0.5);
+      ctx.restore();
+    } else if (sc.spawnAt > L.sec && (sc.spawnAt - L.sec) <= 45) {
+      // Show subtle upcoming Scuttle spawn countdown when <= 45s left
+      const bx = mx(sc.shrineX, sc.shrineY), by = my(sc.shrineX, sc.shrineY);
+      const tTxt = `🦀 ${fmtTimer(sc.spawnAt - L.sec)}`;
+      ctx.save();
+      ctx.font = 'bold 8.5px Consolas, monospace';
+      const tw = ctx.measureText(tTxt).width + 8;
+      ctx.fillStyle = 'rgba(5, 11, 20, 0.85)';
+      ctx.strokeStyle = '#34D399';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect(bx - tw / 2, by - 20, tw, 12, 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#A7F3D0';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(tTxt, bx, by - 13.5);
+      ctx.restore();
+    }
+  });
+
+  // 3.9 Walk-to-Ward Path Lines + Jungler Sequential Route Line + Bush Ambush Zone!
+  const bJglPathU = L.units.find(u => u.side === 'blue' && u.alive && u.idx === 1);
+  if (bJglPathU && !bJglPathU.wardTask && !L.activePlay && bJglPathU.targetCampId) {
+    const tc = (L.jungleCamps || []).find(c => c.id === bJglPathU.targetCampId && c.alive);
+    if (tc && Math.hypot(bJglPathU.x - tc.x, bJglPathU.y - tc.y) > 0.045) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(mx(bJglPathU.x, bJglPathU.y), my(bJglPathU.x, bJglPathU.y)); ctx.lineTo(mx(tc.x, tc.y), my(tc.x, tc.y)); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+  }
   L.units.filter(u => u.side === 'blue' && u.alive && u.wardTask).forEach(u => {
     const tx = mx(u.wardTask.x, u.wardTask.y), ty = my(u.wardTask.x, u.wardTask.y);
     ctx.save();
@@ -23697,22 +24298,26 @@ function drawLiveRift() {
     ctx.restore();
   });
 
-  if ((L.focusLane === 'camp_top_river' || L.focusLane === 'camp_bot_river') && RIVER_CAMP_SPOTS[L.focusLane]) {
-    const sp = RIVER_CAMP_SPOTS[L.focusLane];
-    const cx = mx(sp.x, sp.y), cy = my(sp.x, sp.y);
-    const pulseR = 18 + (L.tickCount % 8) * 1.8;
+  const drawAmbushSpot = (L.bushAmbush && L.sec < L.bushAmbush.until)
+    ? { x: L.bushAmbush.x, y: L.bushAmbush.y, tag: `NÚP BỤI (${Math.ceil(L.bushAmbush.until - L.sec)}s)` }
+    : ((L.focusLane === 'camp_top_river' || L.focusLane === 'camp_bot_river') && RIVER_CAMP_SPOTS[L.focusLane]
+      ? { x: RIVER_CAMP_SPOTS[L.focusLane].x, y: RIVER_CAMP_SPOTS[L.focusLane].y, tag: 'NÚP BỤI SÔNG' }
+      : null);
+  if (drawAmbushSpot) {
+    const cx = mx(drawAmbushSpot.x, drawAmbushSpot.y), cy = my(drawAmbushSpot.x, drawAmbushSpot.y);
+    const pulseR = 16 + (L.tickCount % 8) * 1.6;
     ctx.save();
-    ctx.fillStyle = 'rgba(10, 200, 185, 0.14)';
-    ctx.beginPath(); ctx.arc(cx, cy, 26, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(10, 200, 185, 0.85)';
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
+    ctx.beginPath(); ctx.arc(cx, cy, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(45, 212, 191, 0.88)';
     ctx.lineWidth = 1.8;
     ctx.setLineDash([3, 3]);
     ctx.beginPath(); ctx.arc(cx, cy, pulseR, 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = '#0AC8B9';
-    ctx.font = 'bold 8.5px Consolas, monospace';
+    ctx.fillStyle = '#2DD4BF';
+    ctx.font = 'bold 8px Consolas, monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('CANH SÔNG', cx, cy + 32);
+    ctx.fillText(drawAmbushSpot.tag, cx, cy + 28);
     ctx.restore();
   }
 
@@ -23814,7 +24419,7 @@ function drawLiveRift() {
   const isGlobalRevealed = (L.globalRevealUntil || 0) > L.sec;
   L.units.forEach(u => {
     const unitScryerRevealed = (u.revealedUntil || 0) > L.sec;
-    if (u.side === 'red' && u.alive && L.fogOfWar && !isGlobalRevealed && !unitScryerRevealed && !isPointVisibleToBlue(u.x, u.y, visSources)) {
+    if (u.side === 'red' && u.alive && L.fogOfWar && !isGlobalRevealed && !unitScryerRevealed && !isPointVisibleToBlue(u.x, u.y, visSources, true)) {
       if (u.lastSeenSec > 0 && (L.sec - u.lastSeenSec) <= 18) {
         const gx = mx(u.lastSeenX, u.lastSeenY), gy = my(u.lastSeenX, u.lastSeenY);
         const fade = clamp(1 - (L.sec - u.lastSeenSec) / 18, 0.25, 0.85);
@@ -23836,10 +24441,12 @@ function drawLiveRift() {
     const vSide = visualSide(u.side);
     const isBlueRoamer = u.side === 'blue' && u.alive && u.idx !== 1 && u.idx !== 3 && L.roamLanes.includes(u.lane);
     const isBlueInvader = u.side === 'blue' && u.alive && u.idx === 1 && L.focusLane === 'invade';
-    const isBlueCamper = u.side === 'blue' && u.alive && u.idx === 1 && (L.focusLane === 'camp_top_river' || L.focusLane === 'camp_bot_river');
+    const isBlueCamper = u.side === 'blue' && u.alive && u.idx === 1 && (L.focusLane === 'camp_top_river' || L.focusLane === 'camp_bot_river' || (L.bushAmbush && L.sec < L.bushAmbush.until));
+    const inBushNow = u.alive && !!getBushAtPoint(u.x, u.y, 0.010);
 
     ctx.save();
     if (!u.alive) ctx.globalAlpha = 0.42;
+    else if (inBushNow && u.side === 'blue') ctx.globalAlpha = 0.78;
     ctx.beginPath(); ctx.arc(px, py, champR, 0, Math.PI * 2); ctx.closePath();
     ctx.fillStyle = vSide === 'blue' ? '#091428' : '#2a0b12'; ctx.fill();
     const img = AssetDB.getCanvasImg('champions', u.ch.id);
@@ -23854,6 +24461,13 @@ function drawLiveRift() {
     ctx.strokeStyle = isBlueCamper ? '#2DD4BF' : isBlueInvader ? '#F97316' : isBlueRoamer ? '#FACC15' : (vSide === 'blue' ? '#0AC8B9' : '#E84057');
     ctx.lineWidth = (u.spikeTicks > 0 || isBlueInvader || isBlueRoamer || isBlueCamper) ? 2.8 : 2;
     ctx.beginPath(); ctx.arc(px, py, champR, 0, Math.PI * 2); ctx.stroke();
+    if (inBushNow && u.side === 'blue') {
+      ctx.save();
+      ctx.font = '9px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('🌿', px + champR * 0.78, py - champR * 0.62);
+      ctx.restore();
+    }
 
     if (u.alive) {
       const hasShield = u.shield > 0 && u.shieldUntil > L.sec;
