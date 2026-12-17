@@ -15628,14 +15628,14 @@ const COMP_COUNTERS = {
   snowball: 'split',
   split: 'poke'
 };
-// 🐉 6 Rồng Nguyên Tố chuẩn LMHT: Chỉ số cộng dồn, Biến đổi địa hình thực tế (sau Rồng #2 chết theo Rồng #3) & Hiệu ứng Linh Hồn!
+// 🐉 6 Rồng Nguyên Tố chuẩn Wiki LMHT (Dragon Pit & Elemental Rift): Chỉ số cộng dồn, Biến đổi địa hình sau Rồng #2 chết theo Rồng #3 & Hiệu ứng Linh Hồn!
 const DRAGON_TYPES = [
   {
     id: 'infernal', name: 'Rồng Lửa', short: 'LỬA', color: '#EF4444',
-    buff: '+5% AD/AP mỗi cộng dồn',
+    buff: '+3% AD & AP mỗi cộng dồn',
     stackPower: 1.40,
     terrainName: 'Địa Hình Hỏa Ngục',
-    terrainDesc: 'Thiêu rụi các bụi quanh Bùa Đỏ/Xanh & sinh Than Hồng Hỏa Ngục (Infernal Cinders) dọc lối rừng tăng sát thương & tốc chạy',
+    terrainDesc: 'Thiêu rụi tường cửa Hang Rồng, mọc thêm 10 Hạt Thông Nổ (cổng nhà, Cóc/Sói, hốc đường) & rải Than Hồng Hỏa Ngục mỗi 20s (+150% tốc chạy giảm dần 2s, +1 Điểm Hồi Kỹ Năng/cộng dồn; ưu tiên rơi bên đội thua vàng)',
     soulName: 'Linh Hồn Lửa',
     soulDesc: 'Đòn đánh & kỹ năng phát nổ diện rộng (+sát thương giao tranh & đẩy trụ)',
     soulPower: 5.8,
@@ -15644,10 +15644,10 @@ const DRAGON_TYPES = [
   },
   {
     id: 'mountain', name: 'Rồng Đất', short: 'ĐẤT', color: '#D97706',
-    buff: '+6% Giáp & Kháng Phép',
+    buff: '+5% Giáp & Kháng Phép mỗi cộng dồn',
     stackPower: 1.32,
     terrainName: 'Địa Hình Nham Thạch',
-    terrainDesc: 'Mọc 4 khối vách đá tại các nút cổ chai quanh Bùa Xanh/Đỏ & cửa sông, thu hẹp lối vào giao tranh mục tiêu',
+    terrainDesc: 'Địa chấn làm mọc thêm các khối vách đá quanh Bùa Xanh, Bùa Đỏ, Bãi Chim cánh Xanh và ngay trước cửa Hang Rồng, tạo nút cổ chai hiểm hóc',
     soulName: 'Linh Hồn Đất',
     soulDesc: 'Tạo lá chắn dày ngoài giao tranh (tăng chống chịu đầu giao tranh & giảm nguy cơ bị sốc lẻ)',
     soulPower: 5.6,
@@ -15656,10 +15656,10 @@ const DRAGON_TYPES = [
   },
   {
     id: 'ocean', name: 'Rồng Nước', short: 'NƯỚC', color: '#06B6D4',
-    buff: '+2.5% hồi máu đã mất/5s',
+    buff: '+2% hồi máu đã mất mỗi 5s',
     stackPower: 1.30,
     terrainName: 'Địa Hình Đại Dương',
-    terrainDesc: 'Mưa rào, phình to bụi cỏ & mọc thêm bụi ven hang Rồng/rừng kèm nhiều Quả Hồi Phục (Honeyfruit) ven sông',
+    terrainDesc: 'Mở rộng 6 bụi cỏ, mọc thêm 2 bụi cỏ mới trước cửa Hang Rồng, tạo 12 vũng nước trong rừng & mọc thêm 4 Quả Hồi Phục gần đường Giữa và 2 bãi Bùa Đỏ',
     soulName: 'Linh Hồn Nước',
     soulDesc: 'Hồi máu & năng lượng liên tục khi gây sát thương, bền bỉ kéo dài & giảm nguy cơ mất tinh thần',
     soulPower: 5.5,
@@ -15668,36 +15668,36 @@ const DRAGON_TYPES = [
   },
   {
     id: 'cloud', name: 'Rồng Gió', short: 'GIÓ', color: '#A855F7',
-    buff: '+5% Tốc chạy & Kháng làm chậm',
+    buff: '+5% Kháng làm chậm & +5% Tốc chạy ngoài giao tranh',
     stackPower: 1.22,
     terrainName: 'Địa Hình Phong Bão',
-    terrainDesc: 'Sinh 4 vùng luồng gió xoáy bao quanh Bùa Xanh/Đỏ tăng mạnh tốc độ di chuyển & đảo cánh quanh rừng',
+    terrainDesc: 'Tạo luồng gió (+20% Tốc chạy, +35% ngoài giao tranh) quanh Bùa Xanh, Bùa Đỏ, Hang Rồng & Bãi Chim, kèm thêm 6 Hoa Soi Sáng ở cổng nhà chính và Chạc Ba ra sông',
     soulName: 'Linh Hồn Gió',
-    soulDesc: 'Tăng mạnh tốc độ di chuyển sau khi tung Chiêu Cuối & giảm sâu hồi chiêu R',
+    soulDesc: 'Tăng +20% tốc chạy nội tại & bùng nổ tốc chạy trong 6s sau khi tung Chiêu Cuối',
     soulPower: 5.2,
     bestComps: ['split', 'engage'],
     counterComps: ['poke']
   },
   {
     id: 'hextech', name: 'Rồng Công Nghệ', short: 'CÔNG NGHỆ', color: '#38BDF8',
-    buff: '+5% Tốc đánh & +5 Hồi Kỹ Năng',
+    buff: '+5% Tốc đánh & +5 Điểm Hồi Kỹ Năng',
     stackPower: 1.38,
     terrainName: 'Địa Hình Công Nghệ',
-    terrainDesc: 'Mở 6 cặp Cổng Dịch Chuyển Hextech nối Nhà Chính ↔ Rừng ↔ Hang Mục Tiêu để bọc hậu & tập trung siêu tốc',
+    terrainDesc: 'Mở 6 cặp Cổng Hextech: 4 cặp 1 chiều từ Nhà Chính → Sói & Bùa Đỏ 2 đội, cùng 2 cặp 2 chiều nối Bùa Xanh Xanh ↔ Sau Hang Baron và Bùa Xanh Đỏ ↔ Sau Hang Rồng',
     soulName: 'Linh Hồn Công Nghệ',
-    soulDesc: 'Sét dây chuyền làm chậm & tăng mạnh tốc độ hồi Năng Lượng Chiến Thuật',
+    soulDesc: 'Đòn đánh/kỹ năng phóng sét dây chuyền gây sát thương chuẩn & làm chậm mục tiêu',
     soulPower: 5.8,
     bestComps: ['engage', 'protect'],
     counterComps: ['split']
   },
   {
     id: 'chemtech', name: 'Rồng Hóa Kỹ', short: 'HÓA KỸ', color: '#22C55E',
-    buff: '+6% Kháng hiệu ứng & Hồi máu/Lá chắn',
+    buff: '+6% Kháng hiệu ứng & +6% Hồi máu/Lá chắn',
     stackPower: 1.28,
     terrainName: 'Địa Hình Hóa Kỹ',
-    terrainDesc: 'Đột biến toàn bộ Hoa Rừng (Quả Hồi Phục tạo giáp, Hạt Thông Nổ đẩy xa gấp đôi, Hoa Soi Sáng mở tầm nhìn & tăng tốc)',
+    terrainDesc: 'Đột biến Hoa Rừng (+8 Quả Kích Thích không làm chậm & tạo lá chắn; +14 Hoa Ánh Lửa soi chuẩn, hạ mắt địch còn 1 HP & +40% tốc chạy 4.5s; Hạt Thông Nổ đẩy xa gấp đôi)',
     soulName: 'Linh Hồn Hóa Kỹ',
-    soulDesc: 'Tăng sát thương & giảm sát thương nhận khi thấp máu, kháng Tilt cực mạnh khi bị ép',
+    soulDesc: 'Dưới 50% máu nhận thêm +13% sát thương gây ra và giảm 13% sát thương gánh chịu, cực mạnh khi giao tranh ngược dòng',
     soulPower: 5.6,
     bestComps: ['engage', 'snowball'],
     counterComps: ['poke']
@@ -18142,71 +18142,124 @@ function awardTeamGold(side, totalGold, focusUnits = null) {
   recipients.forEach(u => { u.gold += share; });
 }
 
-// 18 Bụi Cỏ chuẩn xác 100% tọa độ bản đồ Summoner's Rift (map11) cho CẢ Đội Xanh lẫn Đội Đỏ!
-// Lưu ý địa lý thật của LMHT: Chạc Ba Top nằm phía Đội Đỏ (0.295, 0.195), Chạc Ba Bot nằm phía Đội Xanh (0.705, 0.805)!
+// 🌿 39 Bụi Cỏ Mặc Định chuẩn xác 100% từng chấm xanh lá trên bản đồ Summoner's Rift (map11) cho CẢ Đội Xanh lẫn Đội Đỏ!
+// oceanEnlarge: true đánh dấu 6 bụi cỏ phình to hơn khi địa hình biến đổi thành Địa Hình Đại Dương (Ocean Rift) theo Wiki LMHT.
 const BASE_MAP_BUSHES = [
-  // Top Lane & Top River
-  { id: 'top_lane_mid',     mapX: 0.072, mapY: 0.172, rx: 0.026, ry: 0.015, ang: -0.78, zone: 'lane_bush', lane: 'top', label: 'Bụi Cỏ Đường Trên (Hốc Đường)' },
-  { id: 'top_river',        mapX: 0.205, mapY: 0.285, rx: 0.023, ry: 0.014, ang:  0.72, zone: 'baron',     lane: 'top', label: 'Bụi Cửa Sông Trên' },
-  { id: 'top_tri_red',      mapX: 0.295, mapY: 0.195, rx: 0.024, ry: 0.015, ang:  0.55, zone: 'lane_bush', lane: 'top', label: 'Bụi Chạc Ba Top (Cánh Đỏ)' },
-  { id: 'top_pixel',        mapX: 0.350, mapY: 0.393, rx: 0.019, ry: 0.014, ang:  0.78, zone: 'baron',     lane: 'top', label: 'Bụi Chấm Sông Trên' },
-  { id: 'baron_banana',     mapX: 0.415, mapY: 0.270, rx: 0.025, ry: 0.014, ang: -0.42, zone: 'baron',     lane: 'top', label: 'Bụi Chuối Cửa Baron' },
-  // Mid Lane & Raptor Entrances (chuẩn S14+)
-  { id: 'mid_top_river',    mapX: 0.415, mapY: 0.440, rx: 0.024, ry: 0.013, ang: -0.78, zone: 'lane_bush', lane: 'mid', label: 'Bụi Sông Trên Mid' },
-  { id: 'mid_bot_river',    mapX: 0.585, mapY: 0.560, rx: 0.024, ry: 0.013, ang: -0.78, zone: 'lane_bush', lane: 'mid', label: 'Bụi Sông Dưới Mid' },
-  { id: 'blue_raptor_bush', mapX: 0.455, mapY: 0.585, rx: 0.021, ry: 0.013, ang:  0.48, zone: 'defense',   lane: 'mid', label: 'Bụi Bãi Chim (Xanh)' },
-  { id: 'red_raptor_bush',  mapX: 0.545, mapY: 0.415, rx: 0.021, ry: 0.013, ang:  0.48, zone: 'invade',    lane: 'mid', label: 'Bụi Bãi Chim (Đỏ)' },
-  // Bot Lane & Bot River
-  { id: 'bot_pixel',        mapX: 0.650, mapY: 0.607, rx: 0.019, ry: 0.014, ang:  0.78, zone: 'dragon',    lane: 'bot', label: 'Bụi Chấm Sông Dưới' },
-  { id: 'dragon_banana',    mapX: 0.585, mapY: 0.730, rx: 0.025, ry: 0.014, ang: -0.42, zone: 'dragon',    lane: 'bot', label: 'Bụi Chuối Cửa Rồng' },
-  { id: 'bot_river',        mapX: 0.795, mapY: 0.715, rx: 0.023, ry: 0.014, ang:  0.72, zone: 'dragon',    lane: 'bot', label: 'Bụi Cửa Sông Dưới' },
-  { id: 'bot_tri_blue',     mapX: 0.705, mapY: 0.805, rx: 0.024, ry: 0.015, ang:  0.55, zone: 'lane_bush', lane: 'bot', label: 'Bụi Chạc Ba Bot (Cánh Xanh)' },
-  { id: 'bot_lane_mid',     mapX: 0.928, mapY: 0.828, rx: 0.026, ry: 0.015, ang: -0.78, zone: 'lane_bush', lane: 'bot', label: 'Bụi Cỏ Đường Dưới (Hốc Đường)' },
-  // Deep Jungle Buff Bushes (khớp chính xác 4 bãi Bùa Đỏ/Xanh)
-  { id: 'blue_blue_bush',   mapX: 0.292, mapY: 0.455, rx: 0.022, ry: 0.013, ang:  0.35, zone: 'defense',   lane: 'jgl', label: 'Bụi Bùa Xanh (Cánh Xanh)' },
-  { id: 'blue_red_bush',    mapX: 0.502, mapY: 0.768, rx: 0.022, ry: 0.013, ang: -0.35, zone: 'defense',   lane: 'jgl', label: 'Bụi Bùa Đỏ (Cánh Xanh)' },
-  { id: 'red_red_bush',     mapX: 0.498, mapY: 0.232, rx: 0.022, ry: 0.013, ang: -0.35, zone: 'invade',    lane: 'jgl', label: 'Bụi Bùa Đỏ (Cánh Đỏ)' },
-  { id: 'red_blue_bush',    mapX: 0.708, mapY: 0.545, rx: 0.022, ry: 0.013, ang:  0.35, zone: 'invade',    lane: 'jgl', label: 'Bụi Bùa Xanh (Cánh Đỏ)' }
+  // Đường Trên & Hốc Đường Trên (5 bụi)
+  { id: 'top_lane_red_t2',    mapX: 0.500, mapY: 0.051, rx: 0.015, ry: 0.015, ang: 0, zone: 'lane_bush', lane: 'top', label: 'Bụi Đường Trên (Giữa T1–T2 Đỏ)' },
+  { id: 'top_lane_3',         mapX: 0.149, mapY: 0.101, rx: 0.015, ry: 0.015, ang: 0, zone: 'lane_bush', lane: 'top', label: 'Bụi Hốc Đường Trên (Cánh Đỏ)' },
+  { id: 'top_lane_mid',       mapX: 0.114, mapY: 0.136, rx: 0.015, ry: 0.015, ang: 0, zone: 'lane_bush', lane: 'top', label: 'Bụi Hốc Đường Trên (Giữa)' },
+  { id: 'top_lane_1',         mapX: 0.085, mapY: 0.178, rx: 0.015, ry: 0.015, ang: 0, zone: 'lane_bush', lane: 'top', label: 'Bụi Hốc Đường Trên (Cánh Xanh)' },
+  { id: 'top_lane_blue_t2',   mapX: 0.059, mapY: 0.456, rx: 0.015, ry: 0.015, ang: 0, zone: 'lane_bush', lane: 'top', label: 'Bụi Đường Trên (Giữa T1–T2 Xanh)' },
+
+  // Sông Trên, Hang Baron & Đường Giữa Cánh Trên (4 bụi)
+  { id: 'top_river',          mapX: 0.206, mapY: 0.224, rx: 0.015, ry: 0.015, ang: 0, zone: 'baron',     lane: 'top', label: 'Bụi Cửa Sông Trên' },
+  { id: 'top_pixel',          mapX: 0.323, mapY: 0.411, rx: 0.015, ry: 0.015, ang: 0, zone: 'baron',     lane: 'top', label: 'Bụi Chấm Sông Trên' },
+  { id: 'baron_banana',       mapX: 0.424, mapY: 0.304, rx: 0.015, ry: 0.015, ang: 0, zone: 'baron',     lane: 'top', label: 'Bụi Chuối Cửa Baron', oceanEnlarge: true },
+  { id: 'mid_top_river',      mapX: 0.424, mapY: 0.435, rx: 0.015, ry: 0.015, ang: 0, zone: 'lane_bush', lane: 'mid', label: 'Bụi Sông Trên Mid' },
+
+  // Rừng Cánh Trên Đội Đỏ (6 bụi)
+  { id: 'red_top_krugs',      mapX: 0.350, mapY: 0.124, rx: 0.015, ry: 0.015, ang: 0, zone: 'invade',    lane: 'top', label: 'Bụi Cửa Người Đá Top (Đỏ)' },
+  { id: 'top_tri_red',        mapX: 0.292, mapY: 0.200, rx: 0.015, ry: 0.015, ang: 0, zone: 'lane_bush', lane: 'top', label: 'Bụi Chạc Ba Top (Cánh Đỏ)' },
+  { id: 'red_red_back',       mapX: 0.536, mapY: 0.205, rx: 0.015, ry: 0.015, ang: 0, zone: 'invade',    lane: 'jgl', label: 'Bụi Sau Bùa Đỏ (Cánh Đỏ)', oceanEnlarge: true },
+  { id: 'red_red_t2',         mapX: 0.616, mapY: 0.222, rx: 0.015, ry: 0.015, ang: 0, zone: 'invade',    lane: 'jgl', label: 'Bụi Lối T2 Top (Cánh Đỏ)' },
+  { id: 'red_red_bush',       mapX: 0.443, mapY: 0.236, rx: 0.015, ry: 0.015, ang: 0, zone: 'invade',    lane: 'jgl', label: 'Bụi Bùa Đỏ (Cánh Đỏ)' },
+  { id: 'red_raptor_bush',    mapX: 0.553, mapY: 0.308, rx: 0.015, ry: 0.015, ang: 0, zone: 'invade',    lane: 'mid', label: 'Bụi Bãi Chim (Cánh Đỏ)' },
+
+  // Rừng Cánh Trên Đội Xanh (4 bụi)
+  { id: 'blue_top_tri_edge',  mapX: 0.154, mapY: 0.345, rx: 0.015, ry: 0.015, ang: 0, zone: 'defense',   lane: 'top', label: 'Bụi Sau Trụ 1 Top (Cánh Xanh)' },
+  { id: 'blue_gromp_river',   mapX: 0.206, mapY: 0.379, rx: 0.015, ry: 0.015, ang: 0, zone: 'defense',   lane: 'jgl', label: 'Bụi Cóc Gromp Sông Trên (Xanh)' },
+  { id: 'blue_blue_bush',     mapX: 0.230, mapY: 0.478, rx: 0.015, ry: 0.015, ang: 0, zone: 'defense',   lane: 'jgl', label: 'Bụi Bùa Xanh (Cánh Xanh)', oceanEnlarge: true },
+  { id: 'blue_wolves_mid',    mapX: 0.326, mapY: 0.516, rx: 0.015, ry: 0.015, ang: 0, zone: 'defense',   lane: 'mid', label: 'Bụi Bãi Sói Ra Mid (Xanh)' },
+
+  // Sông Dưới & Đường Giữa Cánh Dưới (3 bụi)
+  { id: 'mid_bot_river',      mapX: 0.581, mapY: 0.570, rx: 0.015, ry: 0.015, ang: 0, zone: 'lane_bush', lane: 'mid', label: 'Bụi Sông Dưới Mid' },
+  { id: 'bot_pixel',          mapX: 0.678, mapY: 0.588, rx: 0.015, ry: 0.015, ang: 0, zone: 'dragon',    lane: 'bot', label: 'Bụi Chấm Sông Dưới' },
+  { id: 'bot_river',          mapX: 0.781, mapY: 0.744, rx: 0.015, ry: 0.015, ang: 0, zone: 'dragon',    lane: 'bot', label: 'Bụi Cửa Sông Dưới' },
+
+  // Rừng Cánh Dưới Đội Đỏ (5 bụi)
+  { id: 'red_wolves_mid',     mapX: 0.668, mapY: 0.478, rx: 0.015, ry: 0.015, ang: 0, zone: 'invade',    lane: 'mid', label: 'Bụi Bãi Sói Ra Mid (Đỏ)' },
+  { id: 'red_blue_bush',      mapX: 0.771, mapY: 0.526, rx: 0.015, ry: 0.015, ang: 0, zone: 'invade',    lane: 'jgl', label: 'Bụi Bùa Xanh (Cánh Đỏ)', oceanEnlarge: true },
+  { id: 'red_gromp_river',    mapX: 0.788, mapY: 0.596, rx: 0.015, ry: 0.015, ang: 0, zone: 'invade',    lane: 'jgl', label: 'Bụi Cóc Gromp Sông Dưới (Đỏ)' },
+  { id: 'red_bot_gromp_lane', mapX: 0.872, mapY: 0.603, rx: 0.015, ry: 0.015, ang: 0, zone: 'invade',    lane: 'bot', label: 'Bụi Lối Ra Bot Cóc (Đỏ)' },
+  { id: 'red_bot_tri_edge',   mapX: 0.815, mapY: 0.682, rx: 0.015, ry: 0.015, ang: 0, zone: 'invade',    lane: 'bot', label: 'Bụi Sau Trụ 1 Bot (Cánh Đỏ)' },
+
+  // Rừng Cánh Dưới Đội Xanh (7 bụi)
+  { id: 'blue_raptor_bush',   mapX: 0.444, mapY: 0.684, rx: 0.015, ry: 0.015, ang: 0, zone: 'defense',   lane: 'mid', label: 'Bụi Bãi Chim (Cánh Xanh)' },
+  { id: 'dragon_banana',      mapX: 0.580, mapY: 0.691, rx: 0.015, ry: 0.015, ang: 0, zone: 'dragon',    lane: 'bot', label: 'Bụi Chuối Cửa Rồng', oceanEnlarge: true },
+  { id: 'blue_red_bush',      mapX: 0.558, mapY: 0.759, rx: 0.015, ry: 0.015, ang: 0, zone: 'defense',   lane: 'jgl', label: 'Bụi Bùa Đỏ (Cánh Xanh)' },
+  { id: 'blue_red_t2',        mapX: 0.383, mapY: 0.775, rx: 0.015, ry: 0.015, ang: 0, zone: 'defense',   lane: 'jgl', label: 'Bụi Lối T2 Bot (Cánh Xanh)' },
+  { id: 'blue_red_back',      mapX: 0.462, mapY: 0.795, rx: 0.015, ry: 0.015, ang: 0, zone: 'defense',   lane: 'jgl', label: 'Bụi Sau Bùa Đỏ (Cánh Xanh)', oceanEnlarge: true },
+  { id: 'bot_tri_blue',       mapX: 0.702, mapY: 0.796, rx: 0.015, ry: 0.015, ang: 0, zone: 'lane_bush', lane: 'bot', label: 'Bụi Chạc Ba Bot (Cánh Xanh)' },
+  { id: 'blue_bot_krugs',     mapX: 0.628, mapY: 0.869, rx: 0.015, ry: 0.015, ang: 0, zone: 'defense',   lane: 'bot', label: 'Bụi Cửa Người Đá Bot (Xanh)' },
+
+  // Đường Dưới & Hốc Đường Dưới (5 bụi)
+  { id: 'bot_lane_red_t2',    mapX: 0.940, mapY: 0.516, rx: 0.015, ry: 0.015, ang: 0, zone: 'lane_bush', lane: 'bot', label: 'Bụi Đường Dưới (Giữa T1–T2 Đỏ)' },
+  { id: 'bot_lane_3',         mapX: 0.917, mapY: 0.827, rx: 0.015, ry: 0.015, ang: 0, zone: 'lane_bush', lane: 'bot', label: 'Bụi Hốc Đường Dưới (Cánh Đỏ)' },
+  { id: 'bot_lane_mid',       mapX: 0.884, mapY: 0.868, rx: 0.015, ry: 0.015, ang: 0, zone: 'lane_bush', lane: 'bot', label: 'Bụi Hốc Đường Dưới (Giữa)' },
+  { id: 'bot_lane_1',         mapX: 0.849, mapY: 0.902, rx: 0.015, ry: 0.015, ang: 0, zone: 'lane_bush', lane: 'bot', label: 'Bụi Hốc Đường Dưới (Cánh Xanh)' },
+  { id: 'bot_lane_blue_t2',   mapX: 0.532, mapY: 0.942, rx: 0.015, ry: 0.015, ang: 0, zone: 'lane_bush', lane: 'bot', label: 'Bụi Đường Dưới (Giữa T1–T2 Xanh)' }
 ];
 
-function createMapBushes() {
+// 🌊 2 Bụi Cỏ Rồng Nước (Chấm Xanh Dương Nhạt) chỉ mọc thêm ngay trước cửa Hang Rồng khi địa hình biến thành Địa Hình Đại Dương (Ocean Rift)!
+const OCEAN_EXTRA_BUSHES = [
+  { id: 'ocean_dragon_pit_r', mapX: 0.724, mapY: 0.688, rx: 0.0155, ry: 0.0155, ang: 0, zone: 'dragon', lane: 'bot', label: 'Bụi Rồng Nước Cửa Hang Rồng (Phải)', isOceanExtra: true },
+  { id: 'ocean_dragon_pit_l', mapX: 0.669, mapY: 0.723, rx: 0.0155, ry: 0.0155, ang: 0, zone: 'dragon', lane: 'bot', label: 'Bụi Rồng Nước Cửa Hang Rồng (Trái)', isOceanExtra: true }
+];
+
+function _mapBushList(list) {
   const isRed = M?.playerMapSide === 'red';
-  return BASE_MAP_BUSHES.map(b => ({
+  return list.map(b => ({
     ...b,
     x: isRed ? b.mapY : b.mapX,
     y: isRed ? b.mapX : b.mapY,
-    ang: isRed ? (Math.PI / 2 - b.ang) : b.ang,
+    ang: isRed ? (Math.PI / 2 - (b.ang || 0)) : (b.ang || 0),
     zone: isRed ? (b.zone === 'defense' ? 'invade' : b.zone === 'invade' ? 'defense' : b.zone) : b.zone
   }));
 }
 
-function getLiveBushes() {
-  return (M?.live?.bushes && M.live.bushes.length) ? M.live.bushes : createMapBushes();
+function createMapBushes(includeOcean = false) {
+  const base = _mapBushList(BASE_MAP_BUSHES);
+  return includeOcean ? base.concat(_mapBushList(OCEAN_EXTRA_BUSHES)) : base;
 }
 
-function getBushAtPoint(x, y, pad = 0.014) {
+function getLiveBushes() {
+  const L = M?.live;
+  const base = (L?.bushes && L.bushes.length) ? L.bushes : createMapBushes(false);
+  if (L && getActiveRiftElementId(L) === 'ocean') {
+    if (!L._oceanExtraBushes) L._oceanExtraBushes = _mapBushList(OCEAN_EXTRA_BUSHES);
+    return base.concat(L._oceanExtraBushes);
+  }
+  return base;
+}
+
+function getBushAtPoint(x, y, pad = 0.013) {
   const bushes = getLiveBushes();
+  let best = null, bestDist = Infinity;
   for (let i = 0; i < bushes.length; i++) {
     const b = bushes[i];
     const r = Math.max(b.rx, b.ry) + pad;
-    const dx = x - b.x, dy = y - b.y;
-    if (dx * dx + dy * dy <= r * r) return b;
+    const d = Math.hypot(x - b.x, y - b.y);
+    if (d <= r && d < bestDist) {
+      bestDist = d;
+      best = b;
+    }
   }
-  return null;
+  return best;
 }
 
 const WARD_ZONE_BUSH_IDS = {
-  dragon: ['bot_pixel', 'bot_river', 'dragon_banana', 'bot_tri_blue'],
+  dragon: ['bot_pixel', 'bot_river', 'dragon_banana', 'bot_tri_blue', 'ocean_dragon_pit_r', 'ocean_dragon_pit_l'],
   baron: ['top_pixel', 'top_river', 'baron_banana', 'top_tri_red'],
-  invade: ['red_raptor_bush', 'red_blue_bush', 'red_red_bush', 'bot_river'],
-  defense: ['blue_raptor_bush', 'blue_blue_bush', 'blue_red_bush', 'top_river'],
-  lane_bush: ['top_river', 'mid_top_river', 'mid_bot_river', 'bot_tri_blue'],
-  lane_bush_red: ['top_tri_red', 'mid_top_river', 'mid_bot_river', 'bot_river']
+  invade: ['red_raptor_bush', 'red_blue_bush', 'red_red_bush', 'red_wolves_mid', 'red_gromp_river', 'bot_river'],
+  defense: ['blue_raptor_bush', 'blue_blue_bush', 'blue_red_bush', 'blue_wolves_mid', 'blue_gromp_river', 'top_river'],
+  lane_bush: ['top_river', 'mid_top_river', 'mid_bot_river', 'bot_tri_blue', 'top_lane_mid', 'bot_lane_mid'],
+  lane_bush_red: ['top_tri_red', 'mid_top_river', 'mid_bot_river', 'bot_river', 'top_lane_mid', 'bot_lane_mid']
 };
 
 const RIVER_CAMP_SPOTS = {
-  camp_top_river: { x: 0.350, y: 0.393, bushId: 'top_pixel', label: 'Bụi Chấm Sông Trên (Baron/Sâu)' },
-  camp_bot_river: { x: 0.650, y: 0.607, bushId: 'bot_pixel', label: 'Bụi Chấm Sông Dưới (Rồng)' }
+  camp_top_river: { x: 0.323, y: 0.411, bushId: 'top_pixel', label: 'Bụi Chấm Sông Trên (Baron/Sâu)' },
+  camp_bot_river: { x: 0.678, y: 0.588, bushId: 'bot_pixel', label: 'Bụi Chấm Sông Dưới (Rồng)' }
 };
 
 const WIN_COND_LABELS = {
@@ -18972,12 +19025,29 @@ function getStagePower(side) {
     }
   }
 
-  // Địa hình Rồng Nguyên Tố (kích hoạt sau khi Rồng #2 chết) thưởng hợp đội hình!
+  // Địa hình Rồng Nguyên Tố (kích hoạt sau khi Rồng #2 chết theo chuẩn Wiki Dragon Pit) — đối xứng 2 phe!
   let terrainMod = 0;
   if (L.obj?.dragon?.riftTransformed && riftElObj) {
     if ((riftElObj.bestComps || []).includes(an.comp.id)) terrainMod += 1.1;
-    if (riftElObj.id === 'infernal') terrainMod += 0.4;
-    else if (riftElObj.id === 'chemtech' && totalGold < oppGold - 1500) terrainMod += 1.0;
+    if (riftElObj.id === 'infernal') {
+      // Infernal Cinders rơi ưu tiên nhiều hơn bên nửa sân đội thua vàng (+Ability Haste & +150% decaying MS)
+      terrainMod += totalGold < oppGold - 1200 ? 0.95 : 0.45;
+    } else if (riftElObj.id === 'mountain') {
+      // Vách đá mới quanh Bùa, Bãi Chim Xanh & cửa Hang Rồng tạo nút cổ chai cho đội giao tranh/bảo kê
+      if (an.comp.id === 'engage' || an.comp.id === 'protect') terrainMod += 0.55;
+    } else if (riftElObj.id === 'ocean') {
+      // 6 bụi phình to + 2 bụi mới trước cửa Hang Rồng + 4 Quả Hồi Phục + 12 vũng nước (Thủy Thượng Phiêu)
+      terrainMod += 0.35;
+    } else if (riftElObj.id === 'cloud') {
+      // Luồng gió +20%/+35% tốc chạy + 6 Hoa Soi Sáng hỗ trợ đảo cánh & đẩy lẻ
+      if (an.comp.id === 'split' || an.comp.id === 'engage') terrainMod += 0.45;
+    } else if (riftElObj.id === 'hextech') {
+      // 6 cặp Cổng Hextech (4 cặp 1 chiều từ nhà + 2 cặp 2 chiều Bùa Xanh ↔ Baron/Rồng) tăng mạnh nhịp tập trung & bọc hậu
+      terrainMod += 0.45;
+    } else if (riftElObj.id === 'chemtech') {
+      // Hoa Rừng đột biến: Quả Kích Thích tạo giáp, Hoa Ánh Lửa +40% MS & hạ mắt còn 1 HP, Hạt Thông Nổ đẩy 2x
+      terrainMod += totalGold < oppGold - 1500 ? 1.0 : 0.45;
+    }
   }
   const elderMod = (L.elderBuff.side === side && L.elderBuff.until > L.sec) ? (era.dragon.elderPow || 9.0) : 0;
   const baronPow = (apCount >= 2 && era.voidObj.baronApPow) ? era.voidObj.baronApPow : (era.voidObj.baronPow || 6.0);
@@ -23675,10 +23745,12 @@ function liveMatchTick() {
   }
 
   // Physical Walk-to-Ward Dispatch (Wards NEVER pop out of thin air — a champion must walk there!)
+  const activeRiftElForWard = getActiveRiftElementId(L);
+  const cloudMoveWardBoost = activeRiftElForWard === 'cloud' ? 1.15 : 1.0; // Luồng Gió +20%/+35% tốc chạy & 6 Hoa Soi Sáng
   const supVisionBoost = L.laneOrders?.SUP?.mode === 'vision' ? 1.55 : 1.0;
   const jglObjWardBoost = L.laneOrders?.JGL?.mode === 'obj' ? 1.20 : 1.0;
   const balancedWardBoost = L.stance === 'balanced' ? 1.18 : 1.0;
-  L.blueWardTimer -= step * supVisionBoost * jglObjWardBoost * balancedWardBoost;
+  L.blueWardTimer -= step * supVisionBoost * jglObjWardBoost * balancedWardBoost * cloudMoveWardBoost;
   if (L.blueWardTimer <= 0) {
     L.blueWardTimer = L.laneOrders?.SUP?.mode === 'vision' ? randInt(22, 32) : randInt(34, 48);
     if (!L.activePlay) {
@@ -23688,7 +23760,7 @@ function liveMatchTick() {
       orderUnitToWard('blue', L.visionZone || 'dragon', isCtrl);
     }
   }
-  L.redWardTimer -= step;
+  L.redWardTimer -= step * cloudMoveWardBoost;
   if (L.redWardTimer <= 0) {
     L.redWardTimer = randInt(32, 46);
     if (!L.activePlay) {
@@ -23786,11 +23858,16 @@ function liveMatchTick() {
   const wcFit = evalWinCondFit(L.analysis.blue.comp.id, L.winCond, M?.draft?.bluePicks);
   const zNames = { lane_bush: 'Bụi Lane Chống Gank', dragon: 'Cánh Rồng', baron: 'Cánh Baron/Sâu', invade: 'Rừng Địch', defense: 'Rừng Nhà' };
 
+  const bGoldSnap = L.units.filter(u => u.side === 'blue').reduce((s, u) => s + u.gold, 0);
+  const rGoldSnap = L.units.filter(u => u.side === 'red').reduce((s, u) => s + u.gold, 0);
   L.units.forEach(u => {
     const riftEl = getActiveRiftElementId(L);
     const unitSoul = (L.soulWinner === u.side) ? (getActiveRiftElementObj(L)?.id || null) : null;
-    // Summoner Spells, Ultimate R (Cloud Soul -12% ult CD), Clutch Defensive Items & GA tick down continuously
-    u.ultCd = Math.max(0, (u.ultCd || 0) - step * (unitSoul === 'cloud' ? 1.12 : 1.0));
+    // Summoner Spells, Ultimate R (Cloud Soul -12% ult CD + Infernal Cinders +1 AH/stack favoring losing team)
+    const infernalCinderHaste = riftEl === 'infernal'
+      ? ((u.side === 'blue' ? bGoldSnap < rGoldSnap - 800 : rGoldSnap < bGoldSnap - 800) ? 1.08 : 1.04)
+      : 1.0;
+    u.ultCd = Math.max(0, (u.ultCd || 0) - step * (unitSoul === 'cloud' ? 1.12 : 1.0) * infernalCinderHaste);
     u.defItemCd = Math.max(0, (u.defItemCd || 0) - step);
     u.gaCd = Math.max(0, (u.gaCd || 0) - step);
     if (u.spellCd) {
@@ -25468,138 +25545,212 @@ function drawLiveRift() {
     ctx.restore();
   }
 
-  // 1.25 Authentic League of Legends Elemental Rift Terrain Visuals (aligned directly to map11 coordinates!)
-  // Uses direct screen map11 coordinates (px*w, py*h) so terrain landmarks never drift on Red Side!
+  // 1.25 Authentic League of Legends Elemental Rift Terrain Visuals (100% chuẩn Wiki: wiki.leagueoflegends.com/en-us/Dragon_pit!)
+  // Uses direct screen map11 coordinates (px*w, py*h) so terrain landmarks never drift on Blue Side OR Red Side!
   if (riftEl) {
     ctx.save();
     if (riftEl === 'infernal') {
-      // Hỏa Ngục: Thiêu rụi bụi quanh 4 Bùa + rải Than Hồng Hỏa Ngục (Infernal Cinders) dọc lối rừng
-      ctx.fillStyle = 'rgba(220, 38, 38, 0.10)';
+      // 🔥 HỎA NGỤC (Chuẩn S14+ Wiki):
+      // - KHÔNG đốt bụi bùa! Thay vào đó thiêu rụi tường gần cửa Hang Rồng
+      // - +10 Hạt Thông Nổ (Blast Cones): 4 trước cổng nhà chính, 2 gần Gromp, 2 gần Sói, 2 trong hốc Top/Bot
+      // - Rải Than Hồng Hỏa Ngục (Infernal Cinders) cụm 2–3 mỗi 20s (ưu tiên rơi bên nửa sân đội thua vàng!)
+      ctx.fillStyle = 'rgba(220, 38, 38, 0.09)';
       ctx.fillRect(0, 0, w, h);
-      [[0.292, 0.455], [0.502, 0.768], [0.498, 0.232], [0.708, 0.545]].forEach(([px, py]) => {
-        const g = ctx.createRadialGradient(px * w, py * h, 1, px * w, py * h, w * 0.044);
-        g.addColorStop(0, 'rgba(249, 115, 22, 0.45)'); g.addColorStop(0.6, 'rgba(220, 38, 38, 0.18)'); g.addColorStop(1, 'rgba(239, 68, 68, 0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px * w, py * h, w * 0.044, 0, Math.PI * 2); ctx.fill();
+      // Burnt Dragon Pit entrance walls
+      [[0.648, 0.708], [0.716, 0.652]].forEach(([px, py]) => {
+        const g = ctx.createRadialGradient(px * w, py * h, 1, px * w, py * h, w * 0.036);
+        g.addColorStop(0, 'rgba(249, 115, 22, 0.62)'); g.addColorStop(0.55, 'rgba(220, 38, 38, 0.28)'); g.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px * w, py * h, w * 0.036, 0, Math.PI * 2); ctx.fill();
       });
-      // Infernal Cinders scattered along jungle paths
-      [[0.24, 0.40], [0.33, 0.51], [0.44, 0.68], [0.56, 0.75], [0.44, 0.25], [0.56, 0.32], [0.67, 0.49], [0.76, 0.60], [0.38, 0.36], [0.62, 0.64]].forEach(([px, py], i) => {
-        const pulse = 2.4 + Math.sin(L.sec * 2.5 + i) * 0.8;
-        ctx.fillStyle = 'rgba(251, 146, 60, 0.92)';
+      // 10 additional Blast Cones (base gates x4, Gromp x2, Murk Wolves x2, Top & Bot alcoves x2)
+      [
+        [0.175, 0.725], [0.275, 0.825], [0.725, 0.175], [0.825, 0.275],
+        [0.165, 0.415], [0.835, 0.585], [0.285, 0.575], [0.715, 0.425],
+        [0.095, 0.115], [0.905, 0.885]
+      ].forEach(([px, py]) => {
+        ctx.fillStyle = '#FB923C';
+        ctx.beginPath(); ctx.arc(px * w, py * h, 3.0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#7C2D12'; ctx.lineWidth = 1.0; ctx.stroke();
+      });
+      // Dynamic Infernal Cinders (clusters of 2–3 every 20s, higher chance on losing team's half!)
+      const bGoldNow = L.units.filter(u => u.side === 'blue').reduce((s, u) => s + u.gold, 0);
+      const rGoldNow = L.units.filter(u => u.side === 'red').reduce((s, u) => s + u.gold, 0);
+      const blueHalfLosing = flipMap ? (rGoldNow < bGoldNow - 500) : (bGoldNow < rGoldNow - 500);
+      const redHalfLosing = flipMap ? (bGoldNow < rGoldNow - 500) : (rGoldNow < bGoldNow - 500);
+      const blueCinders = [[0.24, 0.42], [0.33, 0.54], [0.43, 0.67], [0.54, 0.76], [0.37, 0.62], [0.48, 0.72]];
+      const redCinders = [[0.46, 0.24], [0.57, 0.33], [0.67, 0.46], [0.76, 0.58], [0.63, 0.38], [0.52, 0.28]];
+      const phase = Math.floor(L.sec / 20);
+      const activeCinders = [];
+      const bCount = blueHalfLosing ? 4 : 2;
+      const rCount = redHalfLosing ? 4 : 2;
+      for (let i = 0; i < bCount; i++) activeCinders.push(blueCinders[(phase + i * 2) % blueCinders.length]);
+      for (let i = 0; i < rCount; i++) activeCinders.push(redCinders[(phase + i * 2 + 1) % redCinders.length]);
+      activeCinders.forEach(([px, py], i) => {
+        const pulse = 2.5 + Math.sin(L.sec * 3.0 + i) * 0.9;
+        ctx.fillStyle = 'rgba(253, 186, 116, 0.96)';
         ctx.beginPath(); ctx.arc(px * w, py * h, pulse, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.85)'; ctx.lineWidth = 1.0; ctx.stroke();
       });
     } else if (riftEl === 'mountain') {
-      // Nham Thạch: Mọc 4 khối vách đá mới tại các nút cổ chai quanh Bùa Xanh/Đỏ & cửa sông
+      // ⛰️ NHAM THẠCH (Chuẩn Wiki):
+      // Mọc các khối vách đá quanh Bùa Xanh (x2), Bùa Đỏ (x2), Bãi Chim cánh Xanh (x1), và ngay trước cửa Hang Rồng (x1)!
       ctx.fillStyle = 'rgba(180, 83, 9, 0.08)';
       ctx.fillRect(0, 0, w, h);
-      [[0.315, 0.505], [0.565, 0.675], [0.435, 0.325], [0.685, 0.495]].forEach(([px, py]) => {
-        const cx = px * w, cy = py * h, rr = Math.max(6.5, w * 0.017);
-        ctx.fillStyle = 'rgba(146, 102, 58, 0.82)';
-        ctx.strokeStyle = 'rgba(253, 230, 138, 0.65)';
-        ctx.lineWidth = 1.5;
+      [
+        [0.312, 0.498, 1.00], // Near Blue's Blue Sentinel
+        [0.688, 0.502, 1.00], // Near Red's Blue Sentinel
+        [0.562, 0.715, 1.00], // Near Blue's Red Brambleback
+        [0.438, 0.285, 1.00], // Near Red's Red Brambleback
+        [0.448, 0.625, 0.92], // Near Blue-side Raptor camp
+        [0.665, 0.675, 1.12]  // Right in front of Dragon Pit entrance
+      ].forEach(([px, py, sc]) => {
+        const cx = px * w, cy = py * h, rr = Math.max(6.2, w * 0.0165) * sc;
+        ctx.fillStyle = 'rgba(146, 102, 58, 0.86)';
+        ctx.strokeStyle = 'rgba(253, 230, 138, 0.72)';
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
         for (let k = 0; k < 6; k++) {
-          const a = (k / 6) * Math.PI * 2 + 0.3;
-          const r2 = rr * (k % 2 === 0 ? 1.0 : 0.78);
+          const a = (k / 6) * Math.PI * 2 + 0.35;
+          const r2 = rr * (k % 2 === 0 ? 1.0 : 0.76);
           if (k === 0) ctx.moveTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
           else ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
         }
         ctx.closePath(); ctx.fill(); ctx.stroke();
       });
     } else if (riftEl === 'ocean') {
-      // Đại Dương: Mưa rào + mọc thêm 4 bụi mới quanh Rồng/Baron/rừng + Quả Hồi Phục (Honeyfruit)
-      ctx.fillStyle = 'rgba(14, 165, 233, 0.11)';
+      // 🌊 ĐẠI DƯƠNG (Chuẩn Wiki):
+      // - 6 bụi cỏ phình to (render ở mục 1.45) + 2 bụi mới trước Hang Rồng (OCEAN_EXTRA_BUSHES xanh dương nhạt ở mục 1.45!)
+      // - 12 vũng nước (puddles) trong rừng (tương tác Qiyana / Thủy Thượng Phiêu)
+      // - +4 Quả Hồi Phục (Honeyfruit) mọc gần đường Giữa (x2) và 2 bãi Bùa Đỏ (x2)
+      ctx.fillStyle = 'rgba(14, 165, 233, 0.10)';
       ctx.fillRect(0, 0, w, h);
-      // 4 new Ocean Rift bushes (near Dragon/Baron & Buffs)
-      [[0.615, 0.745], [0.385, 0.255], [0.318, 0.535], [0.682, 0.465]].forEach(([px, py]) => {
-        ctx.fillStyle = 'rgba(16, 185, 129, 0.54)';
-        ctx.strokeStyle = 'rgba(110, 231, 183, 0.65)';
-        ctx.lineWidth = 1.1;
-        ctx.beginPath(); ctx.ellipse(px * w, py * h, w * 0.023, h * 0.013, 0.45, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // 12 jungle water puddles
+      [
+        [0.215, 0.455], [0.285, 0.545], [0.345, 0.595], [0.475, 0.685], [0.540, 0.775], [0.605, 0.760],
+        [0.785, 0.545], [0.715, 0.455], [0.655, 0.405], [0.525, 0.315], [0.460, 0.225], [0.395, 0.240]
+      ].forEach(([px, py]) => {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.38)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.ellipse(px * w, py * h, w * 0.017, h * 0.011, 0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       });
-      // Honeyfruit glowing green clusters along river & buffs
-      [[0.305, 0.355], [0.695, 0.645], [0.465, 0.685], [0.535, 0.315]].forEach(([px, py]) => {
+      // 4 additional Honeyfruit (2 near Mid lane + 2 near Red Brambleback camps)
+      [[0.435, 0.535], [0.565, 0.465], [0.505, 0.765], [0.495, 0.235]].forEach(([px, py]) => {
         ctx.fillStyle = '#4ADE80';
         ctx.beginPath(); ctx.arc(px * w, py * h, 3.2, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#DCFCE7'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.strokeStyle = '#DCFCE7'; ctx.lineWidth = 1.0; ctx.stroke();
       });
     } else if (riftEl === 'cloud') {
-      // Phong Bão: 4 vùng luồng gió xoáy bao quanh khu vực Bùa Xanh/Đỏ
+      // 🌪️ PHONG BÃO (Chuẩn Wiki):
+      // - Các vùng luồng gió (Cloud Zones, +20% MS / +35% ngoài giao tranh) quanh Bùa Xanh (x2), Bùa Đỏ (x2), Hang Rồng (x1) và Bãi Chim (x2)
+      // - +6 Hoa Soi Sáng (Scryer's Blooms) trước cổng nhà chính (x4) và gần 2 Chạc Ba hướng ra sông (x2)
       ctx.fillStyle = 'rgba(168, 85, 247, 0.06)';
       ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = 'rgba(216, 180, 254, 0.52)';
-      ctx.lineWidth = 2.0;
-      ctx.setLineDash([7, 5]);
-      ctx.lineDashOffset = -(L.sec * 14);
-      [[0.260, 0.470], [0.525, 0.728], [0.475, 0.272], [0.740, 0.530]].forEach(([px, py]) => {
-        ctx.beginPath(); ctx.arc(px * w, py * h, w * 0.056, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(216, 180, 254, 0.56)';
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([6, 4]);
+      ctx.lineDashOffset = -(L.sec * 15);
+      [
+        [0.260, 0.470, 0.052], [0.740, 0.530, 0.052], // Blue Sentinels
+        [0.525, 0.728, 0.052], [0.475, 0.272, 0.052], // Red Bramblebacks
+        [0.678, 0.685, 0.048],                         // Dragon Pit
+        [0.470, 0.635, 0.036], [0.530, 0.365, 0.036]   // Raptor camps
+      ].forEach(([px, py, rad]) => {
+        ctx.beginPath(); ctx.arc(px * w, py * h, w * rad, 0, Math.PI * 2); ctx.stroke();
       });
       ctx.setLineDash([]);
+      // 6 additional Scryer's Blooms (base gates x4 + tri-brushes toward river x2)
+      [[0.175, 0.725], [0.275, 0.825], [0.725, 0.175], [0.825, 0.275], [0.275, 0.228], [0.725, 0.772]].forEach(([px, py]) => {
+        ctx.fillStyle = '#38BDF8';
+        ctx.beginPath(); ctx.arc(px * w, py * h, 3.0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#E0F2FE'; ctx.lineWidth = 1.0; ctx.stroke();
+      });
     } else if (riftEl === 'hextech') {
-      // Công Nghệ: 6 cặp Cổng Dịch Chuyển Hextech chuẩn LMHT (Nhà Chính↔Rừng & Rừng↔Hang/Cánh)
+      // ⚡ CÔNG NGHỆ (Chuẩn Wiki — 6 cặp Cổng Hextech):
+      // - 4 cặp 1 CHIỀU từ Nhà Chính → Sói & Bùa Đỏ của từng đội
+      // - 2 cặp 2 CHIỀU nối Bùa Xanh Đội Xanh ↔ Sau Hang Baron, và Bùa Xanh Đội Đỏ ↔ Sau Hang Rồng
       ctx.fillStyle = 'rgba(56, 189, 248, 0.08)';
       ctx.fillRect(0, 0, w, h);
       [
-        [0.145, 0.805, 0.235, 0.535], [0.195, 0.855, 0.465, 0.765],
-        [0.855, 0.195, 0.765, 0.465], [0.805, 0.145, 0.535, 0.235],
-        [0.325, 0.445, 0.435, 0.295], [0.675, 0.555, 0.565, 0.705]
-      ].forEach(([x1, y1, x2, y2]) => {
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.48)'; ctx.lineWidth = 1.3; ctx.setLineDash([4, 4]);
-        ctx.beginPath(); ctx.moveTo(x1 * w, y1 * h); ctx.lineTo(x2 * w, y2 * h); ctx.stroke();
+        { x1: 0.155, y1: 0.770, x2: 0.255, y2: 0.575, twoWay: false }, // Blue Base -> Blue Wolves
+        { x1: 0.845, y1: 0.230, x2: 0.745, y2: 0.425, twoWay: false }, // Red Base -> Red Wolves
+        { x1: 0.230, y1: 0.845, x2: 0.510, y2: 0.742, twoWay: false }, // Blue Base -> Blue Red Buff
+        { x1: 0.770, y1: 0.155, x2: 0.490, y2: 0.258, twoWay: false }, // Red Base -> Red Red Buff
+        { x1: 0.270, y1: 0.450, x2: 0.365, y2: 0.270, twoWay: true  }, // Blue's Blue Buff <-> Behind Baron Pit
+        { x1: 0.730, y1: 0.550, x2: 0.635, y2: 0.730, twoWay: true  }  // Red's Blue Buff <-> Behind Dragon Pit
+      ].forEach(g => {
+        ctx.strokeStyle = g.twoWay ? 'rgba(56, 189, 248, 0.72)' : 'rgba(125, 211, 252, 0.46)';
+        ctx.lineWidth = g.twoWay ? 1.6 : 1.2;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(g.x1 * w, g.y1 * h); ctx.lineTo(g.x2 * w, g.y2 * h); ctx.stroke();
         ctx.setLineDash([]);
-        [[x1, y1], [x2, y2]].forEach(([px, py]) => {
-          ctx.fillStyle = '#0EA5E9'; ctx.beginPath(); ctx.arc(px * w, py * h, 4.0, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = '#E0F2FE'; ctx.lineWidth = 1.2; ctx.stroke();
+        [[g.x1, g.y1, true], [g.x2, g.y2, g.twoWay]].forEach(([px, py, activeEntry]) => {
+          ctx.fillStyle = activeEntry ? '#0EA5E9' : '#1E3A5F';
+          ctx.beginPath(); ctx.arc(px * w, py * h, g.twoWay ? 4.3 : 3.7, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = g.twoWay ? '#FDE047' : '#E0F2FE'; ctx.lineWidth = 1.2; ctx.stroke();
         });
       });
     } else if (riftEl === 'chemtech') {
-      // Hóa Kỹ (Chuẩn bản làm lại): Cường hóa toàn bộ Hoa Rừng Hóa Kỹ phát sáng xanh độc (KHÔNG vẽ sương ngụy trang cũ!)
+      // ☣️ HÓA KỸ (Chuẩn Wiki — KHÔNG còn sương ngụy trang cũ!):
+      // - Đột biến Hoa Rừng: +8 Quả Kích Thích (Stim Fruits), +14 Hoa Ánh Lửa (Firelight's Blooms), Hạt Thông Nổ đẩy 2x!
       ctx.fillStyle = 'rgba(132, 204, 22, 0.08)';
       ctx.fillRect(0, 0, w, h);
-      [[0.31, 0.56], [0.56, 0.67], [0.44, 0.33], [0.69, 0.44], [0.30, 0.35], [0.70, 0.65]].forEach(([px, py]) => {
-        const cx = px * w, cy = py * h;
-        const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, w * 0.030);
-        g.addColorStop(0, 'rgba(163, 230, 53, 0.58)'); g.addColorStop(1, 'rgba(132, 204, 22, 0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, w * 0.030, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#BEF264'; ctx.beginPath(); ctx.arc(cx, cy, 3.0, 0, Math.PI * 2); ctx.fill();
+      // 8 additional Stim Fruits (Honeyfruit mutation: both bases x2, blue Wolves, red Blue Sentinel, river entrances near Raptors x4)
+      [
+        [0.145, 0.855], [0.855, 0.145], [0.245, 0.565], [0.755, 0.520],
+        [0.440, 0.555], [0.475, 0.595], [0.560, 0.445], [0.525, 0.405]
+      ].forEach(([px, py]) => {
+        ctx.fillStyle = '#4ADE80';
+        ctx.beginPath(); ctx.arc(px * w, py * h, 3.0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#BEF264'; ctx.lineWidth = 1.2; ctx.stroke();
+      });
+      // 14 additional Firelight's Blooms (Scryer's Bloom mutation: base gates x4, Wolves/Red x4, Top/Bot T2 x4, tri-brushes x2)
+      [
+        [0.175, 0.725], [0.275, 0.825], [0.725, 0.175], [0.825, 0.275],
+        [0.295, 0.555], [0.705, 0.445], [0.545, 0.745], [0.455, 0.255],
+        [0.105, 0.525], [0.475, 0.895], [0.525, 0.105], [0.895, 0.475],
+        [0.275, 0.228], [0.725, 0.772]
+      ].forEach(([px, py]) => {
+        ctx.fillStyle = 'rgba(190, 242, 100, 0.92)';
+        ctx.beginPath(); ctx.arc(px * w, py * h, 2.6, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#14532D'; ctx.lineWidth = 0.9; ctx.stroke();
       });
     }
     ctx.restore();
   }
 
-  // 1.45 Render 18 Summoner's Rift Map Bushes (🌿 chuẩn xác trên cả Đội Xanh & Đội Đỏ!)
+  // 1.45 Render 39 Default Summoner's Rift Bushes (🌿 Chấm Xanh Lá) + 2 Ocean Rift Dragon Pit Bushes (🌊 Chấm Xanh Dương Nhạt)!
   const activeWards = L.wards.filter(wd => wd.expiresAt > L.sec);
-  const burntBuffBushes = riftEl === 'infernal' ? new Set(['blue_blue_bush', 'blue_red_bush', 'red_red_bush', 'red_blue_bush']) : null;
   getLiveBushes().forEach(b => {
     const bx = mx(b.x, b.y), by = my(b.x, b.y);
-    const oceanGrow = riftEl === 'ocean' ? 1.18 : 1.0;
-    const isBurnt = burntBuffBushes && burntBuffBushes.has(b.id);
-    const rx = Math.max(7.2, b.rx * w * oceanGrow), ry = Math.max(4.8, b.ry * h * oceanGrow);
-    const ang = b.ang;
+    const oceanGrow = (riftEl === 'ocean' && b.oceanEnlarge) ? 1.24 : 1.0;
+    const baseR = Math.max(5.2, b.rx * w * oceanGrow);
     const isHover = L.hoveredBushId === b.id;
     const isAmbushTarget = (L.bushAmbush && L.bushAmbush.bushId === b.id && L.sec < L.bushAmbush.until)
       || (L.focusLane === 'camp_top_river' && b.id === 'top_pixel')
       || (L.focusLane === 'camp_bot_river' && b.id === 'bot_pixel');
-    const hasBlueWardIn = activeWards.some(wd => wd.side === 'blue' && Math.hypot(wd.x - b.x, wd.y - b.y) <= Math.max(b.rx, b.ry) + 0.032);
+    const hasBlueWardIn = activeWards.some(wd => wd.side === 'blue' && Math.hypot(wd.x - b.x, wd.y - b.y) <= Math.max(b.rx, b.ry) + 0.028);
 
     ctx.save();
     ctx.translate(bx, by);
-    ctx.rotate(ang);
-    if (isBurnt) {
-      // Infernal Rift burns away the 4 buff bushes into glowing scorched marks!
-      ctx.strokeStyle = 'rgba(249, 115, 22, 0.45)';
-      ctx.setLineDash([3, 3]);
-      ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.85, ry * 0.85, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.setLineDash([]);
+    if (b.isOceanExtra) {
+      // 🌊 Bụi sinh ra thêm của Linh Hồn Rồng Nước (chấm màu xanh dương nhạt chuẩn minimap!)
+      ctx.fillStyle = hasBlueWardIn ? 'rgba(94, 234, 212, 0.82)' : 'rgba(56, 205, 190, 0.78)';
+      ctx.beginPath(); ctx.arc(0, 0, baseR, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(153, 246, 228, 0.42)';
+      ctx.beginPath(); ctx.arc(-baseR * 0.22, -baseR * 0.20, baseR * 0.45, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = isAmbushTarget ? '#2DD4BF' : isHover ? '#FACC15' : '#082F49';
+      ctx.lineWidth = (isHover || isAmbushTarget) ? 2.0 : 1.3;
+      ctx.beginPath(); ctx.arc(0, 0, baseR, 0, Math.PI * 2); ctx.stroke();
     } else {
-      ctx.fillStyle = hasBlueWardIn ? 'rgba(22, 163, 74, 0.44)' : 'rgba(16, 118, 62, 0.50)';
-      ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = hasBlueWardIn ? 'rgba(74, 222, 128, 0.30)' : 'rgba(34, 197, 94, 0.28)';
-      ctx.beginPath(); ctx.ellipse(-rx * 0.32, -ry * 0.14, rx * 0.48, ry * 0.56, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(rx * 0.30, ry * 0.12, rx * 0.44, ry * 0.52, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = isAmbushTarget ? '#2DD4BF' : isHover ? '#FACC15' : (hasBlueWardIn ? 'rgba(74, 222, 128, 0.65)' : 'rgba(52, 211, 153, 0.38)');
-      ctx.lineWidth = (isHover || isAmbushTarget) ? 1.8 : 1.0;
-      ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+      // 🌿 Bụi bản đồ mặc định (chấm màu xanh lá chuẩn minimap!)
+      ctx.fillStyle = hasBlueWardIn ? 'rgba(52, 199, 64, 0.80)' : 'rgba(34, 152, 24, 0.74)';
+      ctx.beginPath(); ctx.arc(0, 0, baseR, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = hasBlueWardIn ? 'rgba(134, 239, 172, 0.40)' : 'rgba(74, 222, 128, 0.30)';
+      ctx.beginPath(); ctx.arc(-baseR * 0.22, -baseR * 0.20, baseR * 0.44, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = isAmbushTarget ? '#2DD4BF' : isHover ? '#FACC15' : (oceanGrow > 1 ? '#5EEAD4' : '#052E16');
+      ctx.lineWidth = (isHover || isAmbushTarget) ? 2.0 : (oceanGrow > 1 ? 1.5 : 1.2);
+      ctx.beginPath(); ctx.arc(0, 0, baseR, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.restore();
   });
