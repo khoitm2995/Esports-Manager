@@ -930,7 +930,11 @@
     "ignar_prime":LP+"b/b3/MSF_Ignar_2017_Summer.png"+LPS,
     "ghost_prime":LP+"a/ae/DWG_Ghost_2020_Split_2.png"+LPS,
     "perkz_prime":LP+"7/70/G2_Perkz_2019_WC.png"+LPS,
-    "rekkles_prime":LP+"d/d6/FNC_Rekkles_2018_Split_2.png"+LPS
+    "rekkles_prime":LP+"d/d6/FNC_Rekkles_2018_Split_2.png"+LPS,
+    "huanfeng":LP+"4/46/SN_huanfeng_2020_WC.png"+LPS,
+    "gloryy":LP+"b/bd/Gloryy_at_LCP_Split_3_2026.png"+LPS,
+    "minerva":LP+"7/79/PRG_Minerva_2018_Split_2.png"+LPS,
+    "tinowns_prime":LP+"c/c6/LLL_tinowns_2023_Split_2.png"+LPS
   },
     coaches: {
     "aaron_c":LP+"4/4e/2020_Aaron.png"+LPS,
