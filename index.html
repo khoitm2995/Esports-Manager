@@ -15969,7 +15969,211 @@ function determineGamePriorityHolder() {
   };
 }
 
+function initMatchdaySquads() {
+  if (!M) return;
+  const pickDefaultSubs = (team) => {
+    const bench = (team?.roster || []).slice(5);
+    if (!bench.length) return [];
+    const sorted = [...bench].sort((a, b) => (b.ovr || 0) - (a.ovr || 0));
+    const chosen = [];
+    // Prioritize 2 distinct roles if available so tactical rotation is richer
+    for (const p of sorted) {
+      if (chosen.length >= 2) break;
+      if (!chosen.some(x => x.role === p.role)) chosen.push(p);
+    }
+    for (const p of sorted) {
+      if (chosen.length >= 2) break;
+      if (!chosen.some(x => x.id === p.id)) chosen.push(p);
+    }
+    return chosen.map(p => p.id);
+  };
+  M.matchdaySubs = {
+    blue: pickDefaultSubs(M.blue),
+    red: pickDefaultSubs(M.red),
+    lockedForSeries: false
+  };
+  M.aiSubSwapNote = '';
+}
+
+function getMatchdaySubPlayers(side) {
+  if (!M) return [];
+  const team = side === 'red' ? M.red : M.blue;
+  if (!team?.roster) return [];
+  if (!M.matchdaySubs) initMatchdaySquads();
+  const ids = (M.matchdaySubs[side] || []).slice(0, 2);
+  const bench = team.roster.slice(5);
+  return ids.map(id => bench.find(p => p.id === id)).filter(Boolean);
+}
+
+function toggleBlueMatchdaySub(playerId) {
+  if (!M || !M.matchdaySubs) return;
+  if (M.matchdaySubs.lockedForSeries) {
+    return toast('Danh sách 1–2 dự bị mang theo đã chốt từ Ván 1 của loạt trận!', '#F59E0B');
+  }
+  const bench = (M.blue?.roster || []).slice(5);
+  if (!bench.some(p => p.id === playerId)) return;
+  const cur = M.matchdaySubs.blue || [];
+  if (cur.includes(playerId)) {
+    M.matchdaySubs.blue = cur.filter(id => id !== playerId);
+  } else {
+    if (cur.length >= 2) {
+      return toast('Mỗi đội chỉ được mang theo tối đa 2 tuyển thủ dự bị cho loạt trận!', '#E84057');
+    }
+    M.matchdaySubs.blue = [...cur, playerId];
+  }
+  renderFirstSelectionScreen();
+}
+
+function swapMatchdaySubById(side, subPlayerId, fromIntermission = false) {
+  if (!M) return false;
+  const team = side === 'red' ? M.red : M.blue;
+  if (!team?.roster) return false;
+  const benchIdx = team.roster.findIndex((p, idx) => idx >= 5 && p.id === subPlayerId);
+  if (benchIdx === -1) return false;
+  const sub = team.roster[benchIdx];
+  const mainIdx = ROLES.indexOf(sub.role);
+  if (mainIdx === -1) return false;
+  const oldMain = team.roster[mainIdx];
+  team.roster[mainIdx] = sub;
+  team.roster[benchIdx] = oldMain;
+  if (countImports(team) > 2) {
+    team.roster[benchIdx] = sub; team.roster[mainIdx] = oldMain;
+    if (side === 'blue') toast('Vi phạm Luật Ngoại Binh: Tối đa 2 ngoại binh trong đội hình chính!', '#E84057');
+    return false;
+  }
+  if (countLegends(team) > 2) {
+    team.roster[benchIdx] = sub; team.roster[mainIdx] = oldMain;
+    if (side === 'blue') toast('Tối đa 2 Tuyển Thủ Huyền Thoại đánh chính cùng lúc!', '#E84057');
+    return false;
+  }
+  // Keep Matchday Squad (7-man list) consistent: swapped-out starter takes the sub's matchday slot so they can rotate back in later games!
+  if (M.matchdaySubs?.[side]) {
+    const pos = M.matchdaySubs[side].indexOf(sub.id);
+    if (pos !== -1) M.matchdaySubs[side][pos] = oldMain.id;
+  }
+  sub.tilt = 0;
+  if (side === 'blue' && M.gameNum >= 2) {
+    if (!Array.isArray(M.intermissionSubIds)) M.intermissionSubIds = [];
+    if (!M.intermissionSubIds.includes(sub.id)) M.intermissionSubIds.push(sub.id);
+    if (getActiveMatchEraId() === 'spotlight_roster') {
+      team.roster.slice(0, 5).forEach(p => { p.tilt = Math.max(0, (p.tilt || 0) - 10); });
+    }
+  }
+  if (side === 'blue') {
+    saveGame();
+    if (fromIntermission) renderIntermissionRoom();
+    else renderFirstSelectionScreen();
+    const isSpotlightBonus = M.gameNum >= 2 && getActiveMatchEraId() === 'spotlight_roster';
+    toast(isSpotlightBonus
+      ? `🌟 [Lính Mới Bất Ngờ] Đã xoay ${sub.name} (${sub.role}) thay ${oldMain.name} cho Ván ${M.gameNum} (+2.0 lực, xóa Run Tay, giảm Tilt cả đội)!`
+      : `🔄 Đã xoay ${sub.name} (${sub.role}) vào đánh chính thay ${oldMain.name} trước Cấm/Chọn Ván ${M.gameNum}!`, '#0AC8B9');
+  }
+  return { sub, oldMain };
+}
+
+function runAiPreDraftSubRotation() {
+  M.aiSubSwapNote = '';
+  if (!M || M.gameNum < 2) return;
+  const aiSubs = getMatchdaySubPlayers('red');
+  if (!aiSubs.length) return;
+  const aiLostLast = !!M.lastBlueWin;
+  const isSpotlight = getActiveMatchEraId() === 'spotlight_roster';
+  let bestCand = null;
+  let bestScore = 0;
+  aiSubs.forEach(sub => {
+    const mainIdx = ROLES.indexOf(sub.role);
+    const starter = M.red.roster[mainIdx];
+    if (!starter) return;
+    let score = (sub.ovr - starter.ovr) * 1.4;
+    if ((starter.tilt || 0) >= 18) score += 7;
+    if ((starter.sta || 100) < 72 && (sub.sta || 100) >= 85) score += 5;
+    if (aiLostLast) score += 3.5;
+    if (isSpotlight) score += 4.5;
+    if (score > bestScore) { bestScore = score; bestCand = sub; }
+  });
+  // Swap when AI has a genuine tactical reason (lost last game / tilted starter / spotlight era / stronger sub)
+  if (bestCand && (bestScore >= 4.2 || (aiLostLast && bestScore >= 1.0 && Math.random() < 0.55))) {
+    const swapped = swapMatchdaySubById('red', bestCand.id, false);
+    if (swapped) {
+      M.aiSubSwapNote = `🔄 ${M.red.short} xoay đội hình trước Ván ${M.gameNum}: tung dự bị ${swapped.sub.name} (${swapped.sub.role} • OVR ${swapped.sub.ovr}) thay ${swapped.oldMain.name}!`;
+    }
+  }
+}
+
+function renderPreDraftSubPanelHtml() {
+  if (!M) return '';
+  if (!M.matchdaySubs) initMatchdaySquads();
+  const allBlueBench = (M.blue?.roster || []).slice(5);
+  const carriedBlue = getMatchdaySubPlayers('blue');
+  const carriedRed = getMatchdaySubPlayers('red');
+  const canPickCarried = M.gameNum === 1 && !M.matchdaySubs.lockedForSeries && allBlueBench.length > 2;
+  const isSpotlightG2 = M.gameNum >= 2 && getActiveMatchEraId() === 'spotlight_roster';
+
+  return `
+    <div class="card mt-3" style="border-color:rgba(10,200,185,0.45);background:rgba(15,23,42,0.72);padding:12px;">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div>
+          <span style="font-size:12px;font-weight:800;color:#5EEAD4;">👥 XOAY ĐỘI HÌNH TRƯỚC CẤM/CHỌN VÁN ${M.gameNum}</span>
+          <span class="badge tier-A ml-1">Dự bị mang theo: ${carriedBlue.length}/2</span>
+        </div>
+        <span class="text-muted" style="font-size:10.5px;">${M.gameNum === 1 ? 'Luật giải: Mỗi đội mang theo tối đa 2 dự bị cho cả loạt trận' : 'Có thể xoay qua lại giữa 5 chính & dự bị mang theo trước mỗi ván'}</span>
+      </div>
+
+      ${isSpotlightG2 ? `<div class="mb-2" style="font-size:11px;color:#6EE7B7;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.35);border-radius:6px;padding:5px 8px;">🌟 <b>Kỷ nguyên Tâm Điểm & Dự Bị:</b> Tung dự bị vào đánh chính từ Ván ${M.gameNum} kích hoạt <b>Lính Mới Bất Ngờ</b> (+2.0 lực, xóa Run Tay, giảm Tilt toàn đội)!</div>` : ''}
+      ${M.aiSubSwapNote ? `<div class="mb-2" style="font-size:11px;color:#FDE047;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.4);border-radius:6px;padding:5px 8px;"><b>${escHtml(M.aiSubSwapNote)}</b></div>` : ''}
+
+      <div class="grid grid-5 mb-2" style="gap:6px;">
+        ${M.blue.roster.slice(0, 5).map(p => `
+          <div class="card text-center" style="padding:6px 4px;background:rgba(10,20,38,0.85);">
+            <div class="flex justify-center mb-1">${renderAsset('players', p.id, p.name, '#0AC8B9', 'asset-sm')}</div>
+            <div style="font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(p.name)}</div>
+            <div class="text-muted" style="font-size:9.5px;">${p.role} • <b class="text-gold">${p.ovr}</b></div>
+            <div class="${(p.tilt || 0) > 15 ? 'text-red' : 'text-green'}" style="font-size:9.5px;">${(p.tilt || 0) > 15 ? `⚠️ Tilt ${p.tilt}%` : `STA ${p.sta ?? 100}%`}</div>
+          </div>
+        `).join('')}
+      </div>
+
+      ${carriedBlue.length ? `
+        <div class="grid grid-2 mb-2" style="gap:8px;">
+          ${carriedBlue.map(p => {
+            const curStarter = M.blue.roster[ROLES.indexOf(p.role)];
+            return `
+              <div class="card flex items-center justify-between gap-2" style="padding:7px 9px;border-color:rgba(200,170,110,0.45);background:rgba(30,41,59,0.75);">
+                <div class="flex items-center gap-2" style="min-width:0;">
+                  ${renderAsset('players', p.id, p.name, '#C8AA6E', 'asset-sm')}
+                  <div style="min-width:0;">
+                    <div style="font-size:11.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(p.name)} <span class="badge tier-B">${p.role}</span></div>
+                    <div class="text-muted" style="font-size:10px;">OVR <b class="text-gold">${p.ovr}</b> • STA ${p.sta ?? 100}%${curStarter ? ` • Thay ${escHtml(curStarter.name)} (${curStarter.ovr})` : ''}</div>
+                  </div>
+                </div>
+                <button class="btn btn-sm btn-cyan" style="white-space:nowrap;" onclick="swapMatchdaySubById('blue', '${p.id}', false)">🔄 Đánh Chính</button>
+              </div>`;
+          }).join('')}
+        </div>
+      ` : `<div class="text-muted mb-2" style="font-size:11px;">${allBlueBench.length ? 'Chưa chọn dự bị mang theo (bấm chọn bên dưới để đăng ký 1–2 dự bị).' : 'CLB hiện chưa có tuyển thủ dự bị (mua thêm ở Chuyển Nhượng để xoay tua chiến thuật).'}</div>`}
+
+      ${canPickCarried ? `
+        <div style="border-top:1px dashed rgba(148,163,184,0.25);padding-top:7px;margin-top:4px;">
+          <div class="text-gold mb-1" style="font-size:10.5px;font-weight:700;">📋 CHỌN 1–2 DỰ BỊ MANG THEO SÂN ĐẤU (CHỐT TRƯỚC VÁN 1 — CLB CÓ ${allBlueBench.length} DỰ BỊ):</div>
+          <div class="flex flex-wrap gap-1">
+            ${allBlueBench.map(p => {
+              const sel = (M.matchdaySubs.blue || []).includes(p.id);
+              return `<button class="btn btn-sm ${sel ? 'btn-cyan' : 'btn-ghost'}" style="font-size:10.5px;padding:3px 8px;" onclick="toggleBlueMatchdaySub('${p.id}')">${sel ? '✅' : '+'} ${escHtml(p.name)} (${p.role} • ${p.ovr})</button>`;
+            }).join('')}
+          </div>
+        </div>
+      ` : ''}
+
+      <div class="flex flex-wrap items-center justify-between gap-2 mt-2" style="border-top:1px solid rgba(148,163,184,0.16);padding-top:6px;font-size:10.5px;">
+        <span class="text-muted">👀 Dự bị mang theo của <b class="text-red">${escHtml(M.red.short)}</b> (${carriedRed.length}/2):</span>
+        <span style="color:#CBD5E1;">${carriedRed.length ? carriedRed.map(p => `<b>${escHtml(p.name)}</b> (${p.role} • ${p.ovr})`).join(' · ') : 'Không đăng ký dự bị'}</span>
+      </div>
+    </div>`;
+}
+
 function initGameFirstSelection() {
+  if (!M.matchdaySubs) initMatchdaySquads();
+  if (M.gameNum >= 2) runAiPreDraftSubRotation();
   const prio = determineGamePriorityHolder();
   M.gameSetup = {
     gameNum: M.gameNum,
@@ -16038,6 +16242,10 @@ function choosePlayerMapSide(sideChoice) {
     return;
   }
   M.gameSetup.locked = true;
+  if (getMatchdaySubPlayers('blue').length > 0 || ((M.blue?.roster || []).length > 5 && M.gameNum === 1)) {
+    renderFirstSelectionScreen();
+    return;
+  }
   enterDraftAfterSelection();
 }
 
@@ -16049,6 +16257,7 @@ function enterDraftAfterSelection() {
   if (!M.gameSetup.firstPickActor) M.gameSetup.firstPickActor = 'blue';
   if (!M.gameSetup.playerMapSide) M.gameSetup.playerMapSide = 'blue';
   M.gameSetup.locked = true;
+  if (M.matchdaySubs) M.matchdaySubs.lockedForSeries = true; // Lock the 1–2 carried subs for the rest of the series once Game 1 Draft begins
   M.playerMapSide = M.gameSetup.playerMapSide;
   M.firstPickActor = M.gameSetup.firstPickActor;
   SFX.play('sideSelect');
@@ -16062,10 +16271,11 @@ function renderFirstSelectionScreen() {
   const oppSideLabel = gs.playerMapSide === 'red' ? '🔵 ĐỘI XANH (Blue Side)' : '🔴 ĐỘI ĐỎ (Red Side)';
   const myPickLabel = gs.firstPickActor === 'blue' ? '⚡ PICK TRƯỚC (First Pick P1)' : '🛡️ PICK SAU (Counter-Pick P5)';
   const oppPickLabel = gs.firstPickActor === 'blue' ? '🛡️ PICK SAU (Last Pick P5)' : '⚡ PICK TRƯỚC (First Pick P1)';
+  const subPanelHtml = renderPreDraftSubPanelHtml();
 
   $('matchOverlay').innerHTML = `
   <div class="overlay" style="position:static;background:transparent;">
-    <div class="modal-box" style="max-width:860px;border-color:rgba(200,170,110,0.6);">
+    <div class="modal-box" style="max-width:880px;border-color:rgba(200,170,110,0.6);">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div class="flex flex-wrap items-center gap-2">
           <span class="badge tier-S">⚖️ LUẬT FIRST SELECTION 2026 • ${M.meta.format}</span>
@@ -16107,8 +16317,9 @@ function renderFirstSelectionScreen() {
               </div>
             </div>
           </div>
+          ${subPanelHtml}
           <div class="text-center mt-4">
-            <button class="btn btn-cyan" style="padding:10px 26px;font-size:14px;" onclick="enterDraftAfterSelection()">⚔️ Vào Phòng Cấm / Chọn Ván ${M.gameNum} →</button>
+            <button class="btn btn-cyan" style="padding:10px 26px;font-size:14px;" onclick="enterDraftAfterSelection()">⚔️ Chốt Đội Hình & Vào Phòng Cấm / Chọn Ván ${M.gameNum} →</button>
           </div>
         </div>
       ` : isPlayerPrio ? `
@@ -16138,6 +16349,7 @@ function renderFirstSelectionScreen() {
             </div>
           </div>
         </div>
+        ${subPanelHtml}
       ` : `
         <div class="card mb-3" style="border-color:#C084FC;background:rgba(124,58,237,0.14);padding:12px;">
           <div style="font-size:13px;font-weight:800;color:#E9D5FF;">📢 ${gs.aiNote}</div>
@@ -16150,16 +16362,17 @@ function renderFirstSelectionScreen() {
               <strong style="font-size:16px;color:#38BDF8;">🔵 ĐỘI XANH (Blue Side)</strong>
               <span class="badge tier-A">+1.2 Đầu • Baron</span>
             </div>
-            <p class="text-muted mt-2" style="font-size:11.5px;line-height:1.45;">Lợi thế góc hang Baron & đường dưới áp lực sớm (<b>+1.2 Đầu trận, +0.8 Kiểm soát Baron</b>). Vào phòng Cấm/Chọn ngay!</p>
+            <p class="text-muted mt-2" style="font-size:11.5px;line-height:1.45;">Lợi thế góc hang Baron & đường dưới áp lực sớm (<b>+1.2 Đầu trận, +0.8 Kiểm soát Baron</b>).</p>
           </button>
           <button class="first-sel-card is-red" onclick="choosePlayerMapSide('red')">
             <div class="flex items-center justify-between">
               <strong style="font-size:16px;color:#FB7185;">🔴 ĐỘI ĐỎ (Red Side)</strong>
               <span class="badge tier-D">+1.2 Giữa • Rồng</span>
             </div>
-            <p class="text-muted mt-2" style="font-size:11.5px;line-height:1.45;">Lợi thế góc hang Rồng & thế giao tranh cánh trên/giữa trận (<b>+1.2 Giữa trận, +0.8 Kiểm soát Rồng</b>). Vào phòng Cấm/Chọn ngay!</p>
+            <p class="text-muted mt-2" style="font-size:11.5px;line-height:1.45;">Lợi thế góc hang Rồng & thế giao tranh cánh trên/giữa trận (<b>+1.2 Giữa trận, +0.8 Kiểm soát Rồng</b>).</p>
           </button>
         </div>
+        ${subPanelHtml}
       `}
     </div>
   </div>`;
@@ -16189,8 +16402,11 @@ function startMatchEngine(metaMatch) {
     draft: null,
     live: null,
     lastSummary: null,
-    intermissionSubIds: []
+    intermissionSubIds: [],
+    matchdaySubs: null,
+    aiSubSwapNote: ''
   };
+  initMatchdaySquads();
 
   $('matchOverlay').classList.remove('hidden');
   initGameFirstSelection();
@@ -26808,7 +27024,7 @@ function finishSingleGame(blueWin) {
 }
 
 function renderIntermissionRoom() {
-  const subs = M.blue.roster.slice(5);
+  const subs = getMatchdaySubPlayers('blue');
   M.gameSetup = null; // Reset so next game triggers official BO3/BO5 First Selection (loser chooses!)
   const loserHasPrioMsg = M.lastBlueWin
     ? `⚖️ Luật ${M.meta.format} 2026: ${M.red.short} thua ván trước nên được quyền chọn Pick Trước / Pick Sau — Bạn sẽ chọn Đội Xanh / Đội Đỏ!`
@@ -26823,7 +27039,7 @@ function renderIntermissionRoom() {
             <h2 class="font-title text-gold-bright">${M.blue.short} ${M.blueSeries} - ${M.redSeries} ${M.red.short}</h2>
             ${renderAsset('teams', M.red.id, M.red.short, M.red.color, 'asset-md')}
           </div>
-          <p class="text-muted mt-1">${M.lastBlueWin ? 'Bạn vừa thắng ván trước!' : 'Vừa để thua — Hãy trấn an giải Tilt hoặc tung dự bị vào thi đấu!'}</p>
+          <p class="text-muted mt-1">${M.lastBlueWin ? 'Bạn vừa thắng ván trước!' : 'Vừa để thua — Hãy trấn an giải Tilt hoặc xoay dự bị (có thể xoay ngay ở đây hoặc ở màn hình Chọn Pick Trước/Sau)!'}</p>
           <div class="card mt-2" style="padding:7px 12px;border-color:${M.lastBlueWin ? '#C084FC' : '#0AC8B9'};background:${M.lastBlueWin ? 'rgba(168,85,247,0.1)' : 'rgba(10,200,185,0.1)'};font-size:11.5px;font-weight:700;color:${M.lastBlueWin ? '#E9D5FF' : '#5EEAD4'};">
             ${loserHasPrioMsg}
           </div>
@@ -26840,9 +27056,9 @@ function renderIntermissionRoom() {
           `).join('')}
         </div>
         ${subs.length ? `
-          <div class="text-gold mb-1" style="font-size:11px;font-weight:700;">GHẾ DỰ BỊ (${subs.length}) — BẤM ĐỂ THAY NGƯỜI NGAY</div>
-          <div class="grid grid-3 mb-3">
-            ${subs.map((p, i) => `
+          <div class="text-gold mb-1" style="font-size:11px;font-weight:700;">DỰ BỊ MANG THEO (${subs.length}/2) — BẤM ĐỂ XOAY NGAY (HOẶC XOAY Ở BƯỚC PICK TRƯỚC/SAU)</div>
+          <div class="grid grid-2 mb-3">
+            ${subs.map(p => `
               <div class="card flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
                   ${renderAsset('players', p.id, p.name, '#64748b', 'asset-sm')}
@@ -26851,45 +27067,22 @@ function renderIntermissionRoom() {
                     <div class="text-muted" style="font-size:10.5px;">OVR ${p.ovr} • STA ${p.sta}%</div>
                   </div>
                 </div>
-                <button class="btn btn-sm btn-cyan" onclick="swapIntermissionSub(${i + 5})">🔄 Vào Đánh Chính</button>
+                <button class="btn btn-sm btn-cyan" onclick="swapMatchdaySubById('blue', '${p.id}', true)">🔄 Vào Đánh Chính</button>
               </div>
             `).join('')}
           </div>` : ''}
         <div class="flex flex-wrap justify-center gap-2">
           <button class="btn" onclick="M.blue.roster.forEach(p=>p.tilt=0); renderIntermissionRoom(); toast('Đã trấn an tinh thần, xóa toàn bộ Tilt!', '#22C55E');">💬 Trấn An / Giải Tilt Toàn Đội</button>
-          <button class="btn btn-cyan" onclick="startNewGameDraft()">⚖️ Chọn Pick Trước/Sau & Vào Ván ${M.gameNum} →</button>
+          <button class="btn btn-cyan" onclick="startNewGameDraft()">⚖️ Chọn Pick Trước/Sau & Xoay Đội Hình Ván ${M.gameNum} →</button>
         </div>
       </div>
     </div>`;
 }
 
 function swapIntermissionSub(benchIdx) {
-  const team = M.blue;
-  const sub = team.roster[benchIdx];
-  const mainIdx = ROLES.indexOf(sub.role);
-  if (mainIdx === -1) return;
-  const oldMain = team.roster[mainIdx];
-  team.roster[mainIdx] = sub;
-  team.roster[benchIdx] = oldMain;
-  if (countImports(team) > 2) {
-    team.roster[benchIdx] = sub; team.roster[mainIdx] = oldMain;
-    return toast('Vi phạm Luật Ngoại Binh: Tối đa 2 ngoại binh trong đội hình chính!', '#E84057');
-  }
-  if (countLegends(team) > 2) {
-    team.roster[benchIdx] = sub; team.roster[mainIdx] = oldMain;
-    return toast('Tối đa 2 Tuyển Thủ Huyền Thoại đánh chính cùng lúc!', '#E84057');
-  }
-  sub.tilt = 0;
-  if (!Array.isArray(M.intermissionSubIds)) M.intermissionSubIds = [];
-  if (!M.intermissionSubIds.includes(sub.id)) M.intermissionSubIds.push(sub.id);
-  if (getActiveMatchEraId() === 'spotlight_roster') {
-    team.roster.slice(0, 5).forEach(p => { p.tilt = Math.max(0, (p.tilt || 0) - 10); });
-  }
-  saveGame();
-  renderIntermissionRoom();
-  toast(getActiveMatchEraId() === 'spotlight_roster'
-    ? `🌟 [Lính Mới Bất Ngờ] Đã tung ${sub.name} (${sub.role}) thay ${oldMain.name} (+2.0 lực, xóa Run Tay, giảm Tilt cả đội)!`
-    : `Đã tung ${sub.name} (${sub.role}) vào thay ${oldMain.name} cho Ván ${M.gameNum}!`, '#0AC8B9');
+  const sub = M?.blue?.roster?.[benchIdx];
+  if (!sub) return;
+  swapMatchdaySubById('blue', sub.id, true);
 }
 
 /* ============================================================================
