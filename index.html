@@ -5105,7 +5105,7 @@ function makePlayer(name, role, region, baseOvr, opts = {}) {
     mvpPoints: 0,
     seasonStatGain: 0,
     lastSeasonOvrDelta: 0,
-    awards: { gameMvp: 0, seriesMvp: 0, finalsMvp: 0, seasonMvp: 0, splitMvp: 0 },
+    awards: { gameMvp: 0, seriesMvp: 0, finalsMvp: 0, seasonMvp: 0, splitMvp: 0, intlMvp: 0, domesticTitles: 0, intlTitles: 0, worldsTitles: 0 },
     seasonStats: { games: 0, wins: 0, k: 0, d: 0, a: 0 },
     isLegend: !!opts.isLegend,
     isSoloQLegend: !!opts.isSoloQLegend,
@@ -5118,6 +5118,8 @@ function makePlayer(name, role, region, baseOvr, opts = {}) {
     reincarnatedFrom: opts.reincarnatedFrom || '',
     ascendedFrom: opts.ascendedFrom || '',
     ascendedSeason: opts.ascendedSeason || 0,
+    guaranteedLegendAscension: !!opts.guaranteedLegendAscension,
+    originLegendMeta: opts.originLegendMeta || null,
     fans: typeof opts.fans === 'number' ? opts.fans : computeInitialPlayerFans(name, ovr, region, age, !!opts.isLegend, !!opts.isSoloQLegend),
     retrain: null // { type:'style'|'champ', target, weeksLeft, totalWeeks }
   };
@@ -8434,6 +8436,7 @@ function resolveRegionalPlayoffFinals(splitNum, playerWon, sB, sR, lastOppId) {
     br.thirdPlace = br.third.winner;
     br.fourthPlace = br.third.loser;
     br.status = 'finished';
+    if (br.champion) recordTeamChampionshipAwards(br.champion, 'domestic');
   });
   G.splitArchive = G.splitArchive || { 1: null, 2: null, 3: null };
   G.splitArchive[splitNum] = {
@@ -8556,6 +8559,7 @@ function advanceFirstStandBracket(week, playerWon, sB, sR, lastOppId) {
     fs.champion = fs.final.winner;
     fs.winRegion = getTeam(fs.champion)?.region || 'LCK';
     fs.status = 'finished';
+    if (fs.champion) recordTeamChampionshipAwards(fs.champion, 'first_stand');
   }
 }
 
@@ -8687,6 +8691,7 @@ function advanceMsiBracket(week, playerWon, sB, sR, lastOppId) {
     if (regOrder.length < 2) ['LCK', 'LPL'].forEach(r => { if (!regOrder.includes(r)) regOrder.push(r); });
     msi.top2Regions = regOrder.slice(0, 2);
     msi.status = 'finished';
+    if (msi.champion) recordTeamChampionshipAwards(msi.champion, 'msi');
   }
 }
 
@@ -8912,6 +8917,7 @@ function advanceWorldsBracket(week, playerWon, sB, sR, lastOppId) {
     }
     wd.champion = wd.final.winner;
     wd.status = 'finished';
+    if (wd.champion) recordTeamChampionshipAwards(wd.champion, 'worlds');
   }
 }
 
@@ -10541,13 +10547,126 @@ function updatePlayerPeakSnapshot(p) {
   }
 }
 
-function isPrimeAscensionEligible(p) {
-  if (!p || p.isLegend) return false;
+function ensurePlayerAwards(p) {
+  if (!p) return {};
+  p.awards = Object.assign(
+    { gameMvp: 0, seriesMvp: 0, finalsMvp: 0, seasonMvp: 0, splitMvp: 0, intlMvp: 0, domesticTitles: 0, intlTitles: 0, worldsTitles: 0 },
+    p.awards || {}
+  );
+  return p.awards;
+}
+
+function recordTeamChampionshipAwards(teamId, kind) {
+  const team = getTeam(teamId);
+  if (!team || !Array.isArray(team.roster)) return;
+  const starters = team.roster.slice(0, 5);
+  starters.forEach(p => {
+    if (!p) return;
+    const aw = ensurePlayerAwards(p);
+    if (kind === 'domestic') {
+      aw.domesticTitles = (aw.domesticTitles || 0) + 1;
+    } else if (kind === 'worlds') {
+      aw.intlTitles = (aw.intlTitles || 0) + 1;
+      aw.worldsTitles = (aw.worldsTitles || 0) + 1;
+    } else if (kind === 'first_stand' || kind === 'msi') {
+      aw.intlTitles = (aw.intlTitles || 0) + 1;
+    }
+    updatePlayerPeakSnapshot(p);
+  });
+
+  // Với giải Quốc tế (First Stand / MSI / Worlds) nếu là trận AI tự đấu (chưa trao FMVP từ trận trực tiếp của người chơi), tự trao 1 MVP Quốc Tế cho ngôi sao nổi bật nhất đội vô địch
+  if (kind === 'first_stand' || kind === 'msi' || kind === 'worlds') {
+    const fmvpKey = `${G?.season || 2026}_${G?.week || 0}`;
+    if (G && G._lastIntlFmvpKey !== fmvpKey && starters.length) {
+      const mvpCand = [...starters].sort((a, b) => ((b.mvpPoints || 0) + b.ovr * 4) - ((a.mvpPoints || 0) + a.ovr * 4))[0];
+      if (mvpCand) {
+        const aw = ensurePlayerAwards(mvpCand);
+        aw.intlMvp = (aw.intlMvp || 0) + 1;
+        aw.finalsMvp = (aw.finalsMvp || 0) + 1;
+      }
+      G._lastIntlFmvpKey = fmvpKey;
+    }
+  }
+}
+
+function findOriginLegendMeta(p) {
+  if (!p) return null;
+  if (p.originLegendMeta && typeof p.originLegendMeta === 'object') return p.originLegendMeta;
+  if (p.reincarnatedFrom) {
+    const refKey = normalizeEntityKey(p.reincarnatedFrom);
+    const fromDb = (typeof PRIME_LEGENDS !== 'undefined' ? PRIME_LEGENDS : []).find(l => normalizeEntityKey(l.name) === refKey);
+    if (fromDb) {
+      return {
+        name: fromDb.name,
+        role: fromDb.role,
+        region: fromDb.region,
+        ovr: fromDb.ovr,
+        style: fromDb.style,
+        sig: fromDb.sig || '',
+        trait: fromDb.trait || '',
+        isSoloQLegend: !!fromDb.isSoloQLegend
+      };
+    }
+    const fromAsc = Object.values(PRIME_ASCENSION_PROFILES || {}).find(v => normalizeEntityKey(v.peakName) === refKey);
+    if (fromAsc) {
+      return {
+        name: fromAsc.peakName,
+        role: fromAsc.role,
+        region: fromAsc.region,
+        ovr: fromAsc.ovr,
+        style: fromAsc.style,
+        sig: fromAsc.sig || '',
+        trait: fromAsc.trait || '',
+        isSoloQLegend: false
+      };
+    }
+  }
+  return null;
+}
+
+function getPlayerAscensionStatus(p) {
+  if (!p || p.isLegend) return { eligible: false, reason: '' };
   const key = normalizeEntityKey(p.name);
-  if (PRIME_ASCENSION_PROFILES[key]) return true;
+
+  // 1. Danh sách Thăng Hoa có sẵn (Biểu Tượng Lịch Sử): LUÔN thăng hoa bất kể OVR hay danh hiệu!
+  if (PRIME_ASCENSION_PROFILES[key]) {
+    return { eligible: true, reason: 'Danh sách Thăng Hoa Lịch Sử (đặc cách — không xét OVR/danh hiệu)' };
+  }
+
+  // 2. Huyền Thoại hiện tại sau khi reset thành tài năng trẻ: LUÔN lên lại Huyền Thoại bất kể OVR hay danh hiệu!
+  if (p.guaranteedLegendAscension || p.careerOrigin === 'legend_regen') {
+    return {
+      eligible: true,
+      reason: `Huyền Thoại Tái Sinh (${p.reincarnatedFrom || 'Huyền Thoại'} — đặc cách lên Huyền Thoại bất kể OVR)`
+    };
+  }
+
+  const aw = p.awards || {};
   const peakOvr = Math.max(p.ovr || 0, p.peakSnapshot?.ovr || 0);
-  const majorAwards = (p.awards?.seasonMvp || 0) + (p.awards?.finalsMvp || 0);
-  return peakOvr >= 90 || majorAwards >= 2;
+  const worldsTitles = aw.worldsTitles || 0;
+  const domesticTitles = aw.domesticTitles || 0;
+  const intlTitles = aw.intlTitles || 0;
+  const domesticMvp = (aw.splitMvp || 0) + (aw.seasonMvp || 0);
+  const intlMvp = aw.intlMvp || 0;
+
+  // 3. Đặc cách: Cả 5 tuyển thủ đánh chính vô địch Chung Kết Thế Giới (CKTG) đều đạt điều kiện thăng hoa!
+  if (worldsTitles >= 1) {
+    return { eligible: true, reason: `Đặc cách Vô địch CKTG (${worldsTitles}x Worlds)` };
+  }
+
+  // 4. Điều kiện chuẩn: OVR đỉnh >= 90 VÀ đạt ít nhất 1 cột mốc vinh quang (≥3 cúp quốc nội / ≥1 cúp quốc tế / ≥2 MVP quốc nội / ≥1 MVP quốc tế)
+  if (peakOvr >= 90) {
+    if (domesticTitles >= 3) return { eligible: true, reason: `OVR ${peakOvr} • ${domesticTitles}x Vô địch Quốc Nội` };
+    if (intlTitles >= 1) return { eligible: true, reason: `OVR ${peakOvr} • ${intlTitles}x Vô địch Quốc Tế` };
+    if (domesticMvp >= 2) return { eligible: true, reason: `OVR ${peakOvr} • ${domesticMvp}x MVP Quốc Nội` };
+    if (intlMvp >= 1) return { eligible: true, reason: `OVR ${peakOvr} • ${intlMvp}x MVP Quốc Tế` };
+  }
+
+  return { eligible: false, reason: '' };
+}
+
+function isPrimeAscensionEligible(p) {
+  return getPlayerAscensionStatus(p).eligible;
 }
 
 function hasExistingLegendForKey(key) {
@@ -10570,14 +10689,33 @@ function trimFreeAgentsSmart(maxLen = 62) {
 function ascendPlayerToPrimeLegend(p, fromTeamShort = 'Tự Do') {
   const key = normalizeEntityKey(p.name);
   const prof = PRIME_ASCENSION_PROFILES[key];
+  const originMeta = !prof ? findOriginLegendMeta(p) : null;
+  const isLegendLineage = !prof && (p.guaranteedLegendAscension || p.careerOrigin === 'legend_regen' || !!originMeta);
   const peak = p.peakSnapshot || { ovr: p.ovr, role: p.role, stats: { ...p.stats }, season: G?.season || 2026 };
   const peakRole = prof ? prof.role : (peak.role || p.role);
-  const peakRegion = prof ? prof.region : (p.originRegion || 'LCK');
-  const peakOvr = prof ? Math.max(prof.ovr, peak.ovr || 0) : clamp(Math.max(peak.ovr || 88, p.ovr || 88) + 2, 88, 97);
+  const peakRegion = prof ? prof.region : (p.originRegion || originMeta?.region || 'LCK');
+  const peakOvr = prof
+    ? Math.max(prof.ovr, peak.ovr || 0)
+    : isLegendLineage
+      ? clamp(Math.max(originMeta?.ovr || 88, peak.ovr || 0, p.ovr || 0), 88, 98)
+      : clamp(Math.max(peak.ovr || 88, p.ovr || 88) + 2, 88, 97);
   const peakName = prof ? prof.peakName : `${p.name} (${peak.season || G?.season || 2026})`;
-  const peakStyle = prof ? prof.style : (PLAYSTYLES[peakRole]?.some(s => s.id === p.primaryStyle) ? p.primaryStyle : PLAYSTYLES[peakRole][0].id);
-  const peakSig = prof ? prof.sig : (BASE_CHAMPIONS.find(c => c.role === peakRole && c.style === peakStyle)?.id || BASE_CHAMPIONS.find(c => c.role === peakRole)?.id);
-  const peakTrait = prof ? prof.trait : `Huyền Thoại Đại Sảnh Danh Vọng (${peakRole}): +12% giao tranh mục tiêu & bản lĩnh sân khấu lớn`;
+  const peakStyle = prof
+    ? prof.style
+    : (PLAYSTYLES[peakRole]?.some(s => s.id === p.primaryStyle)
+      ? p.primaryStyle
+      : (originMeta?.style && PLAYSTYLES[peakRole]?.some(s => s.id === originMeta.style) ? originMeta.style : PLAYSTYLES[peakRole][0].id));
+  const peakSig = prof
+    ? prof.sig
+    : (originMeta?.sig || BASE_CHAMPIONS.find(c => c.role === peakRole && c.style === peakStyle)?.id || BASE_CHAMPIONS.find(c => c.role === peakRole)?.id);
+  const isWorldsChamp = (p.awards?.worldsTitles || 0) >= 1;
+  const peakTrait = prof
+    ? prof.trait
+    : isWorldsChamp
+      ? `Nhà Vô Địch Chung Kết Thế Giới (${peakRole}): +14% giao tranh mục tiêu & bản lĩnh BO5 đỉnh cao`
+      : (originMeta?.trait
+        ? `Di Sản Huyền Thoại (${p.reincarnatedFrom || originMeta.name}): ${originMeta.trait}`
+        : `Huyền Thoại Đại Sảnh Danh Vọng (${peakRole}): +12% giao tranh mục tiêu & bản lĩnh sân khấu lớn`);
 
   // Construct historical peak stats (guarantee average matches peakOvr)
   const makePeakStats = () => {
@@ -10601,12 +10739,23 @@ function ascendPlayerToPrimeLegend(p, fromTeamShort = 'Tự Do') {
   };
 
   const maxLeg = getLegendMaxSeasons(G?.legendMode);
+  const preservedOriginMeta = originMeta || {
+    name: peakName,
+    role: peakRole,
+    region: peakRegion,
+    ovr: peakOvr,
+    style: peakStyle,
+    sig: peakSig || '',
+    trait: peakTrait,
+    isSoloQLegend: !!(originMeta?.isSoloQLegend)
+  };
   const legend = makePlayer(peakName, peakRole, peakRegion, peakOvr, {
     id: `${key}_prime`,
     stats: makePeakStats(),
     style: peakStyle,
     sig: peakSig,
     isLegend: true,
+    isSoloQLegend: !!(originMeta?.isSoloQLegend),
     trait: peakTrait,
     age: 22,
     adp: 95,
@@ -10616,7 +10765,8 @@ function ascendPlayerToPrimeLegend(p, fromTeamShort = 'Tự Do') {
     legendSeasonsLeft: maxLeg,
     legendPoolSeasonsLeft: maxLeg === 999 ? 999 : maxLeg + 2,
     ascendedFrom: p.name,
-    ascendedSeason: G?.season || 2026
+    ascendedSeason: G?.season || 2026,
+    originLegendMeta: preservedOriginMeta
   });
   G.legendsPool = G.legendsPool || [];
   G.legendsPool.unshift(legend);
@@ -10672,7 +10822,7 @@ function reincarnateIntoYoungTalent(p, opts = {}) {
   // Reset Champion Pool khớp đúng số lượng & bậc thông thạo theo OVR mới sau khi reset (xóa hoàn toàn bể tướng cũ!)
   rookie.pool = buildFreshRookiePool(role, rookie.primaryStyle, fromLegend, rookie.ovr);
   rookie.isFreshYouthPool = false;
-  rookie.awards = { gameMvp: 0, seriesMvp: 0, finalsMvp: 0, seasonMvp: 0, splitMvp: 0 };
+  rookie.awards = { gameMvp: 0, seriesMvp: 0, finalsMvp: 0, seasonMvp: 0, splitMvp: 0, intlMvp: 0, domesticTitles: 0, intlTitles: 0, worldsTitles: 0 };
   rookie.seasonStats = { games: 0, wins: 0, k: 0, d: 0, a: 0 };
   rookie.mvpPoints = 0;
   rookie.seasonStatGain = 0;
@@ -10684,6 +10834,19 @@ function reincarnateIntoYoungTalent(p, opts = {}) {
   rookie.faIdleSeasons = 0;
   rookie.careerOrigin = fromLegend ? 'legend_regen' : 'pro_regen';
   rookie.reincarnatedFrom = p.name;
+  rookie.guaranteedLegendAscension = fromLegend;
+  rookie.originLegendMeta = fromLegend
+    ? (p.originLegendMeta || {
+        name: p.name,
+        role: p.role,
+        region: p.originRegion || region,
+        ovr: p.ovr,
+        style: p.primaryStyle,
+        sig: p.sig || '',
+        trait: p.legacyTrait || '',
+        isSoloQLegend: !!p.isSoloQLegend
+      })
+    : null;
   rookie.prevTeamShort = fromLegend ? 'Tái Sinh Huyền Thoại' : 'Tài Năng Trẻ Mới';
   rookie._bornThisOffseason = true;
   if (!opts.skipPushToFA) {
@@ -13566,7 +13729,12 @@ function confirmSellPlayer(idx, price) {
   p.prevTeamShort = team.short;
   p.faIdleSeasons = 0;
   team.budget += price;
-  G.freeAgents.push(p);
+  if (p.isLegend) {
+    G.legendsPool = G.legendsPool || [];
+    G.legendsPool.unshift(p);
+  } else {
+    G.freeAgents.push(p);
+  }
   closeModal(); saveGame(); updateTopBar(); switchTab('roster');
   toast(`Đã bán ${p.name} thu về ${fmtMoney(price)}!`, '#22C55E');
 }
@@ -14792,7 +14960,7 @@ function openPlayerProfileModal(playerId, sourceType = '', teamId = '') {
     </div>` : ''}
 
     ${hofEligible ? `<div class="panel mb-3" style="border-color:rgba(245,158,11,0.55);background:rgba(245,158,11,0.08);padding:8px 12px;font-size:11.5px;">
-      👑 <b>Hồ Sơ Thăng Hoa Huyền Thoại Đỉnh Cao:</b> Khi giải nghệ, tuyển thủ này đủ điều kiện thăng hoa thành ${hofProfile ? `<b>${escHtml(hofProfile.peakName)}</b> (${hofProfile.role} • ${hofProfile.region} • OVR ${hofProfile.ovr}${hofProfile.role !== p.role ? ` — khôi phục vị trí & bể tướng đỉnh cao ${hofProfile.role}` : ''})` : 'Huyền Thoại Đỉnh Cao giữ chỉ số đỉnh cao sự nghiệp'}!
+      👑 <b>Hồ Sơ Thăng Hoa Huyền Thoại Đỉnh Cao:</b> Khi giải nghệ, tuyển thủ này đủ điều kiện thăng hoa (${escHtml(getPlayerAscensionStatus(p).reason || 'Đủ điều kiện Đại Sảnh Danh Vọng')}) thành ${hofProfile ? `<b>${escHtml(hofProfile.peakName)}</b> (${hofProfile.role} • ${hofProfile.region} • OVR ${hofProfile.ovr}${hofProfile.role !== p.role ? ` — khôi phục vị trí & bể tướng đỉnh cao ${hofProfile.role}` : ''})` : ((p.guaranteedLegendAscension || p.careerOrigin === 'legend_regen') ? `<b>Huyền Thoại Đỉnh Cao</b> kế thừa di sản ${escHtml(p.reincarnatedFrom || 'Huyền Thoại')} (OVR tối thiểu ${findOriginLegendMeta(p)?.ovr || 88} — bất kể OVR khi giải nghệ)` : 'Huyền Thoại Đỉnh Cao giữ chỉ số đỉnh cao sự nghiệp')}!
     </div>` : ''}
 
     <div class="panel mb-3" style="padding:10px 12px;">
@@ -14815,8 +14983,12 @@ function openPlayerProfileModal(playerId, sourceType = '', teamId = '') {
           </div>`;
         }).join('')}
       </div>
-      ${(aw.seasonMvp || aw.finalsMvp || aw.splitMvp || aw.seriesMvp || aw.gameMvp) ? `
+      ${(aw.worldsTitles || aw.intlTitles || aw.domesticTitles || aw.intlMvp || aw.seasonMvp || aw.finalsMvp || aw.splitMvp || aw.seriesMvp || aw.gameMvp) ? `
         <div class="flex flex-wrap gap-1 mt-2" style="font-size:11px;">
+          ${aw.worldsTitles ? `<span class="badge tag-legend">👑 ${aw.worldsTitles}x Vô Địch CKTG</span>` : ''}
+          ${aw.intlTitles ? `<span class="badge tier-Sp">🌍 ${aw.intlTitles}x Cúp Quốc Tế</span>` : ''}
+          ${aw.domesticTitles ? `<span class="badge tier-S">🏆 ${aw.domesticTitles}x Cúp Quốc Nội</span>` : ''}
+          ${aw.intlMvp ? `<span class="badge tag-legend">⚡ ${aw.intlMvp}x MVP Quốc Tế</span>` : ''}
           ${aw.seasonMvp ? `<span class="badge tag-legend">🏆 ${aw.seasonMvp}x Season MVP</span>` : ''}
           ${aw.finalsMvp ? `<span class="badge tier-Sp">🔥 ${aw.finalsMvp}x Finals MVP</span>` : ''}
           ${aw.splitMvp ? `<span class="badge tier-S">⭐ ${aw.splitMvp}x Split MVP</span>` : ''}
@@ -29181,9 +29353,14 @@ function finishSingleGame(blueWin) {
         seriesMvpId = best.p.id;
         const isFmvp = importance === 'finals';
         const sRep = applyBalancedStatGrowth(best.p, isFmvp ? 4 : 3, { isMajorAward: true, potBonus: isFmvp ? 1 : 0 });
-        best.p.awards = best.p.awards || { gameMvp: 0, seriesMvp: 0, finalsMvp: 0, seasonMvp: 0, splitMvp: 0 };
-        if (isFmvp) best.p.awards.finalsMvp = (best.p.awards.finalsMvp || 0) + 1;
-        else best.p.awards.seriesMvp = (best.p.awards.seriesMvp || 0) + 1;
+        best.p.awards = ensurePlayerAwards(best.p);
+        if (isFmvp) {
+          best.p.awards.finalsMvp = (best.p.awards.finalsMvp || 0) + 1;
+          if (M.meta.isIntl) {
+            best.p.awards.intlMvp = (best.p.awards.intlMvp || 0) + 1;
+            G._lastIntlFmvpKey = `${G.season}_${G.week}`;
+          }
+        } else best.p.awards.seriesMvp = (best.p.awards.seriesMvp || 0) + 1;
         best.p.mvpPoints = (best.p.mvpPoints || 0) + (isFmvp ? 320 : 180);
 
         sMvpBlock = `
