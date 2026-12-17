@@ -5848,7 +5848,7 @@ function renderStartScreen() {
    PHẦN 3B: TỰ TẠO ĐỘI TUYỂN MỚI & TRẬN TRANH SLOT THĂNG HẠNG (CUSTOM CLUB + PROMOTION BO5)
 ============================================================================ */
 const CC_STARTING_BUDGETS = {
-  LCK: 2450000, LPL: 2450000, LEC: 2250000, LCS: 2150000, LCP: 1450000, CBLOL: 1400000
+  LCK: 3050000, LPL: 3050000, LEC: 2800000, LCS: 2700000, LCP: 2150000, CBLOL: 2050000
 };
 const CC_COLOR_SWATCHES = ['#0AC8B9', '#F59E0B', '#E84057', '#A855F7', '#38BDF8', '#22C55E', '#F97316', '#EC4899', '#EF4444', '#6366F1'];
 
@@ -6177,8 +6177,8 @@ function ccAutoFillRoster() {
   if (!CC) return;
   const emptyRoles = ROLES.filter(r => !CC.starters[r]);
   if (!emptyRoles.length) return toast('Đội hình chính đã đủ 5 vị trí!', '#0AC8B9');
-  // Reserve at least $220K for a Coach if none hired yet
-  const coachReserve = ccCoachCount() === 0 ? 230000 : 0;
+  // Reserve at least $260K for a Coach if none hired yet
+  const coachReserve = ccCoachCount() === 0 ? 260000 : 0;
   let avail = Math.max(0, CC.budget - coachReserve);
   let remainingSlots = emptyRoles.length;
 
