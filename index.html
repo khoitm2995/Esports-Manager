@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>LMHT ESPORTS MANAGER: GLOBAL DYNASTY PRO</title>
 <meta name="description" content="Manage your League of Legends esports team, draft rosters, run scrims, and compete for global championships.">
 <meta property="og:title" content="LMHT Esports Manager: Global Dynasty Pro">
@@ -209,11 +209,12 @@
   .bar-fill { height: 100%; background: linear-gradient(90deg, var(--cyan-dark), var(--cyan)); transition: width 0.25s; }
 
   /* Inputs & Selects */
-  input[type="text"], input[type="number"], select {
+  input[type="text"], input[type="number"], input[type="search"], input[type="url"], textarea, select {
     background: #060e1c; color: var(--text-main); border: 1px solid var(--border-gold);
     border-radius: 6px; padding: 6px 10px; font-size: 12px; outline: none; max-width: 100%;
+    touch-action: manipulation;
   }
-  input:focus, select:focus { border-color: var(--cyan); }
+  input:focus, textarea:focus, select:focus { border-color: var(--cyan); }
   .search-clear-wrap { position: relative; display: inline-flex; align-items: center; max-width: 100%; }
   .search-clear-wrap > input { width: 100% !important; padding-right: 26px !important; }
   .search-clear-btn {
@@ -855,6 +856,13 @@
       background: rgba(12, 24, 46, 0.82); border-color: rgba(200, 170, 110, 0.22);
     }
     .nav-item.active { box-shadow: inset 0 -2px 0 var(--gold); }
+  }
+
+  @media (max-width: 900px), (hover: none) and (pointer: coarse) {
+    input[type="text"], input[type="number"], input[type="search"], input[type="url"], input[type="email"], input[type="password"], textarea, select {
+      font-size: 16px !important;
+      touch-action: manipulation;
+    }
   }
 
   @media (max-width: 768px) {
@@ -2347,33 +2355,47 @@ const PRIME_LEGENDS = [
   // === TOP LANE LEGENDS ===
   { id:'marin', name:'MaRin (2015)', role:'TOP', region:'LCK', ovr:95, style:'top_bruiser', trait:'Đội Trưởng Vô Địch: +10% giao tranh mục tiêu & +5% MAC toàn đội', sig:'rumble' },
   { id:'smeb', name:'Smeb (2016)', role:'TOP', region:'LCK', ovr:94, style:'top_split', trait:'Kẻ Diệt Vua: +12% thắng kèo 1v1 trước đối thủ OVR >= 90', sig:'fiora' },
-  { id:'khan', name:'Khan (2021)', role:'TOP', region:'LCK', ovr:93, style:'top_split', trait:'Bá Chủ Đường Trên: +15% tốc độ phá trụ cánh', sig:'jax' },
+  { id:'khan', name:'Khan (2021)', role:'TOP', region:'LCK', ovr:93, style:'top_split', trait:'Bá Chủ Đường Trên: +15% tốc độ phá trụ cánh', sig:'jayce' },
+  { id:'huni_l', name:'Huni (2015)', role:'TOP', region:'LEC', ovr:93, style:'top_split', trait:'Đỉnh Cao Fnatic 18-0 (LEC): +16% thắng kèo 1v1 & bùng nổ Rumble/Riven giao tranh cánh', sig:'rumble' },
   { id:'soaz', name:'sOAZ (2015)', role:'TOP', region:'LEC', ovr:91, style:'top_tank', trait:'Kỳ Cựu Cánh Yếu: +12% hiệu quả Dịch Chuyển bọc hậu & chống băng trụ', sig:'gnar' },
   { id:'zeros', name:'Zeros (2019)', role:'TOP', region:'LCP', ovr:90, style:'top_split', trait:'Ma Vương 2K: +16% Solo Kill đi đường & áp lực đẩy lẻ cánh trên', sig:'irelia' },
+  { id:'wickd_l', name:'Wickd (2012)', role:'TOP', region:'LEC', ovr:90, style:'top_bruiser', trait:'Thần Irelia CLG.EU: +16% thắng kèo 1v1 đấu sĩ & mở giao tranh cánh', sig:'irelia' },
+  { id:'darien_l', name:'Darien (2012)', role:'TOP', region:'LEC', ovr:90, style:'top_bruiser', trait:'Swaglord Moscow 5: Hút Rừng địch, miễn nhiễm Tilt & +14% áp lực đẩy đường cánh trên', sig:'shyvana' },
   { id:'dyrus', name:'Dyrus (2014)', role:'TOP', region:'LCS', ovr:89, style:'top_tank', trait:'Bức Tường Bất Khuất: Miễn nhiễm Tilt sau khi bị camp, +12% mở giao tranh', sig:'rumble' },
-  { id:'qtv', name:'QTV (2014)', role:'TOP', region:'LCP', ovr:88, style:'top_bruiser', trait:'Ngôi Sao Đời Đầu: +25% tài trợ CLB & miễn nhiễm Tilt', sig:'gnar' },
+  { id:'balls_l', name:'Balls (2014)', role:'TOP', region:'LCS', ovr:89, style:'top_bruiser', trait:'Bậc Thầy Mưa Tên Lửa C9: +15% sát thương Rumble/Darius trong giao tranh mục tiêu lớn', sig:'rumble' },
+  { id:'expect_l', name:'Expect (2017)', role:'TOP', region:'LEC', ovr:89, style:'top_tank', trait:'Nhà Vô Địch 3 Mùa G2: +13% giao tranh tổng 5v5 & Dịch Chuyển bọc hậu chuẩn xác', sig:'gnar' },
+  { id:'qtv', name:'QTV (2014)', role:'TOP', region:'LCP', ovr:88, style:'top_bruiser', trait:'Ngôi Sao Đời Đầu: +25% tài trợ CLB & miễn nhiễm Tilt', sig:'yasuo' },
   { id:'stark', name:'Stark (2017)', role:'TOP', region:'LCP', ovr:88, style:'top_bruiser', trait:'Đại Đế Đường Trên: +12% giao tranh mục tiêu lớn & thắng kèo đấu sĩ', sig:'gragas' },
-  { id:'voyboy', name:'Voyboy (2013)', role:'TOP', region:'LCS', ovr:88, style:'top_split', trait:'Sát Thủ Đột Biến: +14% hiệu quả Pocket Pick & lăn cầu tuyết sớm', sig:'olaf' },
+  { id:'voyboy', name:'Voyboy (2013)', role:'TOP', region:'LCS', ovr:88, style:'top_split', trait:'Sát Thủ Đột Biến: +14% hiệu quả Pocket Pick Olaf/Yasuo & lăn cầu tuyết sớm', sig:'olaf' },
 
   // === JUNGLE LEGENDS ===
   { id:'bengi', name:'Bengi (2015)', role:'JGL', region:'LCK', ovr:94, style:'jgl_macro', trait:'Cánh Tay Phải Của Chúa: +8 OVR ở ván quyết định (Ván 3/Ván 5)', sig:'leesin' },
   { id:'insec', name:'InSec (2013)', role:'JGL', region:'LCK', ovr:94, style:'jgl_carry', trait:'Khai Sinh Kỹ Thuật InSec: +18% hiệu quả Lee Sin & đá ngược chủ lực địch mở giao tranh thần tốc', sig:'leesin' },
   { id:'score_l', name:'Score (2018)', role:'JGL', region:'LCK', ovr:94, style:'jgl_macro', trait:'Trùm Kiểm Soát Rừng: +14% kiểm soát bản đồ & Trừng Phạt mục tiêu lớn', sig:'gragas' },
   { id:'sofm', name:'SofM (2020)', role:'JGL', region:'LCP', ovr:93, style:'jgl_carry', trait:'Duy Cầu Giấy: +14% cướp rừng, tầm nhìn & thành thạo mọi lối Rừng', sig:'leesin' },
-  { id:'clearlove', name:'Clearlove (2015)', role:'JGL', region:'LPL', ovr:93, style:'jgl_macro', trait:'Thống Trị MSI: +12% Trừng Phạt Rồng/Baron & phản gank', sig:'sejuani' },
+  { id:'clearlove', name:'Clearlove (2015)', role:'JGL', region:'LPL', ovr:93, style:'jgl_macro', trait:'Thống Trị MSI: +12% Trừng Phạt Rồng/Baron & phản gank Evelynn hoàn hảo', sig:'evelynn' },
   { id:'mlxg', name:'Mlxg (2018)', role:'JGL', region:'LPL', ovr:93, style:'jgl_carry', trait:'Vua Rừng Ăn Thịt: +16% gank cấp độ sớm & mở giao tranh táo bạo', sig:'leesin' },
-  { id:'karsa_l', name:'Karsa (2018)', role:'JGL', region:'LCP', ovr:93, style:'jgl_macro', trait:'Radar Rừng Châu Á: +14% đọc vòng rừng đối phương & phản gank chuẩn xác', sig:'leesin' },
+  { id:'karsa_l', name:'Karsa (2018)', role:'JGL', region:'LPL', ovr:93, style:'jgl_macro', trait:'Radar Rừng RNG MSI 2018: +14% đọc vòng rừng đối phương & phản gank chuẩn xác', sig:'leesin' },
   { id:'ambition', name:'Ambition (2017)', role:'JGL', region:'LCK', ovr:92, style:'jgl_tank', trait:'Kẻ Phá Vỡ Triều Đại: Xóa hiệu ứng Run tay cho đồng đội trẻ', sig:'sejuani' },
-  { id:'diamondprox', name:'Diamondprox (2012)', role:'JGL', region:'LEC', ovr:91, style:'jgl_carry', trait:'Người Khai Phá Meta: Không bị phạt khi dùng tướng Tier C/D', sig:'xinzhao' },
+  { id:'reignover_l', name:'Reignover (2015)', role:'JGL', region:'LEC', ovr:92, style:'jgl_macro', trait:'Cặp Bài Trùng Huni–RO 18-0: +15% kiểm soát vòng rừng đầu trận & phản gank cánh trên', sig:'olaf' },
+  { id:'diamondprox', name:'Diamondprox (2012)', role:'JGL', region:'LEC', ovr:91, style:'jgl_carry', trait:'Người Khai Phá Meta: Không bị phạt khi dùng tướng Tier C/D', sig:'leesin' },
+  { id:'trick_l', name:'Trick (2016)', role:'JGL', region:'LEC', ovr:91, style:'jgl_carry', trait:'2x MVP EU LCS (G2): +15% cướp rừng đối phương & gánh sát thương Rừng', sig:'graves' },
+  { id:'svenskeren_l', name:'Svenskeren (2019)', role:'JGL', region:'LCS', ovr:91, style:'jgl_carry', trait:'MVP Mùa Hè & Bán Kết CKTG: +15% xâm lăng rừng Lee Sin & tạo đột biến đầu trận', sig:'leesin' },
   { id:'xmithie', name:'Xmithie (2019)', role:'JGL', region:'LCS', ovr:91, style:'jgl_macro', trait:'Bậc Thầy Cướp Baron: +18% tỉ lệ cướp mục tiêu lớn & ổn định tâm lý', sig:'sejuani' },
+  { id:'meteos_l', name:'Meteos (2014)', role:'JGL', region:'LCS', ovr:90, style:'jgl_macro', trait:'Thần KDA Cloud9: +15% tối ưu nông rừng, kiểm soát mục tiêu & mở giao tranh Zac', sig:'zac' },
+  { id:'malrang_l', name:'Malrang (2022)', role:'JGL', region:'LEC', ovr:90, style:'jgl_carry', trait:'Vua Gank Cấp 2 LEC (Rogue): +17% áp lực gank sớm phút 3 & lăn cầu tuyết 3 đường', sig:'jarvaniv' },
+  { id:'cyanide_l', name:'Cyanide (2013)', role:'JGL', region:'LEC', ovr:89, style:'jgl_macro', trait:'Nhà Vô Địch Mùa 1 Fnatic: +18% tỉ lệ Trừng Phạt cướp Rồng/Baron & mở combat hy sinh', sig:'jarvaniv' },
 
   // === MID LANE LEGENDS ===
-  { id:'pawn', name:'PawN (2014)', role:'MID', region:'LCK', ovr:94, style:'mid_assassin', trait:'Sát Thủ Của Quỷ Vương: +12% Solo Kill trước Mid siêu sao', sig:'leblanc' },
+  { id:'pawn', name:'PawN (2014)', role:'MID', region:'LCK', ovr:94, style:'mid_assassin', trait:'Sát Thủ Của Quỷ Vương: +12% Solo Kill trước Mid siêu sao', sig:'talon' },
   { id:'toyz', name:'Toyz (2012)', role:'MID', region:'LCP', ovr:93, style:'mid_control', trait:'Nhà Vô Địch Mùa 2: +15% sát thương giao tranh tổng với Pháp sư Kiểm soát', sig:'orianna' },
   { id:'froggen', name:'Froggen (2012)', role:'MID', region:'LEC', ovr:93, style:'mid_control', trait:'Thần Chim Băng: +14% chỉ số lính, thủ nhà kéo late & giữ thế trận', sig:'anivia' },
   { id:'bjergsen', name:'Bjergsen (2016)', role:'MID', region:'LCS', ovr:92, style:'mid_control', trait:'Biểu Tượng Bắc Mỹ: +10% ổn định đi đường & +15% Synergy', sig:'orianna' },
   { id:'misaya', name:'Misaya (2012)', role:'MID', region:'LPL', ovr:92, style:'mid_roam', trait:'Thần Bài Đảo Đường: +16% hiệu quả đảo cánh & bẫy giao tranh giữa trận', sig:'twistedfate' },
-  { id:'xpeke', name:'xPeke (2013)', role:'MID', region:'LEC', ovr:91, style:'mid_roam', trait:'Huyền Thoại Backdoor: x2 tỉ lệ thành công thẻ Đẩy Lén Nhà Chính', sig:'ahri' },
+  { id:'alexich_l', name:'Alex Ich (2012)', role:'MID', region:'LEC', ovr:92, style:'mid_assassin', trait:'Đội Trưởng Moscow 5: +16% sát thương Sát Thủ Mid Kha’Zix/Kassadin & dẫn dắt giao tranh', sig:'khazix' },
+  { id:'xpeke', name:'xPeke (2013)', role:'MID', region:'LEC', ovr:91, style:'mid_roam', trait:'Huyền Thoại Backdoor: x2 tỉ lệ thành công thẻ Đẩy Lén Nhà Chính', sig:'kassadin' },
+  { id:'febiven_l', name:'Febiven (2015)', role:'MID', region:'LEC', ovr:91, style:'mid_assassin', trait:'Solo Kill Quỷ Vương MSI 2015: +15% Solo Kill Zed/LeBlanc & bản lĩnh trận lớn', sig:'zed' },
+  { id:'ryu_l', name:'Ryu (2016)', role:'MID', region:'LEC', ovr:90, style:'mid_assassin', trait:'Bán Kết CKTG H2K (LEC): +14% kiểm soát giao tranh đường giữa & đè đường ổn định', sig:'zed' },
   { id:'hai', name:'Hai (2014)', role:'MID', region:'LCS', ovr:90, style:'mid_roam', trait:'Bộ Não Shotcall C9: +10% MAC toàn đội & x1.5 tỉ lệ lật kèo khi thua vàng', sig:'zed' },
   { id:'westdoor', name:'Westdoor (2015)', role:'MID', region:'LCP', ovr:90, style:'mid_assassin', trait:'Vua Sát Thủ Đài Loan: +15% đột biến sát thương trước Mid hàng đầu thế giới', sig:'fizz' },
   { id:'fofo', name:'FoFo (2021)', role:'MID', region:'LCP', ovr:90, style:'mid_control', trait:'Pháp Sư Chủ Lực: +12% đè đường đầu trận & gánh sát thương giao tranh', sig:'orianna' },
@@ -2387,10 +2409,12 @@ const PRIME_LEGENDS = [
   { id:'weixiao', name:'Weixiao (2012)', role:'ADC', region:'LPL', ovr:95, style:'adc_hyper', trait:'Tổ Sư Xạ Thủ Thế Giới: +14% kỹ năng thả diều & gánh đội cuối trận', sig:'ezreal' },
   { id:'pray', name:'PraY (2016)', role:'ADC', region:'LCK', ovr:95, style:'adc_util', trait:'Mũi Tên Xuyên Bản Đồ: +15% mở giao tranh tầm xa & phối hợp hoàn hảo', sig:'ashe' },
   { id:'bang', name:'Bang (2016)', role:'ADC', region:'LCK', ovr:94, style:'adc_hyper', trait:'Bức Tường Thép Cuối Trận: Giảm 35% sát thương nhận sau phút 25', sig:'ezreal' },
-  { id:'imp', name:'Imp (2014)', role:'ADC', region:'LCK', ovr:93, style:'adc_lane', trait:'Sát Thủ Vòng Bảng: +14% lăn cầu tuyết khi dẫn tiền sớm', sig:'kalista' },
+  { id:'imp', name:'Imp (2014)', role:'ADC', region:'LCK', ovr:93, style:'adc_lane', trait:'Sát Thủ Vòng Bảng: +14% lăn cầu tuyết khi dẫn tiền sớm', sig:'twitch' },
   { id:'doublelift', name:'Doublelift (2019)', role:'ADC', region:'LCS', ovr:91, style:'adc_lane', trait:'Vua Quốc Nội: +10% toàn bộ chỉ số tại Giải Khu Vực', sig:'lucian' },
   { id:'bebe', name:'BeBe (2012)', role:'ADC', region:'LCP', ovr:91, style:'adc_hyper', trait:'Xạ Thủ Vô Địch Mùa 2: +12% giữ vị trí & bùng nổ sát thương cuối trận', sig:'ezreal' },
   { id:'sneaky', name:'Sneaky (2018)', role:'ADC', region:'LCS', ovr:90, style:'adc_hyper', trait:'Trụ Cột CKTG C9: +10% toàn bộ chỉ số khi thi đấu giải Quốc tế', sig:'sivir' },
+  { id:'genja_l', name:'Genja (2012)', role:'ADC', region:'LEC', ovr:90, style:'adc_util', trait:'Time Lord Moscow 5: Lối lên đồ đi trước thời đại (+15% sát thương giao tranh tổng)', sig:'kogmaw' },
+  { id:'wildturtle_l', name:'WildTurtle (2014)', role:'ADC', region:'LCS', ovr:89, style:'adc_lane', trait:'Xạ Thủ Tốc Biến Hổ Báo TSM: +15% sát thương bùng nổ giao tranh & dọn dẹp Jinx/Tristana', sig:'jinx' },
   { id:'brtt', name:'brTT (2015)', role:'ADC', region:'CBLOL', ovr:89, style:'adc_lane', trait:'Vua Draven Brazil: +15% bùng nổ sát thương đầu trận & miễn nhiễm Tilt trước khán đài', sig:'draven' },
   { id:'noway', name:'Noway (2017)', role:'ADC', region:'LCP', ovr:89, style:'adc_hyper', trait:'Xạ Thủ Số 1 VCS 2017: +14% bùng nổ giao tranh 5v5 & dọn sạch combat', sig:'tristana' },
   { id:'bigkoro_l', name:'BigKoro (2018)', role:'ADC', region:'LCP', ovr:89, style:'adc_lane', trait:'Súng Máy Đường Dưới: +12% đè đường 2v2 & tự tạo đột biến cuối trận', sig:'kaisa' },
@@ -2398,13 +2422,17 @@ const PRIME_LEGENDS = [
   { id:'imaqtpie', name:'Imaqtpie (2014)', role:'ADC', region:'LCS', ovr:88, style:'adc_lane', trait:'Ngôi Sao Giải Trí NA: +20% thu nhập tài trợ & miễn nhiễm Tilt toàn đội', sig:'lucian' },
 
   // === SUPPORT LEGENDS ===
-  { id:'mata', name:'Mata (2014)', role:'SUP', region:'LCK', ovr:96, style:'sup_engage', trait:'Bộ Não Vĩ Đại Nhất: +12% tầm nhìn & +20 Điểm Chiến Thuật tối đa', sig:'nautilus' },
+  { id:'mata', name:'Mata (2014)', role:'SUP', region:'LCK', ovr:96, style:'sup_engage', trait:'Bộ Não Vĩ Đại Nhất: +12% tầm nhìn & +20 Điểm Chiến Thuật tối đa', sig:'thresh' },
+  { id:'gorilla_l', name:'GorillA (2016)', role:'SUP', region:'LCK', ovr:95, style:'sup_engage', trait:'Bộ Đôi Huyền Thoại PraY–GorillA: +15% mở giao tranh, tầm nhìn & miễn phạt Pocket Pick', sig:'alistar' },
   { id:'ming', name:'Ming (2018)', role:'SUP', region:'LPL', ovr:94, style:'sup_engage', trait:'Cánh Tay Phải Của Uzi: +14% mở giao tranh & +12% sức mạnh cho Xạ thủ', sig:'rakan' },
-  { id:'madlife', name:'MadLife (2012)', role:'SUP', region:'LCK', ovr:93, style:'sup_engage', trait:'Thánh Kéo: +18% mở giao tranh thắng lợi', sig:'alistar' },
+  { id:'madlife', name:'MadLife (2012)', role:'SUP', region:'LCK', ovr:93, style:'sup_engage', trait:'Thánh Kéo: +18% mở giao tranh thắng lợi', sig:'thresh' },
   { id:'wolf', name:'Wolf (2016)', role:'SUP', region:'LCK', ovr:93, style:'sup_engage', trait:'Đồng Bộ Hoàn Hảo: +12% chỉ số cho Xạ thủ đánh cặp', sig:'rakan' },
   { id:'yellowstar', name:'YellowStar (2015)', role:'SUP', region:'LEC', ovr:92, style:'sup_engage', trait:'Thủ Lĩnh Bất Bại 18-0: +10% MAC & Synergy cho toàn bộ đội hình', sig:'alistar' },
   { id:'aphromoo', name:'Aphromoo (2016)', role:'SUP', region:'LCS', ovr:91, style:'sup_engage', trait:'Nhạc Trưởng Đường Dưới: +14% đảo đường tạo đột biến & gọi giao tranh', sig:'bard' },
+  { id:'mithy_l', name:'Mithy (2017)', role:'SUP', region:'LEC', ovr:91, style:'sup_engage', trait:'Bộ Não G2 & OG (Best in the West): +14% MAC toàn đội & bảo kê Xạ thủ hoàn hảo', sig:'braum' },
+  { id:'ignar_l', name:'IgNar (2017)', role:'SUP', region:'LEC', ovr:91, style:'sup_engage', trait:'Ác Mộng Misfits CKTG 2017: +18% mở giao tranh Blitzcrank/Leona hủy diệt BO5', sig:'blitzcrank' },
   { id:'lemonnation', name:'LemonNation (2014)', role:'SUP', region:'LCS', ovr:89, style:'sup_enchanter', trait:'Sổ Tay Cấm Chọn C9: +10% lợi thế cấm chọn & giảm 25% Sốc Meta', sig:'morgana' },
+  { id:'krepo_l', name:'Krepo (2012)', role:'SUP', region:'LEC', ovr:89, style:'sup_engage', trait:'Trái Tim CLG.EU: +14% mở giao tranh Leona/Thresh & tăng Synergy đường dưới', sig:'leona' },
   { id:'palette', name:'Palette (2019)', role:'SUP', region:'LCP', ovr:89, style:'sup_engage', trait:'Thần Kéo VCS: +14% mở giao tranh & kiểm soát tầm nhìn Rồng/Baron', sig:'thresh' },
   { id:'archie', name:'Archie (2017)', role:'SUP', region:'LCP', ovr:88, style:'sup_engage', trait:'Muội Mập Đa Năng: Đánh tròn vai cả SUP/TOP/ADC không bị trừ điểm', sig:'nautilus' },
 
@@ -2443,7 +2471,12 @@ const PRIME_LEGENDS = [
   { id:'tockers_l', name:'Tockers (2016)', role:'MID', region:'CBLOL', ovr:88, style:'mid_roam', trait:'Nhạc Trưởng Nam Mỹ: +13% đảo đường hỗ trợ 2 cánh', sig:'taliyah' },
   { id:'jockster_l', name:'Jockster (2016)', role:'SUP', region:'CBLOL', ovr:88, style:'sup_engage', trait:'Thủ Lĩnh Đường Dưới CBLOL: +14% tầm nhìn & bảo kê Xạ thủ', sig:'alistar' },
   { id:'letme_l', name:'Letme (2018)', role:'TOP', region:'LPL', ovr:93, style:'top_tank', trait:'Bình Đẳng Chúng Sinh: Khóa chặt mọi siêu sao đường trên đối phương (-25% sát thương nhận)', sig:'ornn' },
+  { id:'duke_l', name:'Duke (2018)', role:'TOP', region:'LPL', ovr:93, style:'top_bruiser', trait:'2x Vô Địch CKTG (SKT & IG): +14% phòng thủ cánh yếu & giao tranh tổng chuẩn mực', sig:'gnar' },
+  { id:'gimgoon_l', name:'GimGoon (2019)', role:'TOP', region:'LPL', ovr:93, style:'top_bruiser', trait:'Tường Thép FPX CKTG 2019: +15% trụ đường cánh yếu & sát thương Gangplank cuối trận', sig:'gangplank' },
+  { id:'koro1_l', name:'Koro1 (2015)', role:'TOP', region:'LPL', ovr:93, style:'top_tank', trait:'Nhà Vô Địch MSI 2015 EDG: +15% mở giao tranh Gnar/Maokai & Dịch Chuyển bọc hậu', sig:'gnar' },
   { id:'ning_l', name:'Ning (2018)', role:'JGL', region:'LPL', ovr:94, style:'jgl_carry', trait:'FMVP CKTG 2018: +16% bùng nổ giao tranh sớm & cướp mục tiêu', sig:'camille' },
+  { id:'cryin_l', name:'Cryin (2021)', role:'MID', region:'LPL', ovr:91, style:'mid_roam', trait:'Vô Địch MSI 2021 RNG: +15% đảo đường Twisted Fate/Ryze hỗ trợ 2 cánh', sig:'twistedfate' },
+  { id:'lwx_l', name:'Lwx (2019)', role:'ADC', region:'LPL', ovr:94, style:'adc_hyper', trait:'0 Mạng Nằm Xuống Chung Kết CKTG 2019: +16% giữ vị trí & dọn dẹp giao tranh Kai’Sa', sig:'kaisa' },
   { id:'baolan_l', name:'Baolan (2018)', role:'SUP', region:'LPL', ovr:92, style:'sup_engage', trait:'Hỗ Trợ Vô Địch Thế Giới: +14% mở giao tranh tổng 5v5', sig:'rakan' }
 ];
 
@@ -2457,7 +2490,7 @@ const PRIME_ASCENSION_PROFILES = {
   showmaker:  { peakName:'ShowMaker (2020)', role:'MID', region:'LCK', ovr:96, style:'mid_control', sig:'syndra', trait:'Kẻ Phục Hưng LCK: +14% đảo đường & làm chủ nhịp độ giữa trận' },
   zeus:       { peakName:'Zeus (2023)', role:'TOP', region:'LCK', ovr:96, style:'top_split', sig:'aatrox', trait:'Thần Sấm Cánh Trên: +16% thắng kèo 1v1 & FMVP giao tranh cánh' },
   deft:       { peakName:'Deft (2022)', role:'ADC', region:'LCK', ovr:95, style:'adc_hyper', sig:'jinx', trait:'Ý Chí Không Khuất Phục: +12% Clutch ở Ván 5 BO5 & bùng nổ cuối trận' },
-  viper:      { peakName:'Viper (2021)', role:'ADC', region:'LCK', ovr:95, style:'adc_hyper', sig:'aphelios', trait:'Rắn Độc Tuyệt Đỉnh: +14% kỹ năng né chiêu & kết liễu giao tranh' },
+  viper:      { peakName:'Viper (2021)', role:'ADC', region:'LPL', ovr:95, style:'adc_hyper', sig:'aphelios', trait:'Rắn Độc Tuyệt Đỉnh (EDG CKTG 2021): +14% kỹ năng né chiêu & kết liễu giao tranh' },
   canyon:     { peakName:'Canyon (2020)', role:'JGL', region:'LCK', ovr:96, style:'jgl_carry', sig:'nidalee', trait:'Vua Rừng Hiện Đại: +15% kiểm soát tài nguyên rừng & gánh sát thương' },
   gumayusi:   { peakName:'Gumayusi (2023)', role:'ADC', region:'LCK', ovr:94, style:'adc_lane', sig:'varus', trait:'Thiện Xạ Cướp Baron: +14% thắng đường 2v2 & trừng phạt mục tiêu tầm xa' },
   oner:       { peakName:'Oner (2023)', role:'JGL', region:'LCK', ovr:94, style:'jgl_carry', sig:'leesin', trait:'Mãnh Hổ Mở Combat: +14% giao tranh mục tiêu lớn & áp lực gank' },
@@ -2471,6 +2504,7 @@ const PRIME_ASCENSION_PROFILES = {
   doran:      { peakName:'Doran (2023)', role:'TOP', region:'LCK', ovr:93, style:'top_bruiser', sig:'gragas', trait:'Đấu Sĩ Vô Địch LCK 4 Mùa: +14% mở giao tranh bọc hậu & đánh cánh yếu chắc chắn' },
   duro:       { peakName:'Duro (2025)', role:'SUP', region:'LCK', ovr:92, style:'sup_engage', sig:'rell', trait:'Hỗ Trợ Thế Hệ Mới GEN: +14% kiểm soát tầm nhìn, bảo kê Xạ thủ & mở combat chuẩn xác' },
   nuguri:     { peakName:'Nuguri (2020)', role:'TOP', region:'LCK', ovr:94, style:'top_split', sig:'camille', trait:'Ác Quỷ Đẩy Lẻ: +14% áp lực cánh trên & sát thương giao tranh' },
+  canna:      { peakName:'Canna (2021)', role:'TOP', region:'LCK', ovr:91, style:'top_split', sig:'jayce', trait:'Thợ Săn Solo Kill Đường Trên: +14% áp lực đi đường Jayce/Kennen & bùng nổ cánh trên' },
 
   // === LPL GENERATIONAL ICONS ===
   rookie:     { peakName:'Rookie (2018)', role:'MID', region:'LPL', ovr:96, style:'mid_control', sig:'leblanc', trait:'Bá Chủ Đường Giữa IG: +15% đè đường & dẫn dắt giao tranh sớm' },
@@ -2483,6 +2517,10 @@ const PRIME_ASCENSION_PROFILES = {
   xiaohu:     { peakName:'Xiaohu (2022)', role:'MID', region:'LPL', ovr:94, style:'mid_roam', sig:'lissandra', trait:'Vua Mùa Xuân (3x MSI): +14% sức mạnh giải Quốc tế & linh hoạt vai trò' },
   jackeylove: { peakName:'JackeyLove (2018)', role:'ADC', region:'LPL', ovr:94, style:'adc_lane', sig:'kaisa', trait:'Xạ Thủ Tốc Biến Lên Trước: +16% bùng nổ sát thương mạo hiểm & lật kèo' },
   flandre:    { peakName:'Flandre (2021)', role:'TOP', region:'LPL', ovr:93, style:'top_bruiser', sig:'graves', trait:'Thánh Súng Đường Trên: +13% đa dạng bể tướng & gánh cánh trên' },
+  jiejie:     { peakName:'Jiejie (2021)', role:'JGL', region:'LPL', ovr:93, style:'jgl_macro', sig:'jarvaniv', trait:'Thần Rừng CKTG 2021 EDG: +15% mở giao tranh Jarvan/Lee Sin & Trừng Phạt mục tiêu lớn' },
+  wei:        { peakName:'Wei (2021)', role:'JGL', region:'LPL', ovr:93, style:'jgl_macro', sig:'udyr', trait:'Nhà Vô Địch 2x MSI RNG: +14% kiểm soát nhịp rừng Udyr/Viego & gắn kết Mid-Rừng' },
+  missing:    { peakName:'MISSING (2023)', role:'SUP', region:'LPL', ovr:93, style:'sup_engage', sig:'rakan', trait:'Vô Địch MSI 2023 JDG: +15% mở giao tranh Rakan/Nautilus & bảo kê Xạ thủ tuyệt đối' },
+  yagao:      { peakName:'Yagao (2022)', role:'MID', region:'LPL', ovr:92, style:'mid_control', sig:'zoe', trait:'Nhạc Trưởng Kiểm Soát JDG: +14% giao tranh mục tiêu & khắc chế Mid siêu sao' },
   on:         { peakName:'ON (2024)', role:'SUP', region:'LPL', ovr:92, style:'sup_engage', sig:'rakan', trait:'Ngòi Nổ Giao Tranh LPL: +15% mở combat bất ngờ 5v5' },
   xun:        { peakName:'Xun (2024)', role:'JGL', region:'LPL', ovr:92, style:'jgl_carry', sig:'kindred', trait:'Sát Thủ Rừng Chủ Động: +14% xâm lăng rừng & tạo lợi thế đầu trận' },
   tarzan:     { peakName:'Tarzan (2019)', role:'JGL', region:'LPL', ovr:93, style:'jgl_macro', sig:'sejuani', trait:'Chúa Tể Khu Rừng: +14% kiểm soát bản đồ & phản gank mẫu mực' },
@@ -2508,9 +2546,12 @@ const PRIME_ASCENSION_PROFILES = {
   // === LCS GENERATIONAL ICONS ===
   corejj:     { peakName:'CoreJJ (2017)', role:'SUP', region:'LCS', ovr:94, style:'sup_engage', sig:'tahmkench', trait:'Nhà Vô Địch Thế Giới: +14% kiểm soát tầm nhìn & bảo kê Xạ thủ' },
   impact:     { peakName:'Impact (2013)', role:'TOP', region:'LCS', ovr:92, style:'top_tank', sig:'shen', trait:'Top Die — Tường Thành Bất Tử: +15% chịu đòn cánh yếu & Dịch Chuyển' },
+  ssumday:    { peakName:'Ssumday (2015)', role:'TOP', region:'LCS', ovr:92, style:'top_bruiser', sig:'renekton', trait:'Quái Vật Cánh Trên KT/100T: +14% thắng kèo 1v1 đấu sĩ & giao tranh mục tiêu lớn' },
   jensen:     { peakName:'Jensen (2018)', role:'MID', region:'LCS', ovr:91, style:'mid_control', sig:'orianna', trait:'Pháp Sư Bán Kết CKTG: +13% ổn định đi đường & sát thương giao tranh' },
   blaber:     { peakName:'Blaber (2021)', role:'JGL', region:'LCS', ovr:91, style:'jgl_carry', sig:'olaf', trait:'Tâm Thần Rừng Bắc Mỹ: +15% áp lực đầu trận & tranh chấp Cua/Rồng' },
   zven:       { peakName:'Zven (2017)', role:'ADC', region:'LCS', ovr:91, style:'adc_hyper', sig:'caitlyn', trait:'Xạ Thủ Bền Bỉ Hai Bờ Đại Tây Dương: +13% giữ vị trí & cấu rỉa cuối trận' },
+  licorice:   { peakName:'Licorice (2018)', role:'TOP', region:'LCS', ovr:90, style:'top_bruiser', sig:'ornn', trait:'Ngọn Cờ Đầu Cloud9: +14% mở giao tranh Ornn/Hecarim & cướp mục tiêu thần tốc' },
+  zeyzal:     { peakName:'Zeyzal (2018)', role:'SUP', region:'LCS', ovr:89, style:'sup_engage', sig:'alistar', trait:'Bộ Râu Shotcall C9: +13% kêu gọi giao tranh 5v5 & mở combat chuẩn xác' },
 
   // === LCP / VCS / PCS GENERATIONAL ICONS ===
   swordart:   { peakName:'SwordArt (2020)', role:'SUP', region:'LCP', ovr:92, style:'sup_engage', sig:'leona', trait:'Đội Trưởng Á Quân CKTG: +15% kêu gọi Macro & mở giao tranh chuẩn xác' },
@@ -2532,12 +2573,658 @@ const KNOWN_PLAYER_AGES = {
   faker: 30, corejj: 32, impact: 31, jensen: 31, jankos: 30, hylissang: 30,
   deft: 29, rekkles: 29, doinb: 29, rookie: 29, swordart: 29, ssumday: 29, pobelter: 29, kramer: 29, kaiwing: 29,
   levi: 28, peanut: 28, xiaohu: 28, zven: 28, wunder: 28, huni: 28, ning: 28, licorice: 28, bdd: 27,
-  ruler: 27, perkz: 27, meiko: 27, flandre: 27, mikyx: 27, crisp: 27, beryl: 29, nuguri: 27, bwipo: 27,
-  kiin: 27, canyon: 25, chovy: 25, showmaker: 25, caps: 26, brokenblade: 26, hanssama: 26, blaber: 26,
+  ruler: 27, perkz: 27, meiko: 27, flandre: 27, mikyx: 27, crisp: 27, beryl: 29, nuguri: 27, bwipo: 27, zeyzal: 27, yagao: 27,
+  kiin: 27, canna: 26, canyon: 25, chovy: 25, showmaker: 25, caps: 26, brokenblade: 26, hanssama: 26, blaber: 26,
   knight: 26, scout: 28, theshy: 26, jackeylove: 25, viper: 25, bin: 23, zeus: 22, keria: 23,
   gumayusi: 24, oner: 23, zeka: 23, doran: 25, kingen: 26, duro: 23, tarzan: 26, kanavi: 25, tian: 25, xun: 24, on: 23, '369': 25,
+  jiejie: 24, wei: 23, missing: 24,
   betty: 26, kiaya: 25, slayder: 25, doggo: 23, junjia: 24, elyoya: 26, kratos: 22, hizto: 20, pun: 20, hongq: 19, siuloong: 21
 };
+
+// Bể tướng tủ & lối chơi chuẩn thực tế cho toàn bộ 530 tuyển thủ chuyên nghiệp & Huyền Thoại (2012–2026)
+// Định dạng: key (normalizeEntityKey) -> { s: playstyleId, sp?: số tướng S+ tủ đặc trưng, c: [danh sách tướng theo thứ tự thông thạo giảm dần] }
+const KNOWN_PLAYER_POOLS = {
+  // ==================== LCK (77 Tuyển thủ: 10 đội + dự bị) ====================
+  // T1
+  doran: { s:'top_bruiser', sp:2, c:['gragas','gnar','aatrox','ksante','jax','renekton','ambessa','rumble','camille','ornn'] },
+  oner: { s:'jgl_carry', sp:2, c:['leesin','viego','vi','xinzhao','sejuani','jarvaniv','poppy','wukong','nocturne','maokai'] },
+  faker: { s:'mid_control', sp:3, c:['azir','leblanc','orianna','ahri','sylas','ryze','galio','taliyah','lissandra','zed'] },
+  peyz: { s:'adc_hyper', sp:2, c:['aphelios','zeri','kaisa','jhin','ezreal','varus','kalista','lucian','caitlyn','sivir','yunara'] },
+  keria: { s:'sup_engage', sp:3, c:['thresh','renata','bard','tahmkench','nautilus','rakan','lux','braum','pyke','karma'] },
+  haetae: { s:'top_bruiser', c:['ksante','renekton','gnar','aatrox','rumble','jax','ambessa','ornn'] },
+  painter: { s:'jgl_carry', c:['viego','leesin','xinzhao','vi','jarvaniv','nidalee','sejuani','wukong'] },
+  guti: { s:'mid_control', c:['azir','ahri','orianna','taliyah','sylas','aurora','syndra','corki'] },
+  // GEN
+  kiin: { s:'top_bruiser', sp:2, c:['ksante','gnar','aatrox','jax','rumble','jayce','camille','ornn','renekton','ambessa'] },
+  canyon: { s:'jgl_carry', sp:3, c:['nidalee','leesin','graves','viego','karthus','sejuani','kindred','khazix','zyra','poppy'] },
+  chovy: { s:'mid_control', sp:3, c:['azir','orianna','ahri','corki','yone','sylas','akali','taliyah','aurelionsol','smolder'] },
+  ruler: { s:'adc_hyper', sp:3, c:['zeri','xayah','kaisa','varus','ezreal','jinx','lucian','ashe','aphelios','kalista','caitlyn'] },
+  duro: { s:'sup_engage', sp:2, c:['rell','rakan','bard','alistar','nautilus','seraphine','karma','braum','renata','leona'] },
+  ripple: { s:'top_tank', c:['ksante','ornn','gnar','sion','renekton','aatrox','gragas','rumble'] },
+  sharvel: { s:'jgl_macro', c:['vi','xinzhao','sejuani','jarvaniv','maokai','viego','leesin','poppy'] },
+  lumos: { s:'sup_engage', c:['nautilus','rakan','rell','alistar','braum','thresh','renata','leona'] },
+  // HLE
+  zeus: { s:'top_split', sp:3, c:['aatrox','jayce','gnar','jax','rumble','ksante','yone','gwen','gragas','camille'] },
+  kanavi: { s:'jgl_carry', sp:2, c:['viego','leesin','graves','nidalee','belveth','wukong','vi','xinzhao','jarvaniv','kindred'] },
+  zeka: { s:'mid_assassin', sp:2, c:['sylas','akali','azir','yone','ahri','taliyah','tristana','corki','orianna','galio'] },
+  gumayusi: { s:'adc_lane', sp:2, c:['varus','caitlyn','jinx','lucian','aphelios','xayah','kalista','draven','kaisa','nilah','ashe'] },
+  delight: { s:'sup_engage', sp:2, c:['rakan','alistar','rell','nautilus','lulu','braum','leona','renata','thresh','tahmkench'] },
+  panther: { s:'top_bruiser', c:['renekton','ksante','aatrox','gnar','jax','rumble','ambessa','camille'] },
+  jackal: { s:'jgl_carry', c:['leesin','viego','nidalee','vi','jarvaniv','xinzhao','wukong','sejuani'] },
+  pyeonsik: { s:'adc_hyper', c:['kaisa','aphelios','ezreal','jinx','varus','zeri','lucian','xayah','caitlyn'] },
+  // DK
+  siwoo: { s:'top_split', sp:2, c:['ksante','gnar','rumble','jax','ambessa','jayce','camille','aatrox','renekton','gwen'] },
+  lucid: { s:'jgl_carry', sp:2, c:['leesin','jarvaniv','xinzhao','vi','viego','nocturne','sejuani','wukong','nidalee','poppy'] },
+  showmaker: { s:'mid_control', sp:2, c:['syndra','twistedfate','leblanc','ahri','orianna','zoe','azir','sylas','kassadin','akali'] },
+  smash: { s:'adc_lane', sp:2, c:['ezreal','lucian','jhin','kaisa','kalista','caitlyn','sivir','yunara','aphelios','zeri','varus'] },
+  beryl: { s:'sup_engage', sp:2, c:['heimerdinger','rakan','leona','nautilus','alistar','bard','renata','tahmkench','karma','braum'] },
+  solid: { s:'jgl_macro', c:['sejuani','maokai','vi','xinzhao','jarvaniv','poppy','viego','wukong'] },
+  career: { s:'sup_engage', c:['nautilus','rell','rakan','alistar','braum','leona','thresh','renata'] },
+  nevid: { s:'mid_control', c:['azir','orianna','ahri','taliyah','syndra','corki','hwei','aurora'] },
+  // KT
+  perfect: { s:'top_bruiser', c:['ksante','renekton','gnar','aatrox','rumble','jax','ornn','camille','ambessa','sion'] },
+  cuzz: { s:'jgl_macro', sp:2, c:['gragas','viego','reksai','nidalee','leesin','sejuani','vi','maokai','xinzhao','karthus'] },
+  bdd: { s:'mid_control', sp:2, c:['azir','taliyah','orianna','syndra','zoe','ahri','galio','twistedfate','yone','viktor'] },
+  aiming: { s:'adc_hyper', sp:2, c:['ezreal','kaisa','zeri','aphelios','jinx','xayah','varus','lucian','caitlyn','smolder','sivir'] },
+  'ghost:SUP': { s:'sup_engage', sp:2, c:['nautilus','rakan','renata','senna','alistar','braum','leona','thresh','rell','ashe'] },
+  'ghost:ADC': { s:'adc_util', sp:2, c:['jhin','ashe','senna','varus','aphelios','jinx','ziggs','sivir','caitlyn','kalista'] },
+  pollu: { s:'sup_engage', c:['rakan','nautilus','rell','alistar','braum','leona','renata','thresh'] },
+  fenrir: { s:'adc_hyper', c:['kaisa','jinx','ezreal','aphelios','varus','zeri','xayah','caitlyn','lucian'] },
+  sero: { s:'top_bruiser', c:['aatrox','renekton','ksante','gnar','jax','rumble','ornn','camille'] },
+  // NS
+  kingen: { s:'top_bruiser', sp:2, c:['aatrox','ksante','gnar','ornn','renekton','rumble','camille','jax','gragas','jayce'] },
+  sponge: { s:'jgl_carry', c:['jarvaniv','leesin','viego','vi','xinzhao','sejuani','wukong','maokai','poppy','nocturne'] },
+  scout: { s:'mid_control', sp:2, c:['ryze','zoe','azir','leblanc','orianna','syndra','sylas','ahri','akali','viktor'] },
+  diable: { s:'adc_hyper', sp:2, c:['kaisa','ezreal','jinx','ashe','lucian','aphelios','zeri','varus','draven','kalista','caitlyn'] },
+  lehends: { s:'sup_engage', sp:2, c:['nautilus','alistar','rakan','blitzcrank','singed','yuumi','renata','tahmkench','braum','rell'] },
+  dndn: { s:'top_tank', c:['ksante','ornn','gnar','renekton','sion','gragas','aatrox','rumble'] },
+  sylvie: { s:'jgl_macro', c:['sejuani','vi','maokai','xinzhao','jarvaniv','viego','poppy','leesin'] },
+  vital: { s:'sup_engage', c:['rakan','nautilus','alistar','leona','rell','braum','renata','lulu'] },
+  // BFX
+  clear: { s:'top_bruiser', c:['gnar','ksante','ambessa','rumble','aatrox','renekton','camille','jax','jayce','ornn'] },
+  raptor: { s:'jgl_macro', c:['sejuani','maokai','xinzhao','jarvaniv','vi','leesin','viego','wukong','poppy','nocturne'] },
+  vicla: { s:'mid_control', c:['azir','ahri','corki','taliyah','leblanc','aurora','sylas','orianna','syndra','akali'] },
+  taeyoon: { s:'adc_hyper', c:['aphelios','ezreal','varus','kaisa','sivir','jhin','jinx','xayah','caitlyn','ashe'] },
+  kellin: { s:'sup_enchanter', c:['lulu','karma','renata','nautilus','tahmkench','rakan','braum','milio','nami','alistar'] },
+  daystar: { s:'mid_control', c:['orianna','azir','ahri','taliyah','syndra','hwei','viktor','corki'] },
+  execute: { s:'sup_engage', c:['nautilus','rell','rakan','alistar','leona','thresh','braum','renata'] },
+  // DNF
+  dudu: { s:'top_bruiser', sp:2, c:['ksante','aatrox','renekton','rumble','gnar','jax','camille','ambessa','ornn','gwen'] },
+  pyosik: { s:'jgl_carry', sp:2, c:['kindred','leesin','viego','graves','hecarim','jarvaniv','sejuani','vi','xinzhao','maokai'] },
+  clozer: { s:'mid_assassin', sp:2, c:['irelia','zoe','akali','sylas','leblanc','ahri','azir','yone','syndra','orianna'] },
+  deokdam: { s:'adc_hyper', sp:2, c:['aphelios','kalista','jinx','sivir','kaisa','ezreal','varus','xayah','zeri','caitlyn','ashe'] },
+  life: { s:'sup_engage', sp:2, c:['sett','bard','rakan','nautilus','alistar','lulu','karma','thresh','tahmkench','rell'] },
+  peter: { s:'sup_engage', c:['nautilus','rakan','alistar','rell','leona','thresh','braum','renata'] },
+  quantum: { s:'sup_enchanter', c:['lulu','renata','karma','milio','rakan','nautilus','braum','nami'] },
+  lancer: { s:'top_bruiser', c:['ksante','renekton','aatrox','gnar','rumble','jax','ornn','ambessa'] },
+  // DRX
+  rich: { s:'top_bruiser', sp:2, c:['aatrox','gnar','jayce','renekton','ksante','jax','camille','rumble','ornn','gragas'] },
+  willer: { s:'jgl_macro', c:['jarvaniv','xinzhao','leesin','nocturne','vi','sejuani','viego','wukong','maokai','poppy'] },
+  ucal: { s:'mid_assassin', sp:2, c:['taliyah','ryze','sylas','akali','yasuo','irelia','ahri','azir','orianna','leblanc'] },
+  jiwoo: { s:'adc_hyper', c:['varus','jhin','ezreal','kaisa','kalista','lucian','missfortune','jinx','aphelios','zeri'] },
+  andil: { s:'sup_engage', c:['rakan','nautilus','rell','alistar','leona','braum','renata','thresh','lulu','karma'] },
+  frog: { s:'top_tank', c:['ksante','ornn','gnar','renekton','sion','aatrox','rumble','gragas'] },
+  vincenzo: { s:'jgl_carry', c:['viego','leesin','vi','jarvaniv','xinzhao','wukong','sejuani','nidalee'] },
+  pleata: { s:'sup_engage', c:['nautilus','rell','rakan','alistar','thresh','leona','braum','bard'] },
+  // BRO
+  casting: { s:'top_bruiser', c:['ksante','renekton','gnar','aatrox','rumble','ornn','jax','ambessa'] },
+  gideon: { s:'jgl_carry', c:['jarvaniv','khazix','leesin','xinzhao','vi','maokai','sejuani','viego','wukong','nidalee'] },
+  roamer: { s:'mid_roam', c:['taliyah','ahri','galio','azir','orianna','sylas','corki','neeko'] },
+  teddy: { s:'adc_hyper', sp:2, c:['ezreal','sivir','aphelios','varus','kaisa','jinx','xayah','caitlyn','ashe','kalista','lucian'] },
+  namgung: { s:'sup_engage', c:['nautilus','rell','rakan','alistar','leona','braum','renata','thresh'] },
+  roky: { s:'mid_control', c:['azir','orianna','ahri','syndra','taliyah','corki','viktor','hwei'] },
+  bull: { s:'adc_hyper', c:['kaisa','ezreal','varus','aphelios','jinx','xayah','lucian','caitlyn','ashe'] },
+
+  // ==================== LPL (100 Tuyển thủ: 14 đội + dự bị) ====================
+  // BLG
+  bin: { s:'top_split', sp:3, c:['jax','camille','fiora','gwen','renekton','ksante','gnar','aatrox','irelia','rumble'] },
+  xun: { s:'jgl_carry', sp:2, c:['kindred','nidalee','leesin','vi','viego','graves','xinzhao','jarvaniv','sejuani','wukong'] },
+  knight: { s:'mid_assassin', sp:3, c:['syndra','ahri','leblanc','akali','orianna','azir','sylas','jayce','taliyah','neeko'] },
+  viper: { s:'adc_hyper', sp:3, c:['aphelios','kaisa','ezreal','xayah','lucian','zeri','kalista','varus','caitlyn','jinx','ashe'] },
+  on: { s:'sup_engage', sp:2, c:['rakan','thresh','nautilus','leona','rell','alistar','renata','pyke','braum','blitzcrank'] },
+  beichuan: { s:'jgl_carry', c:['nidalee','viego','leesin','graves','vi','xinzhao','jarvaniv','sejuani'] },
+  lvmao: { s:'sup_engage', sp:2, c:['bard','thresh','rakan','nautilus','alistar','tahmkench','braum','leona','rell','renata'] },
+  // AL
+  flandre: { s:'top_bruiser', sp:2, c:['graves','jayce','kennen','gnar','aatrox','ksante','renekton','fiora','rumble','vladimir'] },
+  tarzan: { s:'jgl_macro', sp:2, c:['leesin','graves','nidalee','viego','sejuani','maokai','xinzhao','jarvaniv','vi','poppy'] },
+  shanks: { s:'mid_control', sp:2, c:['sylas','akali','azir','ahri','orianna','taliyah','leblanc','syndra','corki','aurora'] },
+  hope: { s:'adc_hyper', sp:2, c:['aphelios','kaisa','jinx','varus','zeri','xayah','ezreal','sivir','lucian','caitlyn','ashe'] },
+  kael: { s:'sup_engage', sp:2, c:['nautilus','rell','rakan','alistar','leona','braum','renata','thresh','lulu','karma'] },
+  ale: { s:'top_split', sp:2, c:['fiora','camille','jax','gwen','ksante','aatrox','renekton','gnar','jayce','irelia'] },
+  shuai: { s:'sup_engage', c:['nautilus','rakan','rell','alistar','leona','braum','thresh','renata'] },
+  // TES
+  '369': { s:'top_tank', sp:2, c:['ornn','ksante','gnar','renekton','aatrox','gragas','rumble','gangplank','sion','jax'] },
+  naiyou: { s:'jgl_carry', c:['viego','leesin','vi','xinzhao','jarvaniv','sejuani','wukong','maokai'] },
+  creme: { s:'mid_assassin', sp:2, c:['akali','sylas','ahri','tristana','qiyana','yone','corki','azir','leblanc','aurora'] },
+  jackeylove: { s:'adc_lane', sp:3, c:['draven','kaisa','xayah','ezreal','lucian','varus','aphelios','jinx','kalista','caitlyn','zeri'] },
+  fengyue: { s:'sup_engage', c:['rakan','nautilus','rell','alistar','leona','braum','thresh','renata'] },
+  jiaqi: { s:'adc_hyper', c:['kaisa','aphelios','ezreal','jinx','varus','xayah','zeri','lucian','caitlyn'] },
+  tian: { s:'jgl_carry', sp:2, c:['leesin','jarvaniv','viego','vi','xinzhao','sejuani','maokai','graves','qiyana','elise'] },
+  // JDG
+  xiaoxu: { s:'top_bruiser', c:['ksante','renekton','jax','gnar','aatrox','rumble','ornn','ambessa','camille','gragas'] },
+  junjia: { s:'jgl_macro', sp:2, c:['vi','viego','leesin','xinzhao','jarvaniv','sejuani','maokai','wukong','poppy','graves'] },
+  hongq: { s:'mid_assassin', sp:2, c:['aurora','azir','leblanc','ahri','sylas','akali','corki','taliyah','orianna','yone'] },
+  gala: { s:'adc_hyper', sp:3, c:['kaisa','xayah','tristana','aphelios','varus','zeri','jinx','ezreal','lucian','kalista','caitlyn'] },
+  vampire: { s:'sup_engage', c:['rakan','nautilus','rell','alistar','leona','thresh','braum','renata','pyke','lulu'] },
+  yagao: { s:'mid_control', sp:2, c:['zoe','leblanc','azir','orianna','taliyah','ahri','syndra','neeko','lissandra','galio'] },
+  milkyway: { s:'jgl_carry', sp:2, c:['kindred','viego','leesin','nidalee','graves','vi','xinzhao','jarvaniv','belveth','zyra'] },
+  // WBG
+  zika: { s:'top_split', sp:2, c:['jax','renekton','gnar','ksante','aatrox','camille','fiora','rumble','gwen','jayce'] },
+  jiejie: { s:'jgl_macro', sp:2, c:['jarvaniv','viego','xinzhao','leesin','sejuani','maokai','vi','wukong','poppy','graves'] },
+  xiaohu: { s:'mid_roam', sp:2, c:['lissandra','syndra','leblanc','taliyah','lucian','corki','ryze','azir','orianna','ahri'] },
+  elk: { s:'adc_lane', sp:2, c:['xayah','ezreal','lucian','kalista','zeri','kaisa','aphelios','varus','jinx','caitlyn','ashe'] },
+  erha: { s:'sup_engage', c:['nautilus','rakan','rell','alistar','leona','braum','renata','thresh'] },
+  breathe: { s:'top_split', sp:2, c:['fiora','camille','jax','renekton','ksante','gnar','aatrox','rumble','irelia','gwen'] },
+  light: { s:'adc_hyper', sp:2, c:['aphelios','varus','jinx','ezreal','kaisa','xayah','lucian','zeri','caitlyn','ashe','sivir'] },
+  crisp: { s:'sup_engage', sp:2, c:['thresh','rakan','nautilus','alistar','leona','rell','braum','renata','tahmkench','pyke'] },
+  // IG
+  soboro: { s:'top_bruiser', c:['ksante','gnar','renekton','aatrox','rumble','jax','ornn','ambessa'] },
+  wei: { s:'jgl_macro', sp:2, c:['udyr','viego','volibear','leesin','xinzhao','poppy','vi','jarvaniv','sejuani','rumble'] },
+  rookie: { s:'mid_control', sp:3, c:['leblanc','orianna','syndra','lissandra','jayce','akali','azir','ahri','viktor','ryze'] },
+  photic: { s:'adc_hyper', sp:2, c:['aphelios','kaisa','jinx','ezreal','zeri','varus','ashe','xayah','lucian','caitlyn'] },
+  meiko: { s:'sup_engage', sp:2, c:['thresh','nautilus','lulu','yuumi','rakan','tahmkench','alistar','braum','leona','renata'] },
+  jwei: { s:'sup_engage', c:['nautilus','rell','rakan','alistar','leona','braum','thresh','renata'] },
+  theshy: { s:'top_split', sp:3, c:['aatrox','jayce','fiora','riven','kennen','vladimir','gwen','kayle','camille','gnar'] },
+  // LNG
+  sheer: { s:'top_split', c:['jax','ksante','fiora','camille','renekton','gnar','aatrox','rumble','gwen','ambessa'] },
+  croco: { s:'jgl_carry', c:['leesin','viego','vi','jarvaniv','xinzhao','sejuani','wukong','maokai','nocturne','poppy'] },
+  bulldog: { s:'mid_control', c:['azir','ahri','taliyah','orianna','syndra','corki','sylas','leblanc','akali','tristana'] },
+  '1xn': { s:'adc_hyper', c:['kaisa','varus','aphelios','ezreal','jinx','zeri','lucian','xayah','caitlyn','ashe'] },
+  missing: { s:'sup_engage', sp:2, c:['rakan','nautilus','rell','lulu','karma','alistar','renata','thresh','braum','leona'] },
+  weiwei: { s:'jgl_macro', c:['sejuani','maokai','vi','viego','leesin','jarvaniv','xinzhao','wukong','poppy','graves'] },
+  hang: { s:'sup_engage', c:['nautilus','thresh','rakan','alistar','rell','leona','blitzcrank','renata','braum','pyke'] },
+  // NIP
+  hoya: { s:'top_bruiser', c:['ksante','gnar','renekton','aatrox','rumble','ornn','jax','gragas','camille','sion'] },
+  guwon: { s:'jgl_carry', c:['leesin','viego','vi','jarvaniv','xinzhao','sejuani','wukong','nidalee'] },
+  care: { s:'mid_assassin', c:['akali','sylas','ahri','azir','orianna','taliyah','leblanc','yone','corki','syndra'] },
+  assum: { s:'adc_hyper', c:['varus','aphelios','jinx','kaisa','ezreal','xayah','lucian','zeri','caitlyn','ashe'] },
+  zhuo: { s:'sup_engage', c:['nautilus','rakan','rell','alistar','leona','braum','thresh','tahmkench','renata','lulu'] },
+  alley: { s:'top_bruiser', c:['ksante','renekton','aatrox','gnar','jax','rumble','ornn','camille'] },
+  aki: { s:'jgl_macro', c:['viego','leesin','vi','jarvaniv','xinzhao','sejuani','maokai','wukong','poppy','nocturne'] },
+  shanji: { s:'top_bruiser', sp:2, c:['rumble','ksante','ornn','aatrox','renekton','gnar','sion','mordekaiser','jax','gragas'] },
+  // EDG
+  zdz: { s:'top_bruiser', c:['ksante','renekton','aatrox','gnar','rumble','jax','ornn','camille','gragas','gwen'] },
+  xiaohao: { s:'jgl_carry', c:['leesin','viego','vi','xinzhao','jarvaniv','nidalee','graves','sejuani','wukong','kindred'] },
+  angel: { s:'mid_control', sp:2, c:['akali','azir','ahri','orianna','syndra','taliyah','leblanc','viktor','galio','ryze'] },
+  leave: { s:'adc_lane', c:['kaisa','draven','lucian','zeri','aphelios','ezreal','varus','xayah','jinx','caitlyn'] },
+  parukia: { s:'sup_engage', c:['rakan','nautilus','rell','alistar','leona','braum','thresh','renata'] },
+  sinian: { s:'mid_control', c:['azir','ahri','orianna','taliyah','syndra','sylas','corki','aurora'] },
+  wink: { s:'sup_engage', c:['nautilus','rakan','alistar','leona','rell','braum','thresh','renata','lulu','karma'] },
+  // WE
+  cube: { s:'top_bruiser', c:['gnar','renekton','ksante','aatrox','jax','camille','rumble','ornn','fiora','jayce'] },
+  monki: { s:'jgl_macro', c:['sejuani','maokai','xinzhao','vi','jarvaniv','viego','leesin','wukong'] },
+  karis: { s:'mid_control', c:['azir','syndra','orianna','ahri','taliyah','corki','leblanc','viktor','sylas','akali'] },
+  about: { s:'adc_hyper', c:['kaisa','aphelios','ezreal','varus','jinx','zeri','lucian','xayah','caitlyn'] },
+  kedaya: { s:'sup_engage', c:['nautilus','rakan','rell','alistar','leona','braum','renata','thresh'] },
+  tyrion: { s:'adc_hyper', c:['jinx','kaisa','varus','aphelios','ezreal','xayah','lucian','ashe'] },
+  wayward: { s:'top_bruiser', c:['gnar','gragas','ksante','renekton','aatrox','jax','rumble','ornn','camille','fiora'] },
+  // OMG
+  hery: { s:'top_bruiser', c:['ksante','renekton','aatrox','gnar','rumble','jax','ornn','camille'] },
+  juhan: { s:'jgl_macro', c:['maokai','sejuani','vi','leesin','jarvaniv','xinzhao','viego','poppy','wukong','elise'] },
+  haichao: { s:'mid_control', c:['azir','ahri','orianna','taliyah','syndra','corki','sylas','leblanc','akali','hwei'] },
+  starry: { s:'adc_hyper', c:['kaisa','aphelios','jinx','ezreal','varus','zeri','xayah','lucian','caitlyn','ashe'] },
+  moham: { s:'sup_engage', c:['rell','rakan','nautilus','alistar','leona','braum','thresh','renata'] },
+  re0: { s:'jgl_carry', c:['viego','leesin','vi','xinzhao','jarvaniv','wukong','sejuani','graves'] },
+  ppgod: { s:'sup_engage', sp:2, c:['nautilus','rakan','thresh','alistar','leona','rell','braum','renata','tahmkench','bard'] },
+  // TT
+  keshi: { s:'top_bruiser', c:['ksante','renekton','gnar','aatrox','rumble','jax','ornn','ambessa'] },
+  junhao: { s:'jgl_carry', c:['viego','leesin','vi','jarvaniv','xinzhao','wukong','sejuani','nidalee'] },
+  heru: { s:'mid_control', c:['azir','ahri','orianna','taliyah','syndra','corki','sylas','aurora'] },
+  ryan3: { s:'adc_hyper', c:['kaisa','varus','ezreal','aphelios','jinx','xayah','lucian','ashe'] },
+  feather: { s:'sup_engage', c:['nautilus','rakan','rell','alistar','leona','braum','thresh','renata'] },
+  xlun: { s:'mid_assassin', c:['akali','sylas','ahri','leblanc','azir','orianna','yone','taliyah'] },
+  xiao17: { s:'jgl_macro', c:['vi','xinzhao','jarvaniv','sejuani','maokai','viego','leesin','wukong'] },
+  // LGD
+  sasi: { s:'top_bruiser', c:['ksante','gnar','renekton','aatrox','rumble','jax','ornn','gragas'] },
+  heng: { s:'jgl_carry', c:['leesin','viego','vi','jarvaniv','xinzhao','sejuani','wukong','maokai','poppy','nidalee'] },
+  tangyuan: { s:'mid_control', c:['azir','ahri','corki','orianna','taliyah','syndra','sylas','leblanc','neeko','tristana'] },
+  shaoye: { s:'adc_hyper', c:['varus','ashe','kaisa','ezreal','aphelios','jinx','xayah','lucian','caitlyn'] },
+  ycx: { s:'sup_engage', c:['nautilus','rell','rakan','alistar','leona','braum','thresh','renata'] },
+  meteor: { s:'jgl_carry', sp:2, c:['nidalee','leesin','graves','viego','vi','xinzhao','jarvaniv','sejuani','kindred','khazix'] },
+  climber: { s:'top_bruiser', c:['renekton','ksante','gnar','aatrox','jax','rumble','ornn','camille'] },
+  // UP
+  liangchen: { s:'top_bruiser', c:['ksante','renekton','gnar','aatrox','rumble','jax','ornn','ambessa'] },
+  grizzly: { s:'jgl_macro', c:['sejuani','maokai','vi','jarvaniv','xinzhao','leesin','viego','poppy','wukong','nocturne'] },
+  saber: { s:'mid_control', c:['azir','orianna','ahri','taliyah','syndra','corki','sylas','leblanc'] },
+  hena: { s:'adc_hyper', c:['ezreal','varus','aphelios','kaisa','jinx','sivir','xayah','ashe','lucian','caitlyn'] },
+  xiaoxia: { s:'sup_engage', c:['nautilus','rakan','rell','alistar','leona','braum','renata','thresh'] },
+  qingtian: { s:'top_bruiser', c:['aatrox','renekton','ksante','sett','gnar','volibear','ornn','sion','rumble','jax'] },
+  wako: { s:'adc_hyper', c:['kaisa','aphelios','jinx','varus','ezreal','xayah','lucian','zeri','caitlyn','ashe'] },
+
+  // ==================== LEC (70 Tuyển thủ: 10 đội + dự bị) ====================
+  // G2
+  brokenblade: { s:'top_bruiser', sp:2, c:['ksante','zac','jax','aatrox','gnar','renekton','darius','camille','rumble','yone'] },
+  skewmond: { s:'jgl_macro', sp:2, c:['xinzhao','jarvaniv','vi','leesin','viego','sejuani','wukong','maokai','poppy','nocturne'] },
+  caps: { s:'mid_roam', sp:3, c:['sylas','leblanc','ahri','azir','orianna','akali','tristana','twistedfate','yasuo','ryze'] },
+  hanssama: { s:'adc_lane', sp:2, c:['draven','kalista','lucian','jinx','varus','aphelios','caitlyn','xayah','kaisa','jhin','ashe'] },
+  labrov: { s:'sup_engage', sp:2, c:['alistar','rakan','nautilus','rell','thresh','braum','leona','renata','bard','blitzcrank'] },
+  jnx: { s:'top_bruiser', c:['gnar','renekton','ksante','aatrox','rumble','jax','ornn','gragas','jayce','camille'] },
+  nisqy: { s:'mid_roam', sp:2, c:['taliyah','cassiopeia','galio','sylas','ahri','orianna','twistedfate','azir','ryze','lissandra'] },
+  // KC
+  canna: { s:'top_split', sp:2, c:['jayce','gnar','ksante','kennen','aatrox','renekton','jax','rumble','camille','ornn'] },
+  yike: { s:'jgl_carry', sp:2, c:['belveth','viego','lillia','maokai','sejuani','vi','ivern','khazix','graves','leesin'] },
+  kyeahoo: { s:'mid_control', c:['azir','ahri','orianna','taliyah','syndra','corki','sylas','leblanc','akali','aurora'] },
+  caliste: { s:'adc_lane', sp:2, c:['ezreal','draven','zeri','kaisa','ashe','varus','lucian','kalista','jinx','caitlyn','aphelios'] },
+  busio: { s:'sup_engage', sp:2, c:['rakan','nautilus','rell','bard','alistar','thresh','leona','braum','renata','karma'] },
+  targamas: { s:'sup_engage', c:['senna','pyke','rakan','nautilus','alistar','bard','renata','thresh','lulu','karma'] },
+  closer: { s:'jgl_carry', sp:2, c:['leesin','viego','vi','jarvaniv','xinzhao','wukong','graves','sejuani','hecarim','nocturne'] },
+  // FNC
+  empyros: { s:'top_bruiser', c:['ksante','renekton','aatrox','gnar','rumble','jax','ambessa','camille'] },
+  razork: { s:'jgl_carry', sp:2, c:['poppy','vi','jarvaniv','sejuani','maokai','leesin','viego','xinzhao','wukong','ivern'] },
+  vladi: { s:'mid_control', sp:2, c:['akali','ahri','viktor','anivia','azir','orianna','sylas','taliyah','syndra','aurora'] },
+  upset: { s:'adc_hyper', sp:2, c:['ezreal','kaisa','zeri','aphelios','lucian','xayah','varus','kalista','jinx','sivir','caitlyn'] },
+  lospa: { s:'sup_engage', c:['nautilus','rell','rakan','alistar','leona','braum','thresh','renata'] },
+  oscarinin: { s:'top_bruiser', c:['ksante','renekton','rumble','gnar','aatrox','jax','camille','ornn','gwen','gragas'] },
+  humanoid: { s:'mid_control', sp:2, c:['azir','orianna','syndra','ahri','leblanc','taliyah','viktor','sylas','corki','ryze'] },
+  // MKOI
+  myrwn: { s:'top_bruiser', sp:2, c:['ksante','gnar','rumble','urgot','nidalee','renekton','aatrox','jax','camille','gragas'] },
+  elyoya: { s:'jgl_macro', sp:2, c:['viego','leesin','jarvaniv','wukong','vi','sejuani','maokai','volibear','xinzhao','graves'] },
+  jojopyun: { s:'mid_assassin', sp:2, c:['ahri','sylas','azir','leblanc','akali','taliyah','orianna','tristana','yone','corki'] },
+  supa: { s:'adc_lane', c:['varus','jhin','kalista','ashe','kaisa','ezreal','jinx','lucian','xayah','aphelios'] },
+  alvaro: { s:'sup_engage', c:['rell','nautilus','alistar','thresh','rakan','leona','braum','renata','bard','karma'] },
+  fresskowy: { s:'mid_control', c:['taliyah','ahri','azir','orianna','corki','syndra','hwei','neeko'] },
+  aetinoth: { s:'adc_hyper', c:['kaisa','jinx','ezreal','aphelios','varus','zeri','xayah','lucian','caitlyn'] },
+  // SHF (BDS)
+  rooster: { s:'top_bruiser', c:['ksante','gnar','renekton','aatrox','rumble','jax','ornn','camille'] },
+  sheo: { s:'jgl_macro', c:['sejuani','maokai','vi','jarvaniv','xinzhao','viego','poppy','wukong','leesin','ivern'] },
+  nuc: { s:'mid_control', sp:2, c:['cassiopeia','azir','ahri','orianna','taliyah','syndra','viktor','corki','sylas','akali'] },
+  paduck: { s:'adc_hyper', c:['kaisa','ezreal','varus','aphelios','jinx','xayah','lucian','caitlyn','ashe'] },
+  stend: { s:'sup_engage', c:['nautilus','rell','rakan','alistar','leona','braum','thresh','renata'] },
+  boukada: { s:'jgl_carry', c:['viego','leesin','vi','xinzhao','jarvaniv','sejuani','wukong','nidalee'] },
+  ice: { s:'adc_hyper', c:['kaisa','aphelios','jinx','ezreal','varus','zeri','kalista','xayah','lucian','ashe'] },
+  // GX
+  lot: { s:'top_bruiser', c:['ksante','renekton','gnar','aatrox','rumble','jax','ambessa','ornn'] },
+  isma: { s:'jgl_macro', c:['vi','sejuani','maokai','jarvaniv','xinzhao','viego','leesin','poppy'] },
+  jackies: { s:'mid_assassin', c:['taliyah','leblanc','azir','syndra','ahri','sylas','akali','orianna','corki','aurora'] },
+  noah: { s:'adc_hyper', sp:2, c:['aphelios','draven','jinx','kalista','kaisa','ezreal','varus','xayah','zeri','caitlyn'] },
+  jun: { s:'sup_engage', sp:2, c:['nautilus','rell','rakan','alistar','thresh','leona','braum','renata','bard','karma'] },
+  patrik: { s:'adc_hyper', c:['ezreal','kaisa','aphelios','xayah','jinx','varus','caitlyn','sivir','lucian','ashe'] },
+  th3antonio: { s:'top_tank', c:['ornn','ksante','sion','gnar','renekton','gragas','malphite','aatrox'] },
+  // VIT
+  naaknako: { s:'top_split', c:['jayce','gwen','kennen','ksante','aatrox','jax','camille','rumble','gnar','ambessa'] },
+  lyncas: { s:'jgl_carry', c:['sejuani','maokai','wukong','jarvaniv','viego','leesin','vi','xinzhao','nidalee','brand'] },
+  fiesta: { s:'mid_control', c:['azir','ahri','orianna','taliyah','syndra','corki','sylas','leblanc'] },
+  carzzy: { s:'adc_lane', sp:2, c:['ezreal','kaisa','jinx','lucian','varus','xayah','aphelios','kalista','zeri','draven'] },
+  fleshy: { s:'sup_engage', c:['nautilus','rakan','rell','alistar','leona','braum','thresh','renata'] },
+  vetheo: { s:'mid_assassin', sp:2, c:['akali','sylas','ahri','leblanc','zoe','azir','orianna','syndra','kassadin','taliyah'] },
+  hylissang: { s:'sup_engage', sp:2, c:['pyke','rakan','thresh','nautilus','alistar','leona','braum','renata','blitzcrank','bard'] },
+  // SK
+  wunder: { s:'top_split', sp:2, c:['gragas','ornn','gnar','camille','jayce','aatrox','renekton','gangplank','pyke','ksante'] },
+  skeanz: { s:'jgl_carry', c:['leesin','viego','vi','jarvaniv','xinzhao','sejuani','graves','nidalee'] },
+  lider: { s:'mid_assassin', sp:2, c:['irelia','akali','yasuo','yone','sylas','zed','leblanc','qiyana','ahri','ryze'] },
+  jopa: { s:'adc_hyper', c:['kaisa','ezreal','varus','jinx','aphelios','xayah','lucian','zeri','caitlyn'] },
+  mikyx: { s:'sup_engage', sp:2, c:['rakan','nautilus','thresh','gragas','leona','tahmkench','braum','alistar','bard','poppy'] },
+  slowq: { s:'mid_control', c:['azir','orianna','ahri','taliyah','syndra','corki','viktor','hwei'] },
+  irrelevant: { s:'top_bruiser', sp:2, c:['gnar','renekton','ksante','aatrox','rumble','jax','camille','ornn','jayce','gragas'] },
+  // NAVI
+  maynter: { s:'top_bruiser', c:['ksante','gnar','renekton','aatrox','rumble','jax','camille','ornn'] },
+  rhilech: { s:'jgl_carry', c:['viego','leesin','vi','jarvaniv','xinzhao','sejuani','wukong','graves'] },
+  poby: { s:'mid_control', c:['azir','orianna','ahri','taliyah','syndra','corki','sylas','neeko','leblanc','viktor'] },
+  hanssamd: { s:'adc_hyper', c:['ezreal','kaisa','varus','aphelios','jinx','xayah','lucian','caitlyn','ashe'] },
+  parus: { s:'sup_engage', c:['rakan','nautilus','rell','alistar','leona','thresh','braum','renata'] },
+  larssen: { s:'mid_control', sp:2, c:['azir','orianna','viktor','corki','syndra','ahri','taliyah','ryze','lucian','leblanc'] },
+  malrang: { s:'jgl_carry', sp:2, c:['jarvaniv','leesin','vi','trundle','xinzhao','volibear','wukong','nocturne','maokai','poppy'] },
+  // TH
+  tracyn: { s:'top_bruiser', c:['ksante','renekton','gnar','aatrox','rumble','jax','ambessa','camille'] },
+  daglas: { s:'jgl_macro', c:['vi','sejuani','maokai','jarvaniv','xinzhao','viego','leesin','wukong'] },
+  serin: { s:'mid_control', c:['azir','ahri','orianna','taliyah','syndra','corki','sylas','leblanc'] },
+  hype: { s:'adc_hyper', c:['kaisa','jinx','ezreal','varus','aphelios','xayah','lucian','caitlyn','ashe'] },
+  way: { s:'sup_engage', c:['nautilus','rakan','rell','alistar','leona','braum','thresh','renata'] },
+  flakked: { s:'adc_hyper', c:['kaisa','ezreal','jinx','varus','xayah','lucian','aphelios','kalista','draven','sivir'] },
+  zwyroo: { s:'mid_control', c:['orianna','azir','ahri','taliyah','syndra','corki','viktor','galio'] },
+
+  // ==================== LCS (57 Tuyển thủ: 8 đội + dự bị) ====================
+  // C9
+  thanatos: { s:'top_split', sp:2, c:['ksante','jayce','rumble','gwen','jax','aatrox','gnar','renekton','camille','ambessa'] },
+  blaber: { s:'jgl_carry', sp:2, c:['olaf','kindred','graves','leesin','viego','xinzhao','jarvaniv','sejuani','nocturne','vi'] },
+  apa: { s:'mid_control', sp:2, c:['ziggs','aurelionsol','taliyah','neeko','tristana','corki','cassiopeia','azir','ahri','orianna'] },
+  zven: { s:'adc_hyper', sp:2, c:['ezreal','caitlyn','sivir','kaisa','kalista','jinx','varus','xayah','ashe','aphelios','lucian'] },
+  vulcan: { s:'sup_engage', sp:2, c:['nautilus','alistar','thresh','rakan','leona','rell','braum','tahmkench','renata','bard'] },
+  loki: { s:'mid_control', c:['azir','ahri','orianna','taliyah','sylas','akali','syndra','aurora'] },
+  tomo: { s:'adc_hyper', c:['kaisa','jinx','varus','ezreal','aphelios','xayah','lucian','ashe','caitlyn'] },
+  // TL
+  morgan: { s:'top_tank', sp:2, c:['renekton','ksante','ornn','gnar','aatrox','camille','rumble','sion','gragas','jax'] },
+  josedeodo: { s:'jgl_carry', sp:2, c:['leesin','viego','vi','jarvaniv','xinzhao','graves','sejuani','hecarim','wukong','nidalee'] },
+  quid: { s:'mid_control', sp:2, c:['azir','leblanc','ahri','corki','orianna','taliyah','sylas','akali','syndra','hwei'] },
+  yeon: { s:'adc_lane', sp:2, c:['varus','jinx','kaisa','kalista','lucian','aphelios','ezreal','xayah','zeri','caitlyn','ashe'] },
+  corejj: { s:'sup_engage', sp:2, c:['tahmkench','rakan','nautilus','thresh','alistar','braum','leona','bard','renata','karma'] },
+  umti: { s:'jgl_macro', c:['sejuani','maokai','vi','poppy','xinzhao','jarvaniv','leesin','wukong','viego','nocturne'] },
+  yuuji: { s:'jgl_carry', c:['viego','leesin','vi','xinzhao','jarvaniv','nidalee','sejuani','wukong'] },
+  // FLY
+  gakgos: { s:'top_bruiser', c:['ksante','renekton','gnar','aatrox','rumble','jax','ambessa','ornn'] },
+  gryffinn: { s:'jgl_carry', c:['leesin','viego','nidalee','vi','jarvaniv','xinzhao','sejuani','wukong'] },
+  quad: { s:'mid_control', sp:2, c:['hwei','cassiopeia','ahri','tristana','akali','azir','orianna','taliyah','syndra','corki'] },
+  massu: { s:'adc_hyper', sp:2, c:['kaisa','varus','jhin','senna','ashe','ezreal','jinx','kalista','xayah','aphelios','zeri'] },
+  cryogen: { s:'sup_engage', c:['nautilus','rell','rakan','alistar','leona','braum','thresh','renata'] },
+  bwipo: { s:'top_bruiser', sp:2, c:['urgot','aatrox','renekton','sett','volibear','ornn','rumble','ksante','mordekaiser','gragas'] },
+  jensen: { s:'mid_control', sp:2, c:['orianna','syndra','azir','leblanc','zilean','viktor','ahri','taliyah','corki','ekko'] },
+  // LYN
+  zamudo: { s:'top_bruiser', c:['ksante','gnar','renekton','aatrox','rumble','jax','ornn','camille'] },
+  inspired: { s:'jgl_macro', sp:2, c:['sejuani','vi','viego','jarvaniv','nocturne','maokai','graves','ivern','nunu','fiddlesticks'] },
+  saint: { s:'mid_assassin', c:['ahri','sylas','akali','azir','orianna','leblanc','taliyah','yone','aurora','syndra'] },
+  berserker: { s:'adc_hyper', sp:2, c:['zeri','kaisa','draven','xayah','aphelios','jinx','ezreal','lucian','varus','kalista','caitlyn'] },
+  isles: { s:'sup_engage', c:['nautilus','rakan','rell','alistar','leona','braum','renata','thresh','lulu','karma'] },
+  summit: { s:'top_split', sp:2, c:['gnar','jayce','ksante','renekton','aatrox','jax','camille','kennen','rumble','gragas'] },
+  oddie: { s:'jgl_macro', c:['leesin','jarvaniv','sejuani','vi','xinzhao','maokai','viego','gragas','wukong','nocturne'] },
+  // SEN
+  impact: { s:'top_tank', sp:2, c:['shen','ornn','gnar','ksante','renekton','rumble','jax','sion','gragas','mordekaiser'] },
+  hambak: { s:'jgl_macro', c:['sejuani','vi','xinzhao','jarvaniv','maokai','viego','leesin','poppy'] },
+  darkwings: { s:'mid_control', c:['azir','orianna','ahri','taliyah','syndra','corki','viktor','hwei'] },
+  rahel: { s:'adc_hyper', c:['kaisa','ezreal','varus','aphelios','jinx','xayah','lucian','zeri','caitlyn','ashe'] },
+  huhi: { s:'sup_engage', sp:2, c:['nautilus','rakan','alistar','leona','rell','thresh','braum','renata','tahmkench','bard'] },
+  sniper: { s:'top_split', c:['riven','aatrox','ksante','renekton','jax','camille','gnar','rumble','fiora','ambessa'] },
+  river: { s:'jgl_carry', sp:2, c:['leesin','viego','vi','jarvaniv','xinzhao','sejuani','wukong','maokai','poppy','nocturne'] },
+  eyla: { s:'sup_engage', c:['rakan','nautilus','rell','alistar','leona','braum','renata','lulu'] },
+  // SR
+  fudge: { s:'top_bruiser', c:['ksante','gnar','jax','renekton','aatrox','ornn','gragas','camille','rumble','fiora'] },
+  contractz: { s:'jgl_carry', sp:2, c:['viego','leesin','vi','sejuani','jarvaniv','xinzhao','maokai','wukong','graves','nidalee'] },
+  zinie: { s:'mid_control', sp:2, c:['azir','ahri','orianna','taliyah','syndra','sylas','akali','corki','leblanc','aurora'] },
+  bvoy: { s:'adc_hyper', c:['kaisa','ezreal','varus','aphelios','jinx','xayah','lucian','kalista','caitlyn','ashe'] },
+  zeyzal: { s:'sup_engage', c:['alistar','braum','nautilus','rakan','leona','tahmkench','thresh','rell','renata','lulu'] },
+  fakegod: { s:'top_tank', c:['ornn','ksante','gnar','renekton','sion','aatrox','rumble','gragas'] },
+  pobelter: { s:'mid_control', c:['orianna','syndra','azir','viktor','taliyah','ryze','galio','ahri','corki','malzahar'] },
+  // DIG
+  photon: { s:'top_split', sp:2, c:['jax','ksante','gnar','renekton','jayce','aatrox','rumble','camille','gwen','ornn'] },
+  exyu: { s:'jgl_carry', c:['viego','leesin','vi','jarvaniv','xinzhao','sejuani','wukong','maokai'] },
+  palafox: { s:'mid_roam', c:['taliyah','ahri','sylas','azir','orianna','neeko','tristana','leblanc','akali','corki'] },
+  fbi: { s:'adc_lane', sp:2, c:['sivir','jinx','varus','ezreal','kaisa','aphelios','lucian','caitlyn','ashe','xayah','kalista'] },
+  ignar: { s:'sup_engage', sp:2, c:['blitzcrank','leona','thresh','rakan','alistar','nautilus','braum','pyke','bard','tahmkench'] },
+  licorice: { s:'top_bruiser', sp:2, c:['ornn','aatrox','hecarim','gnar','ksante','renekton','rumble','gragas','shen','jax'] },
+  spica: { s:'jgl_carry', sp:2, c:['leesin','viego','lillia','nidalee','vi','jarvaniv','xinzhao','sejuani','wukong','graves'] },
+  // DSG
+  srtty: { s:'top_bruiser', c:['ksante','renekton','gnar','aatrox','rumble','jax','camille','ornn'] },
+  kryra: { s:'jgl_macro', c:['vi','xinzhao','jarvaniv','sejuani','maokai','viego','leesin','wukong'] },
+  callme: { s:'mid_control', c:['azir','ahri','orianna','taliyah','syndra','corki','sylas','leblanc'] },
+  sajed: { s:'adc_hyper', c:['kaisa','jinx','ezreal','varus','aphelios','xayah','lucian','caitlyn','ashe'] },
+  lyonz: { s:'sup_engage', c:['nautilus','rakan','rell','alistar','leona','braum','thresh','renata'] },
+  abbedagge: { s:'mid_control', c:['orianna','azir','syndra','ahri','corki','ryze','viktor','leblanc','taliyah','akali'] },
+  scaryjerry: { s:'adc_hyper', c:['kaisa','ezreal','jinx','varus','aphelios','xayah','lucian','ashe'] },
+
+  // ==================== LCP / VCS / PCS / LJL (61 Tuyển thủ: 8 đội + dự bị) ====================
+  // TSW
+  hiro02: { s:'top_bruiser', c:['ksante','renekton','gnar','aatrox','rumble','jax','ornn','ambessa','camille','gragas'] },
+  hizto: { s:'jgl_carry', sp:2, c:['viego','xinzhao','jarvaniv','wukong','leesin','vi','sejuani','maokai','nocturne','poppy'] },
+  dire: { s:'mid_control', c:['ahri','akali','cassiopeia','azir','orianna','taliyah','sylas','syndra','corki','aurora'] },
+  eddie: { s:'adc_hyper', c:['aphelios','varus','jinx','kaisa','ezreal','xayah','lucian','zeri','caitlyn','ashe','sivir'] },
+  bie: { s:'sup_engage', sp:2, c:['nautilus','thresh','rakan','alistar','rell','leona','braum','renata','tahmkench','pyke'] },
+  pun: { s:'top_bruiser', c:['rumble','renekton','jax','sion','ksante','gnar','aatrox','ornn','camille','gragas'] },
+  jcom: { s:'jgl_macro', c:['vi','xinzhao','jarvaniv','sejuani','maokai','viego','leesin','wukong'] },
+  // GAM
+  kiaya: { s:'top_bruiser', sp:2, c:['aatrox','gnar','renekton','kennen','jayce','ksante','jax','rumble','camille','ornn'] },
+  draktharr: { s:'jgl_carry', c:['jarvaniv','vi','leesin','viego','xinzhao','wukong','sejuani','maokai','nocturne','poppy'] },
+  aress: { s:'mid_control', c:['orianna','taliyah','azir','ahri','syndra','corki','sylas','leblanc','hwei','aurora'] },
+  artemis: { s:'adc_hyper', sp:2, c:['aphelios','kaisa','jinx','varus','xayah','ezreal','lucian','zeri','caitlyn','sivir','ashe'] },
+  taki: { s:'sup_engage', sp:2, c:['nautilus','rell','alistar','rakan','leona','thresh','braum','renata','tahmkench','pyke'] },
+  levi: { s:'jgl_carry', sp:2, c:['leesin','khazix','nocturne','karthus','viego','wukong','vi','graves','jarvaniv','nidalee'] },
+  emo: { s:'mid_control', c:['azir','ahri','orianna','taliyah','corki','syndra','neeko','sylas','akali','leblanc'] },
+  easylove: { s:'adc_hyper', c:['kaisa','aphelios','ezreal','varus','jinx','xayah','lucian','ashe','caitlyn','sivir'] },
+  // CFO
+  rest: { s:'top_bruiser', sp:2, c:['renekton','gnar','gangplank','aatrox','ksante','jax','rumble','ornn','camille','jayce'] },
+  shad0w: { s:'jgl_carry', sp:2, c:['leesin','viego','vi','jarvaniv','xinzhao','wukong','graves','sejuani','nidalee','elise'] },
+  pungyeon: { s:'mid_control', c:['azir','ahri','orianna','taliyah','syndra','corki','sylas','leblanc'] },
+  doggo: { s:'adc_lane', sp:2, c:['tristana','kaisa','ezreal','samira','kalista','lucian','aphelios','jinx','varus','xayah','draven'] },
+  kino: { s:'sup_engage', c:['nautilus','rakan','rell','alistar','leona','thresh','braum','renata','tahmkench','lulu'] },
+  driver: { s:'top_tank', c:['sion','ksante','ornn','gnar','renekton','aatrox','rumble','gragas','camille','jax'] },
+  pout: { s:'mid_control', c:['azir','orianna','ahri','taliyah','syndra','corki','sylas','viktor'] },
+  kaiwing: { s:'sup_engage', sp:2, c:['nautilus','thresh','rakan','alistar','leona','braum','tahmkench','rell','renata','lulu'] },
+  // MVK
+  kratos: { s:'top_bruiser', sp:2, c:['aatrox','ksante','renekton','gnar','jax','rumble','camille','ambessa','ornn','gwen'] },
+  gury: { s:'jgl_carry', c:['vi','wukong','nidalee','viego','leesin','xinzhao','jarvaniv','sejuani','maokai','graves'] },
+  kati: { s:'mid_control', sp:2, c:['syndra','leblanc','ahri','annie','orianna','azir','taliyah','sylas','galio','lissandra'] },
+  shogun: { s:'adc_hyper', sp:2, c:['aphelios','kaisa','ezreal','jinx','zeri','lucian','xayah','varus','kalista','caitlyn','ashe'] },
+  elio: { s:'sup_engage', c:['nautilus','rakan','alistar','rell','leona','braum','thresh','tahmkench','renata','lulu'] },
+  tomrio: { s:'jgl_carry', c:['viego','leesin','vi','xinzhao','jarvaniv','wukong','sejuani','poppy'] },
+  chika: { s:'mid_control', c:['azir','ahri','orianna','taliyah','syndra','corki','sylas','aurora'] },
+  siuloong: { s:'sup_engage', c:['nautilus','rakan','rell','alistar','leona','thresh','braum','renata'] },
+  // SHG
+  evi: { s:'top_bruiser', sp:2, c:['urgot','ksante','aatrox','gnar','yorick','renekton','ornn','rumble','gragas','camille'] },
+  van: { s:'jgl_carry', c:['leesin','viego','vi','jarvaniv','xinzhao','sejuani','wukong','maokai'] },
+  aria: { s:'mid_control', sp:2, c:['zoe','syndra','leblanc','orianna','azir','ahri','taliyah','sylas','akali','corki'] },
+  marble: { s:'adc_hyper', c:['kaisa','aphelios','ezreal','jinx','varus','xayah','lucian','zeri','caitlyn','ashe'] },
+  vsta: { s:'sup_engage', c:['rakan','nautilus','rell','alistar','leona','thresh','braum','renata','tahmkench','bard'] },
+  courage: { s:'jgl_macro', c:['sejuani','vi','maokai','jarvaniv','xinzhao','viego','leesin','poppy'] },
+  fate: { s:'mid_control', sp:2, c:['azir','orianna','syndra','ahri','taliyah','leblanc','corki','viktor','ryze','sylas'] },
+  gaeng: { s:'sup_engage', c:['nautilus','alistar','rakan','leona','braum','thresh','rell','tahmkench'] },
+  // DFM
+  momo: { s:'top_bruiser', c:['ksante','renekton','gnar','aatrox','rumble','ornn','jax','gragas'] },
+  citrus: { s:'jgl_macro', c:['vi','xinzhao','jarvaniv','sejuani','maokai','viego','leesin','wukong'] },
+  fisher: { s:'mid_control', c:['azir','ahri','orianna','taliyah','syndra','sylas','leblanc','corki','akali','aurora'] },
+  kakkun: { s:'adc_hyper', c:['kaisa','ezreal','varus','aphelios','jinx','xayah','lucian','caitlyn','ashe'] },
+  woody: { s:'sup_engage', c:['nautilus','rell','rakan','alistar','leona','braum','thresh','renata'] },
+  rayfarky: { s:'top_bruiser', c:['gnar','ksante','renekton','aatrox','rumble','ornn','jax','gragas'] },
+  recap: { s:'mid_control', c:['orianna','azir','ahri','taliyah','syndra','corki','viktor','galio'] },
+  harp: { s:'sup_engage', c:['rakan','nautilus','rell','alistar','leona','thresh','braum','renata','lulu','karma'] },
+  // GZ
+  '1jiang': { s:'top_bruiser', c:['ksante','renekton','gnar','aatrox','rumble','jax','ornn','camille'] },
+  husha: { s:'jgl_carry', c:['leesin','viego','vi','jarvaniv','xinzhao','wukong','sejuani','graves','nidalee','poppy'] },
+  jimien: { s:'mid_control', c:['azir','ahri','orianna','taliyah','syndra','leblanc','corki','sylas'] },
+  shunn: { s:'adc_hyper', c:['kaisa','aphelios','ezreal','varus','jinx','xayah','lucian','zeri','caitlyn','ashe'] },
+  orca: { s:'sup_engage', c:['nautilus','rakan','rell','alistar','leona','braum','thresh','renata'] },
+  azhi: { s:'top_bruiser', sp:2, c:['ksante','gnar','renekton','aatrox','jax','rumble','ornn','camille','gragas','jayce'] },
+  betty: { s:'adc_hyper', sp:2, c:['xayah','varus','ashe','jinx','kaisa','ezreal','aphelios','sivir','caitlyn','lucian','kalista'] },
+  // DCG
+  flauren: { s:'top_bruiser', c:['ksante','renekton','gnar','aatrox','rumble','jax','ornn','ambessa'] },
+  pop9: { s:'jgl_macro', c:['vi','xinzhao','jarvaniv','sejuani','maokai','viego','leesin','wukong'] },
+  hongsuo: { s:'mid_control', c:['azir','ahri','orianna','taliyah','syndra','corki','sylas','leblanc'] },
+  feng: { s:'adc_hyper', c:['kaisa','ezreal','varus','aphelios','jinx','xayah','lucian','caitlyn','ashe'] },
+  shiauc: { s:'sup_engage', c:['nautilus','thresh','rakan','alistar','leona','rell','braum','renata','tahmkench','bard'] },
+  biopanther: { s:'top_bruiser', c:['gnar','renekton','ksante','aatrox','ornn','rumble','jax','camille'] },
+  xiaoxiang: { s:'mid_control', c:['azir','orianna','ahri','taliyah','syndra','corki','viktor','sylas'] },
+
+  // ==================== CBLOL (58 Tuyển thủ: 8 đội + dự bị) ====================
+  // PNG
+  boal: { s:'top_split', c:['ksante','gwen','jax','renekton','aatrox','gnar','rumble','camille','ambessa','ornn'] },
+  cariok: { s:'jgl_carry', sp:2, c:['leesin','jarvaniv','viego','xinzhao','vi','sejuani','wukong','maokai','graves','nidalee'] },
+  keine: { s:'mid_control', c:['azir','orianna','ahri','taliyah','syndra','corki','sylas','leblanc','akali','viktor'] },
+  titan: { s:'adc_lane', sp:2, c:['ezreal','kaisa','kalista','aphelios','lucian','draven','jinx','xayah','varus','zeri','caitlyn'] },
+  ceos: { s:'sup_engage', sp:2, c:['nautilus','rakan','thresh','leona','alistar','rell','braum','renata','tahmkench','lulu'] },
+  robo: { s:'top_bruiser', sp:2, c:['gnar','jayce','renekton','ksante','aatrox','jax','rumble','ornn','camille','olaf'] },
+  namiru: { s:'mid_control', c:['azir','ahri','orianna','taliyah','syndra','corki','sylas','aurora'] },
+  netuno: { s:'adc_hyper', c:['kaisa','jinx','ezreal','varus','aphelios','xayah','lucian','caitlyn','ashe'] },
+  // LLL
+  xyno: { s:'top_bruiser', c:['ksante','renekton','gnar','aatrox','rumble','jax','ornn','ambessa'] },
+  sinatra: { s:'jgl_carry', c:['viego','leesin','vi','jarvaniv','xinzhao','wukong','sejuani','maokai'] },
+  kaze: { s:'mid_control', c:['azir','ahri','orianna','taliyah','syndra','sylas','leblanc','corki'] },
+  rabelo: { s:'adc_hyper', c:['kaisa','ezreal','varus','aphelios','jinx','xayah','lucian','caitlyn','ashe'] },
+  uzent: { s:'sup_engage', c:['nautilus','rakan','rell','alistar','leona','braum','thresh','renata'] },
+  tinowns: { s:'mid_control', sp:2, c:['syndra','orianna','azir','viktor','ahri','taliyah','leblanc','corki','ryze','lissandra'] },
+  mago: { s:'mid_control', c:['azir','orianna','ahri','syndra','taliyah','hwei','viktor','corki'] },
+  // FUR
+  guigo: { s:'top_bruiser', sp:2, c:['aatrox','camille','renekton','ksante','gnar','jax','rumble','fiora','ornn','jayce'] },
+  tatu: { s:'jgl_macro', c:['sejuani','maokai','vi','jarvaniv','xinzhao','viego','leesin','wukong'] },
+  tutsz: { s:'mid_assassin', c:['ahri','akali','sylas','azir','orianna','leblanc','taliyah','syndra','yone','corki'] },
+  ayu: { s:'adc_hyper', c:['jinx','varus','ezreal','kaisa','aphelios','xayah','lucian','zeri','caitlyn','ashe'] },
+  jojo: { s:'sup_engage', c:['nautilus','rakan','alistar','rell','leona','braum','thresh','tahmkench','renata','lulu'] },
+  micao: { s:'adc_hyper', c:['ezreal','jinx','varus','sivir','kaisa','ashe','xayah','caitlyn','lucian','aphelios'] },
+  samkz: { s:'jgl_carry', c:['viego','leesin','vi','jarvaniv','xinzhao','wukong','sejuani','nidalee'] },
+  // RED
+  zynts: { s:'top_bruiser', c:['ksante','renekton','gnar','aatrox','rumble','jax','ornn','camille'] },
+  stepz: { s:'jgl_carry', c:['leesin','viego','vi','jarvaniv','xinzhao','wukong','sejuani','maokai'] },
+  fuuu: { s:'mid_control', c:['azir','ahri','orianna','taliyah','syndra','corki','sylas','leblanc'] },
+  morttheus: { s:'adc_hyper', c:['kaisa','ezreal','varus','aphelios','jinx','xayah','lucian','caitlyn','ashe'] },
+  frosty: { s:'sup_enchanter', c:['nautilus','lulu','milio','rakan','rell','karma','alistar','renata','braum','leona'] },
+  aegis: { s:'jgl_carry', sp:2, c:['jarvaniv','viego','wukong','leesin','vi','xinzhao','sejuani','maokai','graves','poppy'] },
+  manel: { s:'sup_engage', c:['nautilus','rakan','rell','alistar','leona','braum','thresh','renata'] },
+  // VKS
+  zekas: { s:'top_bruiser', c:['ksante','renekton','gnar','aatrox','rumble','jax','ornn','camille'] },
+  disamis: { s:'jgl_carry', c:['elise','leesin','poppy','viego','vi','jarvaniv','xinzhao','sejuani','wukong','nidalee'] },
+  mireu: { s:'mid_control', sp:2, c:['azir','corki','leblanc','ahri','orianna','taliyah','syndra','sylas','akali','viktor'] },
+  jeskla: { s:'adc_hyper', c:['ezreal','kaisa','varus','aphelios','jinx','xayah','sivir','lucian','caitlyn','ashe'] },
+  scamber: { s:'sup_engage', c:['nautilus','rakan','rell','alistar','leona','braum','thresh','renata'] },
+  sarolu: { s:'jgl_macro', c:['sejuani','vi','maokai','jarvaniv','xinzhao','viego','leesin','wukong'] },
+  qats: { s:'mid_control', c:['azir','ahri','orianna','taliyah','syndra','corki','sylas','aurora'] },
+  zay: { s:'sup_engage', c:['nautilus','rakan','rell','alistar','leona','braum','thresh','renata'] },
+  // FX
+  zothve: { s:'top_bruiser', c:['ksante','renekton','gnar','aatrox','rumble','jax','ornn','camille'] },
+  peach: { s:'jgl_macro', c:['vi','sejuani','maokai','jarvaniv','xinzhao','leesin','viego','poppy','wukong','nocturne'] },
+  cody: { s:'mid_control', c:['azir','orianna','ahri','taliyah','syndra','corki','leblanc','sylas','viktor','akali'] },
+  bao: { s:'adc_hyper', c:['kaisa','aphelios','ezreal','jinx','varus','xayah','zeri','lucian','caitlyn','ashe'] },
+  momochi: { s:'sup_engage', c:['nautilus','rakan','rell','alistar','leona','braum','thresh','renata'] },
+  curty: { s:'top_bruiser', c:['ksante','gnar','renekton','aatrox','rumble','jax','ornn','gragas'] },
+  hauz: { s:'mid_control', c:['azir','ahri','orianna','syndra','taliyah','leblanc','corki','sylas','akali','viktor'] },
+  prodelta: { s:'sup_engage', c:['nautilus','rakan','rell','alistar','leona','braum','thresh','renata'] },
+  // LOS
+  zest: { s:'top_bruiser', c:['ksante','renekton','gnar','aatrox','rumble','jax','ornn','camille'] },
+  curse: { s:'jgl_macro', c:['sejuani','vi','maokai','jarvaniv','xinzhao','viego','leesin','wukong'] },
+  feisty: { s:'mid_control', c:['azir','ahri','orianna','taliyah','syndra','corki','sylas','leblanc'] },
+  duduhh: { s:'adc_hyper', c:['kaisa','ezreal','varus','aphelios','jinx','xayah','lucian','caitlyn','ashe'] },
+  ackerman: { s:'sup_engage', c:['nautilus','rakan','rell','alistar','leona','braum','thresh','renata'] },
+  toplop: { s:'mid_control', c:['azir','ahri','orianna','taliyah','syndra','corki','sylas','viktor'] },
+  // LEV
+  devost: { s:'top_bruiser', c:['ksante','renekton','gnar','aatrox','rumble','jax','ornn','camille'] },
+  booki: { s:'jgl_macro', c:['vi','sejuani','jarvaniv','xinzhao','maokai','viego','leesin','wukong'] },
+  enga: { s:'mid_control', c:['azir','ahri','orianna','taliyah','syndra','corki','sylas','leblanc'] },
+  strensh: { s:'adc_hyper', c:['kaisa','ezreal','varus','aphelios','jinx','xayah','lucian','caitlyn','ashe'] },
+  shiku: { s:'sup_engage', c:['nautilus','rakan','rell','alistar','leona','braum','thresh','renata'] },
+  snaker: { s:'adc_hyper', c:['ezreal','kaisa','varus','aphelios','jinx','xayah','lucian','caitlyn','ashe','sivir'] },
+  envy: { s:'mid_control', c:['azir','orianna','ahri','syndra','taliyah','corki','leblanc','viktor','ryze','lissandra'] },
+
+  // ==================== FREE AGENTS (18 Tuyển thủ Tự Do 2026) ====================
+  nuguri: { s:'top_split', sp:2, c:['camille','kennen','vladimir','jayce','renekton','ornn','gnar','aatrox','fiora','jax'] },
+  peanut: { s:'jgl_carry', sp:2, c:['leesin','nidalee','sejuani','maokai','poppy','vi','viego','xinzhao','graves','elise'] },
+  doinb: { s:'mid_roam', sp:2, c:['nautilus','ryze','rumble','galio','malphite','lissandra','orianna','viktor','sylas','twistedfate'] },
+  deft: { s:'adc_hyper', sp:2, c:['jinx','ezreal','caitlyn','aphelios','varus','kaisa','lucian','kalista','sivir','xayah','ashe'] },
+  'rekkles:SUP': { s:'sup_enchanter', sp:2, c:['janna','senna','renata','karma','rakan','nautilus','lulu','braum','alistar','milio'] },
+  'rekkles:ADC': { s:'adc_hyper', sp:2, c:['sivir','tristana','ezreal','xayah','jhin','vayne','kaisa','caitlyn','jinx','ashe','varus'] },
+  huni: { s:'top_split', sp:2, c:['rumble','riven','hecarim','ekko','gnar','fiora','lucian','lissandra','gangplank','jayce'] },
+  clid: { s:'jgl_carry', sp:2, c:['leesin','jarvaniv','elise','gragas','reksai','viego','vi','xinzhao','sejuani','nidalee'] },
+  nemesis: { s:'mid_control', sp:2, c:['orianna','syndra','veigar','cassiopeia','corki','azir','viktor','twistedfate','galio','ryze'] },
+  slayder: { s:'adc_hyper', sp:2, c:['kaisa','aphelios','zeri','lucian','xayah','ezreal','jinx','caitlyn','sivir','kalista','varus'] },
+  swordart: { s:'sup_engage', sp:2, c:['leona','alistar','thresh','nautilus','rakan','braum','tahmkench','bard','rell','morgana'] },
+  ssumday: { s:'top_bruiser', sp:2, c:['renekton','aatrox','gnar','ornn','ksante','jax','camille','gangplank','shen','rumble'] },
+  jankos: { s:'jgl_macro', sp:2, c:['sejuani','leesin','elise','jarvaniv','olaf','graves','gragas','nidalee','vi','viego'] },
+  perkz: { s:'mid_assassin', sp:2, c:['leblanc','ryze','azir','orianna','syndra','ahri','sylas','yasuo','akali','lucian'] },
+  kramer: { s:'adc_hyper', c:['ezreal','varus','kaisa','aphelios','xayah','ashe','jinx','caitlyn','lucian','sivir'] },
+  artifact: { s:'mid_control', sp:2, c:['orianna','syndra','azir','ahri','leblanc','taliyah','viktor','ryze','sylas','akali'] },
+  hasmed: { s:'top_split', sp:2, c:['jayce','gwen','gnar','ksante','camille','aatrox','renekton','jax','fiora','rumble'] },
+  selfmade: { s:'jgl_carry', sp:2, c:['evelynn','graves','nidalee','hecarim','kindred','lillia','khazix','leesin','viego','karthus'] },
+  ning: { s:'jgl_carry', sp:2, c:['camille','leesin','kayn','graves','gragas','zac','jarvaniv','xinzhao','reksai','sejuani'] },
+
+  // ==================== PRIME LEGENDS (62 Huyền Thoại Lịch Sử) ====================
+  // Top Legends
+  marin: { s:'top_bruiser', sp:2, c:['rumble','maokai','renekton','gnar','fiora','kennen','lissandra','darius','shen','gragas'] },
+  smeb: { s:'top_split', sp:2, c:['fiora','rumble','kennen','gnar','jayce','gangplank','ekko','maokai','irelia','camille'] },
+  khan: { s:'top_split', sp:2, c:['jayce','jax','fiora','camille','gangplank','gnar','aatrox','kennen','renekton','gragas'] },
+  soaz: { s:'top_tank', sp:2, c:['gnar','shen','maokai','rumble','gragas','chogath','ornn','gangplank','kennen','sion'] },
+  zeros: { s:'top_split', sp:2, c:['irelia','jayce','camille','aatrox','akali','renekton','jax','kennen','fiora','vladimir'] },
+  dyrus: { s:'top_tank', sp:2, c:['rumble','singed','malphite','maokai','gnar','shen','vladimir','olaf','renekton','darius'] },
+  qtv: { s:'top_bruiser', sp:2, c:['yasuo','zed','gnar','rumble','riven','vladimir','irelia','shen','maokai','fizz'] },
+  stark: { s:'top_bruiser', sp:2, c:['gragas','rumble','kennen','gnar','camille','renekton','aatrox','shen','ornn','jax'] },
+  voyboy: { s:'top_split', sp:2, c:['olaf','yasuo','akali','katarina','irelia','leesin','vladimir','kassadin','zed','tristana'] },
+  yang: { s:'top_bruiser', sp:2, c:['gnar','rumble','renekton','shen','maokai','irelia','poppy','ekko','gragas','jax'] },
+  letme: { s:'top_tank', sp:2, c:['ornn','sion','shen','gnar','chogath','maokai','gragas','urgot','aatrox','renekton'] },
+  wickd: { s:'top_bruiser', sp:2, c:['irelia','malphite','renekton','shen','jax','rumble','olaf','shyvana','vladimir','kennen'] },
+  darien: { s:'top_bruiser', sp:2, c:['shyvana','renekton','warwick','shen','aatrox','vladimir','drmundo','jax','rumble','malphite'] },
+  balls: { s:'top_bruiser', sp:2, c:['rumble','darius','renekton','shyvana','maokai','gnar','trundle','ryze','jax','shen'] },
+  expect: { s:'top_tank', sp:2, c:['gnar','gangplank','shen','rumble','galio','gragas','maokai','chogath','kennen','renekton'] },
+  duke: { s:'top_bruiser', sp:2, c:['gnar','trundle','ekko','poppy','ornn','aatrox','maokai','irelia','sion','renekton'] },
+  gimgoon: { s:'top_bruiser', sp:2, c:['gangplank','mordekaiser','renekton','gnar','aatrox','ornn','ryze','kennen','camille','poppy'] },
+  koro1: { s:'top_tank', sp:2, c:['gnar','maokai','hecarim','rumble','sion','renekton','irelia','lissandra','kennen','shen'] },
+  // Jungle Legends
+  bengi: { s:'jgl_macro', sp:2, c:['leesin','elise','nunu','reksai','nidalee','olaf','jarvaniv','evelynn','vi','sejuani'] },
+  insec: { s:'jgl_carry', sp:2, c:['leesin','khazix','rengar','pantheon','fiddlesticks','elise','jarvaniv','vi','gragas','zac'] },
+  score: { s:'jgl_macro', sp:2, c:['gragas','sejuani','elise','leesin','reksai','trundle','kindred','jarvaniv','nocturne','olaf'] },
+  sofm: { s:'jgl_carry', sp:2, c:['leesin','graves','jarvaniv','rengar','shen','reksai','nidalee','lillia','khazix','zac'] },
+  clearlove: { s:'jgl_macro', sp:2, c:['evelynn','sejuani','reksai','gragas','nunu','leesin','jarvaniv','elise','hecarim','vi'] },
+  mlxg: { s:'jgl_carry', sp:2, c:['leesin','jarvaniv','elise','nocturne','olaf','sejuani','reksai','gragas','xinzhao','nidalee'] },
+  karsa: { s:'jgl_macro', sp:2, c:['leesin','elise','jarvaniv','gragas','nidalee','sejuani','reksai','viego','xinzhao','vi'] },
+  ambition: { s:'jgl_tank', sp:2, c:['sejuani','jarvaniv','khazix','zac','gragas','reksai','nidalee','leesin','olaf','elise'] },
+  reignover: { s:'jgl_macro', sp:2, c:['olaf','reksai','gragas','elise','rengar','nidalee','sejuani','leesin','jarvaniv','nunu'] },
+  diamondprox: { s:'jgl_carry', sp:2, c:['leesin','shyvana','evelynn','xinzhao','udyr','volibear','nasus','elise','jarvaniv','nunu'] },
+  trick: { s:'jgl_carry', sp:2, c:['graves','nidalee','elise','olaf','reksai','leesin','gragas','kindred','khazix','sejuani'] },
+  svenskeren: { s:'jgl_carry', sp:2, c:['leesin','gragas','graves','reksai','nidalee','xinzhao','olaf','elise','sejuani','jarvaniv'] },
+  xmithie: { s:'jgl_macro', sp:2, c:['sejuani','gragas','kindred','skarner','jarvaniv','olaf','leesin','reksai','elise','trundle'] },
+  meteos: { s:'jgl_macro', sp:2, c:['zac','elise','nocturne','leesin','gragas','khazix','reksai','vi','jarvaniv','sejuani'] },
+  cyanide: { s:'jgl_macro', sp:2, c:['jarvaniv','aatrox','elise','leesin','vi','evelynn','xinzhao','nunu','amumu','sejuani'] },
+  revolta: { s:'jgl_macro', sp:2, c:['leesin','reksai','elise','gragas','nidalee','jarvaniv','sejuani','khazix','olaf','vi'] },
+  // Mid Legends
+  pawn: { s:'mid_assassin', sp:2, c:['talon','jayce','yasuo','leblanc','fizz','morgana','orianna','azir','twistedfate','syndra'] },
+  toyz: { s:'mid_control', sp:2, c:['orianna','anivia','karthus','ahri','twistedfate','lux','syndra','cassiopeia','ryze','viktor'] },
+  froggen: { s:'mid_control', sp:2, c:['anivia','karthus','orianna','lux','ahri','twistedfate','velkoz','viktor','kassadin','corki'] },
+  bjergsen: { s:'mid_control', sp:2, c:['syndra','zilean','orianna','zed','azir','leblanc','ahri','cassiopeia','ryze','taliyah'] },
+  misaya: { s:'mid_roam', sp:2, c:['twistedfate','orianna','ryze','ahri','kassadin','diana','anivia','syndra','zed','leblanc'] },
+  alexich: { s:'mid_assassin', sp:2, c:['khazix','kassadin','ryze','evelynn','masteryi','zed','orianna','galio','gragas','twistedfate'] },
+  xpeke: { s:'mid_roam', sp:2, c:['kassadin','ahri','orianna','leblanc','zed','twistedfate','lissandra','syndra','ryze','azir'] },
+  febiven: { s:'mid_assassin', sp:2, c:['zed','leblanc','azir','orianna','viktor','ahri','cassiopeia','syndra','corki','ryze'] },
+  ryu: { s:'mid_assassin', sp:2, c:['zed','ahri','leblanc','ryze','orianna','syndra','cassiopeia','viktor','vladimir','fizz'] },
+  hai: { s:'mid_roam', sp:2, c:['zed','fizz','khazix','lissandra','orianna','syndra','leblanc','yasuo','twistedfate','ahri'] },
+  westdoor: { s:'mid_assassin', sp:2, c:['fizz','twistedfate','zed','kassadin','talon','ahri','karthus','galio','lissandra','ekko'] },
+  fofo: { s:'mid_control', sp:2, c:['orianna','azir','corki','leblanc','syndra','ahri','taliyah','viktor','zoe','sylas'] },
+  optimus: { s:'mid_control', sp:2, c:['orianna','syndra','viktor','ryze','kassadin','azir','taliyah','ahri','leblanc','corki'] },
+  naul: { s:'mid_control', sp:2, c:['taliyah','orianna','ryze','syndra','azir','ahri','leblanc','corki','galio','zoe'] },
+  scarra: { s:'mid_assassin', sp:2, c:['katarina','gragas','diana','ryze','karthus','orianna','ahri','twistedfate','kassadin','fizz'] },
+  shiphtur: { s:'mid_assassin', sp:2, c:['ahri','leblanc','ziggs','orianna','syndra','zed','nidalee','xerath','viktor','fizz'] },
+  cryin: { s:'mid_roam', sp:2, c:['twistedfate','ryze','annie','orianna','lucian','sylas','galio','lissandra','syndra','azir'] },
+  kami: { s:'mid_control', sp:2, c:['orianna','azir','syndra','viktor','ahri','leblanc','twistedfate','cassiopeia','ryze','corki'] },
+  tockers: { s:'mid_roam', sp:2, c:['taliyah','orianna','azir','viktor','syndra','ryze','corki','cassiopeia','leblanc','ahri'] },
+  // ADC Legends
+  uzi: { s:'adc_lane', sp:3, c:['kaisa','vayne','ezreal','lucian','xayah','caitlyn','sivir','kogmaw','tristana','ashe','jinx'] },
+  weixiao: { s:'adc_hyper', sp:2, c:['ezreal','caitlyn','vayne','kogmaw','corki','sivir','varus','ashe','tristana','twitch','lucian'] },
+  pray: { s:'adc_util', sp:2, c:['ashe','ezreal','jhin','varus','kaisa','lucian','kalista','kogmaw','twitch','sivir','caitlyn'] },
+  bang: { s:'adc_hyper', sp:2, c:['ezreal','lucian','jhin','sivir','kalista','caitlyn','tristana','xayah','ashe','kaisa','varus'] },
+  imp: { s:'adc_lane', sp:2, c:['twitch','vayne','kalista','kogmaw','lucian','caitlyn','tristana','ezreal','sivir','jinx','varus'] },
+  lwx: { s:'adc_hyper', sp:2, c:['kaisa','vayne','xayah','sivir','varus','aphelios','lucian','ezreal','jinx','caitlyn','kalista'] },
+  doublelift: { s:'adc_lane', sp:2, c:['lucian','vayne','caitlyn','kaisa','xayah','ezreal','jinx','tristana','sivir','ashe','kalista'] },
+  bebe: { s:'adc_hyper', sp:2, c:['ezreal','caitlyn','vayne','tristana','jinx','lucian','sivir','ashe','varus','kogmaw','twitch'] },
+  sneaky: { s:'adc_hyper', sp:2, c:['sivir','lucian','jhin','kalista','caitlyn','tristana','draven','ezreal','kaisa','xayah','ashe'] },
+  genja: { s:'adc_util', sp:2, c:['kogmaw','corki','ashe','varus','ezreal','missfortune','caitlyn','graves','urgot','tristana','sivir'] },
+  wildturtle: { s:'adc_lane', sp:2, c:['jinx','tristana','caitlyn','lucian','twitch','corki','kalista','ezreal','sivir','jhin','ashe'] },
+  brtt: { s:'adc_lane', sp:2, c:['draven','lucian','twitch','kalista','kaisa','ezreal','jinx','xayah','caitlyn','tristana','varus'] },
+  noway: { s:'adc_hyper', sp:2, c:['tristana','kogmaw','twitch','xayah','caitlyn','jinx','ezreal','varus','lucian','sivir','kaisa'] },
+  bigkoro: { s:'adc_lane', sp:2, c:['kaisa','lucian','xayah','kalista','ezreal','varus','ashe','caitlyn','aphelios','jinx','sivir'] },
+  celebrity: { s:'adc_hyper', sp:2, c:['vayne','lucian','ezreal','caitlyn','kalista','tristana','kaisa','jinx','xayah','sivir','ashe'] },
+  imaqtpie: { s:'adc_lane', sp:2, c:['lucian','caitlyn','ezreal','jhin','draven','graves','jinx','tristana','sivir','vayne','varus'] },
+  // Support Legends
+  mata: { s:'sup_engage', sp:3, c:['thresh','alistar','nautilus','braum','janna','tahmkench','rakan','zyra','leona','bard'] },
+  gorilla: { s:'sup_engage', sp:3, c:['alistar','thresh','braum','tahmkench','karma','janna','nami','zyra','bard','shen'] },
+  ming: { s:'sup_engage', sp:2, c:['rakan','alistar','nautilus','thresh','leona','braum','tahmkench','lulu','renata','rell'] },
+  madlife: { s:'sup_engage', sp:2, c:['thresh','blitzcrank','alistar','leona','braum','morgana','nautilus','shen','bard','zyra'] },
+  wolf: { s:'sup_engage', sp:2, c:['rakan','alistar','zyra','tahmkench','braum','nami','karma','lulu','nautilus','thresh'] },
+  yellowstar: { s:'sup_engage', sp:2, c:['alistar','leona','thresh','annie','janna','braum','morgana','shen','nautilus','tahmkench'] },
+  aphromoo: { s:'sup_engage', sp:2, c:['bard','alistar','thresh','morgana','braum','rakan','nautilus','janna','soraka','tahmkench'] },
+  mithy: { s:'sup_engage', sp:2, c:['braum','tahmkench','alistar','thresh','taric','morgana','rakan','karma','leona','bard'] },
+  lemonnation: { s:'sup_enchanter', sp:2, c:['morgana','zyra','janna','karma','thresh','braum','nautilus','alistar','sona','lulu'] },
+  krepo: { s:'sup_engage', sp:2, c:['leona','thresh','blitzcrank','alistar','anivia','lulu','sona','zyra','morgana','braum'] },
+  palette: { s:'sup_engage', sp:2, c:['thresh','nautilus','alistar','rakan','braum','tahmkench','leona','pyke','bard','rell'] },
+  archie: { s:'sup_engage', sp:2, c:['nautilus','tahmkench','galio','shen','alistar','braum','thresh','leona','rakan','lulu'] },
+  jockster: { s:'sup_engage', sp:2, c:['alistar','braum','thresh','bard','tahmkench','nautilus','karma','janna','leona','rakan'] },
+  baolan: { s:'sup_engage', sp:2, c:['rakan','alistar','thresh','braum','tahmkench','nautilus','leona','pyke','galio','lulu'] },
+
+  // ==================== SOLO-Q / CHALLENGER LEGENDS (26 Thánh SoloQ) ====================
+  dopa: { s:'mid_control', sp:3, c:['twistedfate','orianna','kassadin','viktor','fizz','zed','ahri','syndra','corki','malzahar'] },
+  beifeng: { s:'mid_assassin', sp:2, c:['qiyana','sylas','akali','zed','talon','katarina','fizz','leblanc','ekko','yasuo'] },
+  xiaochaomeng: { s:'top_bruiser', sp:2, c:['aatrox','sett','darius','mordekaiser','renekton','jax','volibear','olaf','fiora','camille'] },
+  tfblade: { s:'top_split', sp:2, c:['jax','irelia','akali','tryndamere','camille','fiora','gwen','aatrox','riven','renekton'] },
+  agurin: { s:'jgl_macro', sp:2, c:['jarvaniv','elise','nocturne','khazix','shyvana','diana','viego','brand','wukong','leesin'] },
+  pzzang: { s:'mid_assassin', sp:2, c:['yasuo','yone','irelia','akali','sylas','zed','talon','katarina','ahri','leblanc'] },
+  irelking: { s:'top_split', sp:2, c:['irelia','yone','yasuo','fiora','camille','jax','riven','aatrox','gwen','akali'] },
+  hiimgosu: { s:'adc_hyper', sp:2, c:['vayne','ezreal','lucian','kaisa','jinx','caitlyn','draven','kalista','xayah','tristana','twitch'] },
+  zed99: { s:'mid_assassin', sp:2, c:['zed','talon','qiyana','akali','yasuo','yone','sylas','leblanc','katarina','fizz'] },
+  thebausffs: { s:'top_split', sp:2, c:['sion','gragas','quinn','volibear','vi','jax','ambessa','chogath','rammus','singed'] },
+  boxbox: { s:'top_split', sp:2, c:['riven','fiora','irelia','camille','jax','aatrox','yasuo','yone','gwen','akali'] },
+  ratirl: { s:'adc_hyper', sp:2, c:['twitch','brand','xerath','ezreal','kaisa','vayne','draven','jinx','kogmaw','xayah','tristana'] },
+  drututt: { s:'top_split', sp:2, c:['camille','akshan','kayle','fiora','gwen','vayne','samira','jax','aatrox','jayce'] },
+  solarbacca: { s:'top_bruiser', sp:2, c:['gangplank','jayce','gragas','aatrox','jax','camille','rumble','gnar','fiora','renekton'] },
+  sinerias: { s:'jgl_carry', sp:2, c:['masteryi','belveth','viego','kindred','graves','khazix','kayn','hecarim','nocturne','briar'] },
+  tyler1: { s:'adc_lane', sp:2, c:['draven','tristana','caitlyn','ezreal','kaisa','jinx','varus','ashe','lucian','xayah','sivir'] },
+  yassuo: { s:'mid_assassin', sp:2, c:['yasuo','yone','zed','akali','irelia','sylas','fizz','leblanc','ahri','ekko'] },
+  cowsep: { s:'jgl_carry', sp:2, c:['masteryi','viego','belveth','jax','warwick','nocturne','kayn','vi','khazix','hecarim'] },
+  trick2g: { s:'jgl_macro', sp:2, c:['udyr','volibear','nasus','trundle','hecarim','nocturne','warwick','amumu','nunu','rammus'] },
+  hatieuphu: { s:'top_bruiser', sp:2, c:['olaf','darius','aatrox','sett','renekton','jax','mordekaiser','volibear','trundle','ksante'] },
+  thaygiaoba: { s:'sup_engage', sp:2, c:['thresh','nasus','nautilus','alistar','blitzcrank','leona','pyke','rakan','braum','morgana'] },
+  sivhd: { s:'mid_assassin', sp:2, c:['leblanc','hecarim','shaco','ahri','fizz','katarina','lux','ezreal','twistedfate','zed'] },
+  trau: { s:'jgl_carry', sp:2, c:['udyr','leesin','khazix','rengar','graves','viego','hecarim','masteryi','jarvaniv','xinzhao'] },
+  bunnyfufuu: { s:'sup_engage', sp:2, c:['thresh','blitzcrank','bard','pyke','rakan','nautilus','alistar','leona','braum','morgana'] },
+  pinkward: { s:'top_split', sp:2, c:['shaco','teemo','heimerdinger','singed','gnar','gragas','gangplank','shen','ornn','sion'] },
+  midbeast: { s:'mid_roam', sp:2, c:['twistedfate','qiyana','taliyah','ahri','syndra','orianna','leblanc','sylas','azir','zoe'] }
+};
+
+function getKnownPlayerProfile(name, role) {
+  const key = normalizeEntityKey(name);
+  if (!key) return null;
+  if (role && KNOWN_PLAYER_POOLS[key + ':' + role]) return KNOWN_PLAYER_POOLS[key + ':' + role];
+  return KNOWN_PLAYER_POOLS[key] || null;
+}
 
 // Ban Huấn Luyện Hỗ Trợ (4 vị trí)
 const COACH_ROLES = [
@@ -4190,25 +4877,56 @@ function openModal(html) { $('genericModalBody').innerHTML = html; $('genericMod
 
 function getFearlessPoolTargetSize(ovr, isLegend = false, role = '') {
   const adcBonus = role === 'ADC' ? 2 : 0;
-  if (isLegend || ovr >= 88) return 11 + adcBonus;
-  if (ovr >= 80) return 10 + adcBonus;
-  if (ovr >= 74) return 9 + adcBonus;
-  return 8 + adcBonus;
+  const effOvr = isLegend ? Math.max(ovr || 90, 90) : (ovr || 75);
+  if (effOvr >= 94) return 14 + adcBonus;
+  if (effOvr >= 90) return 13 + adcBonus;
+  if (effOvr >= 86) return 12 + adcBonus;
+  if (effOvr >= 80) return 11 + adcBonus;
+  if (effOvr >= 76) return 9 + adcBonus;
+  if (effOvr >= 72) return 8 + adcBonus;
+  return 7 + adcBonus;
+}
+
+function getMasteryTierQuota(ovr, isLegend = false) {
+  const effOvr = isLegend ? Math.max(ovr || 90, 90) : (ovr || 75);
+  if (effOvr >= 94) return { sp: 4, s: 4, a: 4 };
+  if (effOvr >= 90) return { sp: 3, s: 3, a: 4 };
+  if (effOvr >= 86) return { sp: 2, s: 3, a: 4 };
+  if (effOvr >= 80) return { sp: 2, s: 2, a: 4 };
+  if (effOvr >= 76) return { sp: 1, s: 2, a: 3 };
+  if (effOvr >= 72) return { sp: 0, s: 2, a: 3 };
+  return { sp: 0, s: 1, a: 2 };
 }
 
 function buildFearlessInitialPool(role, ovr, primaryStyle, opts = {}) {
   const primaryRoleChamps = BASE_CHAMPIONS.filter(c => c.role === role);
   const flexRoleChamps = BASE_CHAMPIONS.filter(c => c.role !== role && champCanPlayRole(c, role));
   const roleChamps = [...primaryRoleChamps, ...flexRoleChamps];
-  const targetSize = Math.min(roleChamps.length, getFearlessPoolTargetSize(ovr, !!opts.isLegend, role));
-  // Prioritize primary-role style matches, plus realistic flex picks (including Bot-lane Mages for ADC!)
+  const champById = new Map(BASE_CHAMPIONS.map(c => [c.id, c]));
+  const knownProf = opts.knownProfile || (opts.name ? getKnownPlayerProfile(opts.name, role) : null);
+
+  // Authentic real-world signature champions first (ordered by mastery priority)
+  const signatureChamps = [];
+  if (opts.sig && champById.has(opts.sig)) signatureChamps.push(champById.get(opts.sig));
+  if (knownProf?.c?.length) {
+    knownProf.c.forEach(cid => {
+      const ch = champById.get(cid);
+      if (ch) signatureChamps.push(ch);
+    });
+  }
+
+  const targetSize = Math.min(
+    Math.max(roleChamps.length, signatureChamps.length),
+    getFearlessPoolTargetSize(ovr, !!opts.isLegend, role)
+  );
+  // Prioritize authentic signatures first, then primary-role style matches & realistic flex picks
   const isApcBot = role === 'ADC' && primaryStyle === 'adc_apc';
   const styleMatched = primaryRoleChamps.filter(c => c.style === primaryStyle).sort(() => Math.random() - 0.5);
   const otherPrimary = primaryRoleChamps.filter(c => c.style !== primaryStyle).sort(() => Math.random() - 0.5);
   const flexShuffled = [...flexRoleChamps].sort(() => Math.random() - 0.5);
   const botMagesShuffled = role === 'ADC' ? flexRoleChamps.filter(c => isBotMageChamp(c)).sort(() => Math.random() - 0.5) : [];
   const flexQuota = isApcBot ? Math.min(5, botMagesShuffled.length) : Math.min(2, flexShuffled.length);
-  const ordered = isApcBot
+  const filler = isApcBot
     ? [...botMagesShuffled.slice(0, flexQuota), ...otherPrimary, ...flexShuffled]
     : [
         ...styleMatched.slice(0, Math.min(4, styleMatched.length)),
@@ -4217,24 +4935,23 @@ function buildFearlessInitialPool(role, ovr, primaryStyle, opts = {}) {
         ...styleMatched.slice(4),
         ...flexShuffled
       ];
+  const ordered = [...signatureChamps, ...filler];
   // Deduplicate while preserving order
   const unique = [];
   const seen = new Set();
   for (const c of ordered) {
-    if (!seen.has(c.id)) { seen.add(c.id); unique.push(c); }
+    if (c && !seen.has(c.id)) { seen.add(c.id); unique.push(c); }
   }
   const pool = {};
   const chosen = unique.slice(0, targetSize);
-  const spCount = (opts.isLegend || ovr >= 90) ? 2 : (ovr >= 85 ? 1 : 0);
-  const sCount = (opts.isLegend || ovr >= 84) ? 2 : 1;
-  const aCount = (opts.isLegend || ovr >= 80) ? 4 : (ovr >= 74 ? 3 : 2);
+  const quota = getMasteryTierQuota(ovr, !!opts.isLegend);
   chosen.forEach((c, idx) => {
-    if (idx < spCount) pool[c.id] = 'S+';
-    else if (idx < spCount + sCount) pool[c.id] = 'S';
-    else if (idx < spCount + sCount + aCount) pool[c.id] = 'A';
+    if (idx < quota.sp) pool[c.id] = 'S+';
+    else if (idx < quota.sp + quota.s) pool[c.id] = 'S';
+    else if (idx < quota.sp + quota.s + quota.a) pool[c.id] = 'A';
     else pool[c.id] = 'B';
   });
-  if (opts.sig) pool[opts.sig] = 'S+';
+  if (opts.sig && champById.has(opts.sig)) pool[opts.sig] = 'S+';
   return pool;
 }
 
@@ -4270,26 +4987,36 @@ function ensureFearlessPoolDepth(p) {
   // Keep newly reset/reincarnated young talents with their raw rookie pool until they grow
   if (p.isFreshYouthPool) return;
   const roleChamps = BASE_CHAMPIONS.filter(c => champCanPlayRole(c, p.role));
-  const targetSize = Math.min(roleChamps.length, getFearlessPoolTargetSize(p.ovr || 78, !!p.isLegend, p.role));
+  const champById = new Map(BASE_CHAMPIONS.map(c => [c.id, c]));
+  const knownProf = getKnownPlayerProfile(p.name, p.role);
+  const knownChamps = (knownProf?.c || []).map(cid => champById.get(cid)).filter(c => c && !p.pool[c.id]);
+  const targetSize = Math.min(roleChamps.length + knownChamps.length, getFearlessPoolTargetSize(p.ovr || 78, !!p.isLegend, p.role));
   const curKeys = Object.keys(p.pool);
   if (curKeys.length >= targetSize) return;
   const missing = roleChamps.filter(c => !p.pool[c.id]);
   const styleFirst = [
+    ...knownChamps,
     ...missing.filter(c => c.role === p.role && c.style === p.primaryStyle).sort(() => Math.random() - 0.5),
     ...missing.filter(c => c.role !== p.role && (p.role !== 'ADC' || isBotMageChamp(c))).sort(() => Math.random() - 0.5).slice(0, 2),
     ...missing.filter(c => c.role === p.role && c.style !== p.primaryStyle).sort(() => Math.random() - 0.5),
     ...missing.filter(c => c.role !== p.role).sort(() => Math.random() - 0.5)
   ];
   const seen = new Set();
-  const deduped = styleFirst.filter(c => { if (seen.has(c.id)) return false; seen.add(c.id); return true; });
+  const deduped = styleFirst.filter(c => { if (!c || seen.has(c.id)) return false; seen.add(c.id); return true; });
   const need = targetSize - curKeys.length;
-  const sNow = curKeys.filter(k => p.pool[k] === 'S' || p.pool[k] === 'S+').length;
+  const quota = getMasteryTierQuota(p.ovr || 78, !!p.isLegend);
+  const spNow = curKeys.filter(k => p.pool[k] === 'S+').length;
+  const sNow = curKeys.filter(k => p.pool[k] === 'S').length;
   const aNow = curKeys.filter(k => p.pool[k] === 'A').length;
-  let addS = Math.max(0, ((p.isLegend || (p.ovr || 78) >= 84) ? 3 : 2) - sNow);
-  let addA = Math.max(0, ((p.isLegend || (p.ovr || 78) >= 80) ? 4 : 3) - aNow);
+  let addSp = Math.max(0, quota.sp - spNow);
+  let addS = Math.max(0, quota.s - sNow);
+  let addA = Math.max(0, quota.a - aNow);
   deduped.slice(0, need).forEach(c => {
-    if (addS > 0) {
-      p.pool[c.id] = ((p.isLegend || (p.ovr || 78) >= 90) && sNow === 0) ? 'S+' : 'S';
+    if (addSp > 0) {
+      p.pool[c.id] = 'S+';
+      addSp--;
+    } else if (addS > 0) {
+      p.pool[c.id] = 'S';
       addS--;
     } else if (addA > 0) {
       p.pool[c.id] = 'A';
@@ -4326,11 +5053,14 @@ function makePlayer(name, role, region, baseOvr, opts = {}) {
   const stats = opts.stats || { mec: jitter(), lan: jitter(), mac: jitter(), tf: jitter(), men: jitter() };
   const ovr = Math.round((stats.mec + stats.lan + stats.mac + stats.tf + stats.men) / 5);
   const styles = PLAYSTYLES[role];
-  const primaryStyle = opts.style || styles[randInt(0, 2)].id;
+  const knownProf = getKnownPlayerProfile(name, role);
+  const validStyleIds = new Set(styles.map(s => s.id));
+  const resolvedKnownStyle = (knownProf?.s && validStyleIds.has(knownProf.s)) ? knownProf.s : null;
+  const primaryStyle = opts.style || resolvedKnownStyle || styles[randInt(0, 2)].id;
   const secondaryStyle = styles.find(s => s.id !== primaryStyle).id;
 
-  // Build expanded initial champion pool tailored for Full Hard Fearless Draft (8–11 champs per player!)
-  const pool = buildFearlessInitialPool(role, ovr, primaryStyle, opts);
+  // Build authentic, OVR-scaled champion pool tailored for Full Hard Fearless Draft (7–16 champs per player!)
+  const pool = buildFearlessInitialPool(role, ovr, primaryStyle, { ...opts, name, knownProfile: knownProf });
 
   const normKey = normalizeEntityKey(name);
   const age = opts.age || (!opts.isLegend && KNOWN_PLAYER_AGES[normKey]) || randInt(18, 25);
@@ -5482,6 +6212,7 @@ function initNewGame(teamId) {
     seasonEra: 'standard_2026',
     nextSeasonEra: null,
     seasonEraHistory: ['standard_2026'],
+    authenticPoolsVersion: 3,
     week: 1, // 1..47
     weekSubMatch: 0, // 0 or 1 during Super Weeks (10-team 9-round splits)
     phase: 'SPLIT1', // SPLIT1, FIRST_STAND, SPLIT2, MSI, SPLIT3, WORLDS, OFFSEASON
@@ -5778,6 +6509,44 @@ function ensureSaveIntegrity() {
     });
   }
 
+  // One-time migration: sync authentic real-world signature champion pools, Legend regions & OVR-scaled pool depths
+  if (G.authenticPoolsVersion !== 3) {
+    const legendRefById = new Map(PRIME_LEGENDS.map(l => [l.id, l]));
+    const syncPlayerAuthenticPool = (p) => {
+      if (!p || !p.role || p.isFreshYouthPool) return;
+      if (p.isLegend && legendRefById.has(p.id)) {
+        const ref = legendRefById.get(p.id);
+        p.originRegion = ref.region;
+        p.legacyTrait = ref.trait;
+      }
+      const kp = getKnownPlayerProfile(p.name, p.role);
+      if (kp) {
+        const roleStyles = PLAYSTYLES[p.role] || [];
+        if (kp.s && roleStyles.some(s => s.id === kp.s)) {
+          p.primaryStyle = kp.s;
+          if (p.secondaryStyle === p.primaryStyle) {
+            const alt = roleStyles.find(s => s.id !== p.primaryStyle);
+            if (alt) p.secondaryStyle = alt.id;
+          }
+        }
+        const legSig = p.isLegend && legendRefById.has(p.id) ? legendRefById.get(p.id).sig : undefined;
+        p.pool = buildFearlessInitialPool(p.role, p.ovr || 78, p.primaryStyle, {
+          name: p.name,
+          isLegend: !!p.isLegend,
+          sig: legSig,
+          knownProfile: kp
+        });
+      } else {
+        ensureFearlessPoolDepth(p);
+      }
+    };
+    (G.teams || []).forEach(t => (t.roster || []).forEach(syncPlayerAuthenticPool));
+    if (G.challengerTeam?.roster) G.challengerTeam.roster.forEach(syncPlayerAuthenticPool);
+    (G.freeAgents || []).forEach(syncPlayerAuthenticPool);
+    (G.legendsPool || []).forEach(syncPlayerAuthenticPool);
+    G.authenticPoolsVersion = 3;
+  }
+
   // Sync regional player salaries, ADC Fearless pool depth & newly added Mental Coaches for older saves
   (G.teams || []).forEach(t => (t.roster || []).forEach(p => {
     p.salary = calcPlayerSalary(p.ovr, t.region || p.originRegion);
@@ -5791,6 +6560,10 @@ function ensureSaveIntegrity() {
   }
   (G.freeAgents || []).forEach(p => {
     p.salary = calcPlayerSalary(p.ovr, p.originRegion || 'LCK');
+    ensureFearlessPoolDepth(p);
+  });
+  (G.legendsPool || []).forEach(p => {
+    ensureFearlessPoolDepth(p);
   });
   if (Array.isArray(G.availableCoaches)) {
     const takenCoachIds = new Set(G.availableCoaches.map(c => c.id));
@@ -6776,6 +7549,7 @@ async function startCustomClubCareer(launchMatchNow = false) {
     seasonEra: 'standard_2026',
     nextSeasonEra: null,
     seasonEraHistory: ['standard_2026'],
+    authenticPoolsVersion: 3,
     week: 1,
     weekSubMatch: 0,
     phase: 'PROMOTION',
@@ -12713,6 +13487,14 @@ function openPlayerProfileModal(playerId, sourceType = '', teamId = '') {
   const wrStr = ss.games > 0 ? `${Math.round((ss.wins / ss.games) * 100)}% (${ss.wins}W-${ss.games - ss.wins}L)` : '—';
 
   openModal(`
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3" style="border-bottom:1px solid rgba(200,170,110,0.22);padding-bottom:10px;">
+      <div class="text-gold font-title" style="font-size:13px;letter-spacing:0.6px;">🪪 HỒ SƠ TUYỂN THỦ</div>
+      <div class="flex flex-wrap items-center justify-end gap-2">
+        ${actionBtnHtml}
+        <button class="btn btn-sm btn-ghost" onclick="closeModal()" title="Đóng hồ sơ">✕ Đóng</button>
+      </div>
+    </div>
+
     <div class="flex flex-wrap items-center justify-between gap-3 mb-3" style="border-bottom:1px solid rgba(200,170,110,0.25);padding-bottom:12px;">
       <div class="flex items-center gap-3">
         ${renderAsset('players', p.id, p.name, p.isSoloQLegend ? '#A855F7' : p.isLegend ? '#F59E0B' : '#0AC8B9', 'asset-lg')}
@@ -12821,11 +13603,6 @@ function openPlayerProfileModal(playerId, sourceType = '', teamId = '') {
           </div>`;
         }).join('') : `<div class="text-muted" style="font-size:12px;">Chưa có dữ liệu tướng tủ.</div>`}
       </div>
-    </div>
-
-    <div class="flex flex-wrap items-center justify-end gap-2">
-      ${actionBtnHtml}
-      <button class="btn btn-sm btn-ghost" onclick="closeModal()">Đóng</button>
     </div>
   `);
 }
