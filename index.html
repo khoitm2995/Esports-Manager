@@ -3857,12 +3857,13 @@ const BAL = {
 };
 const REGION_SALARY_MULT = { LCK: 1.00, LPL: 1.00, LCS: 0.90, LEC: 0.88, CBLOL: 0.68, LCP: 0.65 };
 
-/* ===== SEASON_ERAS: 14 KỶ NGUYÊN ĐẠI CẬP NHẬT HÀNG NĂM (2026 CỐ ĐỊNH standard_2026, 2027+ RANDOM) ===== */
+/* ===== SEASON_ERAS: 16 KỶ NGUYÊN LỊCH SỬ LMHT (MÙA 3 → 2026) + 3 ĐẶC BIỆT (2026 CỐ ĐỊNH standard_2026, 2027+ RANDOM) ===== */
+const SEASON_ERA_ALIASES = { drake_soul: 'dragon_forecast' };
 const SEASON_ERAS = {
   standard_2026: {
-    id: 'standard_2026', icon: '⚖️', short: 'Tiêu Chuẩn 2026', name: 'Cân Bằng Tiêu Chuẩn',
-    desc: 'Thông số chuẩn thi đấu 2026: mọi trụ, Rồng, Sâu, Sứ Giả, Baron & kinh tế giữ nguyên bản chuẩn.',
-    turret: { hpMult: 1.0, t1HpMult: 1.0, t2PlusHpMult: 1.0, midHpMult: 1.0, plateEndMin: 14.0, plateT1: 0.30, plateT2Plus: 0.12, towerGold: 650, firstTowerGold: 950, inhibGold: 500, dpsMult: 1.0, defMultBase: 0.18 },
+    id: 'standard_2026', icon: '⚖️', short: 'Mùa 2026 Chuẩn', name: 'Mùa 2026: Chuẩn Thi Đấu Hiện Đại',
+    desc: 'Thông số chuẩn thi đấu 2026: mọi trụ, Rồng, Sâu, Sứ Giả, Baron & kinh tế giữ nguyên bản chuẩn cân bằng.',
+    turret: { hpMult: 1.0, t1HpMult: 1.0, t2PlusHpMult: 1.0, midHpMult: 1.0, plateEndMin: 14.0, plateT1: 0.30, plateT2Plus: 0.12, plateGoldMult: 1.0, towerGold: 650, firstTowerGold: 950, inhibGold: 500, dpsMult: 1.0, defMultBase: 0.18 },
     dragon: { spawnAt: 300, respawnAt: 300, soulStacks: 4, gold: 650, powPerStack: 1.25, soulPow: 5.0, elderPow: 9.0, elderDurSec: 150, elderGold: 1250, traitActive: false, apExtraPerStack: 0 },
     voidObj: { grubsSpawnAt: 360, grubsGold: 750, grubsTowerMult: 1.25, heraldSpawnAt: 840, heraldGold: 600, heraldDmg: 1850, baronSpawnAt: 1200, baronRespawnAt: 360, baronDurSec: 180, baronGold: 1500, baronPow: 6.0, baronApPow: 6.0, baronPushMult: 1.65 },
     combat: { killGold: 300, fbGold: 400, shutdownCap: 700, comebackThreshold: 3500, skirmishRateMult: 1.0, visionCap: 3.0, scuttleShrineBotWeight: 1.5, scuttleShrineWeight: 1.5, bloomWeight: 1.0 },
@@ -3871,46 +3872,22 @@ const SEASON_ERAS = {
     items: { forcedVault: [], discountIds: [], discountAmt: 0 },
     meta: { buffedCats: [], nerfedCats: [], favor: [], disfavor: [] }
   },
-  drake_soul: {
-    id: 'drake_soul', icon: '🐉', short: 'Hang Rồng', name: 'Đại Chiến Hang Rồng',
-    desc: 'Rồng ra sớm 04:00 (3 Rồng có Linh Hồn +8 lực, nội tại Rồng kích hoạt!). Đường dưới +8% vàng, Baron lùi 22:00.',
-    turret: { hpMult: 1.12, t1HpMult: 1.12, t2PlusHpMult: 1.12, midHpMult: 1.12, plateEndMin: 14.0, plateT1: 0.28, plateT2Plus: 0.12, towerGold: 650, firstTowerGold: 800, inhibGold: 500, dpsMult: 1.0, defMultBase: 0.18 },
-    dragon: { spawnAt: 240, respawnAt: 240, soulStacks: 3, gold: 850, powPerStack: 1.80, soulPow: 8.0, elderPow: 9.0, elderDurSec: 150, elderGold: 1250, traitActive: true, apExtraPerStack: 0 },
-    voidObj: { grubsSpawnAt: 360, grubsGold: 750, grubsTowerMult: 1.15, heraldSpawnAt: 840, heraldGold: 600, heraldDmg: 1850, baronSpawnAt: 1320, baronRespawnAt: 360, baronDurSec: 180, baronGold: 1500, baronPow: 5.0, baronApPow: 5.0, baronPushMult: 1.65 },
-    combat: { killGold: 300, fbGold: 400, shutdownCap: 700, comebackThreshold: 3500, skirmishRateMult: 1.0, visionCap: 3.0, scuttleShrineBotWeight: 2.2, scuttleShrineWeight: 1.5, bloomWeight: 1.0 },
-    lane: { goldMult: 1.0, xpMult: 1.0, botGoldMult: 1.08, midXpMult: 1.0, splitSpeedMult: 1.0, splitGoldMult: 1.0, freezeDenyMult: 0.76, flexPenaltyMult: 1.0, botMageBonus: 0 },
-    cards: { swapCost: 30, swapUnlockMin: 4.0, gankCost: 25, diveCost: 35, tpGankCost: 35 },
-    items: { forcedVault: ['galeforce'], discountIds: [], discountAmt: 0 },
-    meta: { buffedCats: ['ADC', 'Sup'], nerfedCats: [], favor: ['adc_hyper', 'sup_engage', 'sup_enchanter'], disfavor: [] }
-  },
-  siege_split: {
-    id: 'siege_split', icon: '🏰', short: 'Công Thành', name: 'Công Thành & Đẩy Lẻ',
-    desc: 'Trụ mỏng (0.86x HP), vỡ Giáp 11:30 & thưởng lớn; Sâu (1.45x)/Sứ Giả (2500 ST)/Baron (18:00) & Đẩy Lẻ +30% thống trị.',
-    turret: { hpMult: 0.86, t1HpMult: 0.86, t2PlusHpMult: 0.86, midHpMult: 0.86, plateEndMin: 11.5, plateT1: 0.38, plateT2Plus: 0.14, towerGold: 850, firstTowerGold: 1150, inhibGold: 650, dpsMult: 1.15, defMultBase: 0.22 },
-    dragon: { spawnAt: 360, respawnAt: 300, soulStacks: 4, gold: 650, powPerStack: 0.85, soulPow: 3.5, elderPow: 9.0, elderDurSec: 150, elderGold: 1250, traitActive: true, apExtraPerStack: 0 },
-    voidObj: { grubsSpawnAt: 300, grubsGold: 750, grubsTowerMult: 1.45, heraldSpawnAt: 660, heraldGold: 600, heraldDmg: 2500, baronSpawnAt: 1080, baronRespawnAt: 360, baronDurSec: 180, baronGold: 1500, baronPow: 6.0, baronApPow: 6.0, baronPushMult: 1.90 },
-    combat: { killGold: 300, fbGold: 400, shutdownCap: 700, comebackThreshold: 3500, skirmishRateMult: 1.0, visionCap: 3.0, scuttleShrineBotWeight: 1.5, scuttleShrineWeight: 1.5, bloomWeight: 1.0 },
-    lane: { goldMult: 1.0, xpMult: 1.0, botGoldMult: 1.0, midXpMult: 1.0, splitSpeedMult: 1.30, splitGoldMult: 1.30, freezeDenyMult: 0.84, flexPenaltyMult: 1.0, botMageBonus: 0 },
-    cards: { swapCost: 22, swapUnlockMin: 3.0, gankCost: 25, diveCost: 30, tpGankCost: 28 },
-    items: { forcedVault: [], discountIds: [], discountAmt: 0 },
-    meta: { buffedCats: ['Bruiser'], nerfedCats: ['Tank'], favor: ['top_split', 'top_bruiser', 'mid_roam'], disfavor: ['adc_hyper', 'top_tank'] }
-  },
   bloodbath_early: {
-    id: 'bloodbath_early', icon: '🩸', short: 'Máu Lửa', name: 'Máu Lửa & Sát Phạt',
-    desc: 'Giao tranh nổ ra dày đặc (1.25x), Chiến Công Đầu 550G, hạ gục 380G, truy nã tới 950G; Gank 18⚡, Băng Trụ 24⚡!',
-    turret: { hpMult: 1.0, t1HpMult: 0.88, t2PlusHpMult: 1.0, midHpMult: 1.0, plateEndMin: 14.0, plateT1: 0.30, plateT2Plus: 0.12, towerGold: 650, firstTowerGold: 950, inhibGold: 500, dpsMult: 1.0, defMultBase: 0.24 },
-    dragon: { spawnAt: 300, respawnAt: 300, soulStacks: 4, gold: 500, powPerStack: 1.25, soulPow: 5.0, elderPow: 9.0, elderDurSec: 150, elderGold: 1250, traitActive: false, apExtraPerStack: 0 },
+    id: 'bloodbath_early', icon: '🩸', short: 'Mùa 3: Sát Thủ', name: 'Mùa 3 (2013): Kỷ Nguyên Sát Thủ & Bùa Đầu Lâu',
+    desc: 'Thời đại Zed/Ahri/Faker: giao tranh dày đặc (1.25x), Chiến Công Đầu 550G, hạ gục 380G, truy nã 950G; hồi sinh Bùa Đầu Lâu & Kiếm Súng; Gank 18⚡, Băng Trụ 24⚡!',
+    turret: { hpMult: 1.0, t1HpMult: 0.90, t2PlusHpMult: 1.0, midHpMult: 1.0, plateEndMin: 14.0, plateT1: 0.30, plateT2Plus: 0.12, plateGoldMult: 1.0, towerGold: 650, firstTowerGold: 950, inhibGold: 500, dpsMult: 1.0, defMultBase: 0.24 },
+    dragon: { spawnAt: 300, respawnAt: 300, soulStacks: 4, gold: 550, powPerStack: 1.25, soulPow: 5.0, elderPow: 9.0, elderDurSec: 150, elderGold: 1250, traitActive: false, apExtraPerStack: 0 },
     voidObj: { grubsSpawnAt: 360, grubsGold: 750, grubsTowerMult: 1.25, heraldSpawnAt: 720, heraldGold: 600, heraldDmg: 2100, baronSpawnAt: 1110, baronRespawnAt: 360, baronDurSec: 150, baronGold: 1500, baronPow: 6.0, baronApPow: 6.0, baronPushMult: 1.65 },
     combat: { killGold: 380, fbGold: 550, shutdownCap: 950, comebackThreshold: 3500, skirmishRateMult: 1.25, visionCap: 3.0, scuttleShrineBotWeight: 1.5, scuttleShrineWeight: 1.5, bloomWeight: 1.0 },
     lane: { goldMult: 1.0, xpMult: 1.0, botGoldMult: 1.0, midXpMult: 1.0, splitSpeedMult: 1.0, splitGoldMult: 1.0, freezeDenyMult: 0.76, flexPenaltyMult: 1.0, botMageBonus: 0 },
     cards: { swapCost: 30, swapUnlockMin: 4.0, gankCost: 18, diveCost: 24, tpGankCost: 35 },
-    items: { forcedVault: ['gunblade', 'dfg'], discountIds: [], discountAmt: 0 },
+    items: { forcedVault: ['dfg', 'gunblade'], discountIds: [], discountAmt: 0 },
     meta: { buffedCats: ['Assassin', 'Bruiser'], nerfedCats: [], favor: ['mid_assassin', 'jgl_carry', 'adc_lane', 'sup_poke'], disfavor: [] }
   },
   tactical_laneswap: {
-    id: 'tactical_laneswap', icon: '🧭', short: 'Đổi Đường', name: 'Đổi Đường & Macro',
-    desc: 'Trụ T1 siêu cứng (1.18x) nhưng T2+ yếu (0.90x); Đổi Đường chỉ 15⚡ từ 02:30, TP Gank 25⚡; tầm nhìn & đóng băng lính cực mạnh.',
-    turret: { hpMult: 1.0, t1HpMult: 1.18, t2PlusHpMult: 0.90, midHpMult: 1.0, plateEndMin: 14.0, plateT1: 0.22, plateT2Plus: 0.12, towerGold: 650, firstTowerGold: 950, inhibGold: 500, dpsMult: 1.0, defMultBase: 0.18 },
+    id: 'tactical_laneswap', icon: '🧭', short: 'Mùa 4–6: Đổi Đường', name: 'Mùa 4–6 (2014–2016): Đổi Đường & Đế Chế Tầm Nhìn',
+    desc: 'Thời Samsung White/SKT: mở Đổi Đường từ 02:30 (15⚡), TP Gank 25⚡; Trụ T1 cứng (1.18x), T2+ yếu (0.90x); tầm nhìn (trần 4.2), Miếu Cua & đóng băng lính cực mạnh.',
+    turret: { hpMult: 1.0, t1HpMult: 1.18, t2PlusHpMult: 0.90, midHpMult: 1.0, plateEndMin: 14.0, plateT1: 0.22, plateT2Plus: 0.12, plateGoldMult: 1.0, towerGold: 650, firstTowerGold: 950, inhibGold: 500, dpsMult: 1.0, defMultBase: 0.18 },
     dragon: { spawnAt: 300, respawnAt: 300, soulStacks: 4, gold: 650, powPerStack: 1.25, soulPow: 5.0, elderPow: 9.0, elderDurSec: 150, elderGold: 1250, traitActive: false, apExtraPerStack: 0 },
     voidObj: { grubsSpawnAt: 330, grubsGold: 750, grubsTowerMult: 1.25, heraldSpawnAt: 780, heraldGold: 600, heraldDmg: 1850, baronSpawnAt: 1200, baronRespawnAt: 360, baronDurSec: 180, baronGold: 1500, baronPow: 6.0, baronApPow: 6.0, baronPushMult: 1.65 },
     combat: { killGold: 300, fbGold: 400, shutdownCap: 700, comebackThreshold: 3500, skirmishRateMult: 1.0, visionCap: 4.2, scuttleShrineBotWeight: 2.5, scuttleShrineWeight: 2.5, bloomWeight: 1.0 },
@@ -3919,74 +3896,97 @@ const SEASON_ERAS = {
     items: { forcedVault: [], discountIds: [], discountAmt: 0 },
     meta: { buffedCats: ['Tank', 'Sup'], nerfedCats: [], favor: ['top_tank', 'adc_util', 'jgl_macro', 'sup_engage'], disfavor: ['top_split', 'adc_lane'] }
   },
-  hyper_late: {
-    id: 'hyper_late', icon: '👑', short: 'Siêu Chủ Lực', name: 'Siêu Chủ Lực & Đại Kết Cục',
-    desc: 'Trụ cực bền (1.22x, giáp tới 16:30), vàng lính +14%, XP +10%; đồ cuối giảm 150G; Baron (+8) & Rồng Ngàn Tuổi (+13) định đoạt!',
-    turret: { hpMult: 1.22, t1HpMult: 1.22, t2PlusHpMult: 1.22, midHpMult: 1.22, plateEndMin: 16.5, plateT1: 0.22, plateT2Plus: 0.12, towerGold: 650, firstTowerGold: 950, inhibGold: 500, dpsMult: 1.0, defMultBase: 0.12 },
-    dragon: { spawnAt: 360, respawnAt: 360, soulStacks: 4, gold: 650, powPerStack: 1.25, soulPow: 6.0, elderPow: 13.0, elderDurSec: 180, elderGold: 1800, traitActive: false, apExtraPerStack: 0 },
-    voidObj: { grubsSpawnAt: 360, grubsGold: 750, grubsTowerMult: 1.10, heraldSpawnAt: 900, heraldGold: 600, heraldDmg: 1400, baronSpawnAt: 1350, baronRespawnAt: 360, baronDurSec: 180, baronGold: 1500, baronPow: 8.0, baronApPow: 8.0, baronPushMult: 1.85 },
-    combat: { killGold: 240, fbGold: 320, shutdownCap: 700, comebackThreshold: 2500, skirmishRateMult: 1.0, visionCap: 3.0, scuttleShrineBotWeight: 1.5, scuttleShrineWeight: 1.5, bloomWeight: 1.0 },
-    lane: { goldMult: 1.14, xpMult: 1.10, botGoldMult: 1.0, midXpMult: 1.0, splitSpeedMult: 1.0, splitGoldMult: 1.0, freezeDenyMult: 0.76, flexPenaltyMult: 1.0, botMageBonus: 0 },
-    cards: { swapCost: 30, swapUnlockMin: 4.0, gankCost: 25, diveCost: 35, tpGankCost: 35 },
-    items: { forcedVault: ['heartsteel', 'galeforce'], discountIds: ['infinity_edge', 'rabadon', 'jaksho'], discountAmt: 150 },
-    meta: { buffedCats: [], nerfedCats: [], favor: ['adc_hyper', 'sup_enchanter', 'top_tank'], disfavor: [] }
+  siege_split: {
+    id: 'siege_split', icon: '🏰', short: 'Mùa 5: Dũng Sĩ', name: 'Mùa 5 (2015): Dũng Sĩ & Công Thành Đẩy Lẻ',
+    desc: 'Bản cập nhật Juggernaut 5.16: trụ mỏng (0.88x), giáp vỡ sớm 11:30 & thưởng trụ/nhà lính lớn; Đẩy Lẻ 1-3-1 tăng +30% tốc độ & +30% vàng cánh; Sứ Giả (2400 ST) & Baron (18:00) cực mạnh.',
+    turret: { hpMult: 0.88, t1HpMult: 0.88, t2PlusHpMult: 0.88, midHpMult: 1.0, plateEndMin: 11.5, plateT1: 0.36, plateT2Plus: 0.14, plateGoldMult: 1.0, towerGold: 850, firstTowerGold: 1150, inhibGold: 650, dpsMult: 1.14, defMultBase: 0.22 },
+    dragon: { spawnAt: 360, respawnAt: 300, soulStacks: 4, gold: 650, powPerStack: 0.95, soulPow: 4.0, elderPow: 9.0, elderDurSec: 150, elderGold: 1250, traitActive: false, apExtraPerStack: 0 },
+    voidObj: { grubsSpawnAt: 300, grubsGold: 750, grubsTowerMult: 1.42, heraldSpawnAt: 660, heraldGold: 600, heraldDmg: 2400, baronSpawnAt: 1080, baronRespawnAt: 360, baronDurSec: 180, baronGold: 1500, baronPow: 6.0, baronApPow: 6.0, baronPushMult: 1.90 },
+    combat: { killGold: 300, fbGold: 400, shutdownCap: 700, comebackThreshold: 3500, skirmishRateMult: 1.0, visionCap: 3.0, scuttleShrineBotWeight: 1.5, scuttleShrineWeight: 1.5, bloomWeight: 1.0 },
+    lane: { goldMult: 1.0, xpMult: 1.0, botGoldMult: 1.0, midXpMult: 1.0, splitSpeedMult: 1.30, splitGoldMult: 1.30, freezeDenyMult: 0.84, flexPenaltyMult: 1.0, botMageBonus: 0 },
+    cards: { swapCost: 22, swapUnlockMin: 3.0, gankCost: 25, diveCost: 30, tpGankCost: 28 },
+    items: { forcedVault: [], discountIds: [], discountAmt: 0 },
+    meta: { buffedCats: ['Bruiser'], nerfedCats: ['Tank'], favor: ['top_split', 'top_bruiser', 'mid_roam'], disfavor: ['adc_hyper', 'top_tank'] }
+  },
+  ardent_s7: {
+    id: 'ardent_s7', icon: '🧚', short: 'Mùa 7: Lư Hương', name: 'Mùa 7 (2017): Kỷ Nguyên Lư Hương Sôi Sục',
+    desc: 'CKTG 2017 huyền thoại: Đường Dưới +12% vàng, giảm 200G cho Lư Hương/Vô Cực/Cuồng Cung; cặp Thuật Sư + Siêu Xạ Thủ nhận +1.8 lực giao tranh tổng; trụ bền bảo vệ giai đoạn đầu.',
+    turret: { hpMult: 1.08, t1HpMult: 1.10, t2PlusHpMult: 1.08, midHpMult: 1.0, plateEndMin: 15.0, plateT1: 0.25, plateT2Plus: 0.12, plateGoldMult: 1.0, towerGold: 650, firstTowerGold: 900, inhibGold: 500, dpsMult: 1.0, defMultBase: 0.14 },
+    dragon: { spawnAt: 330, respawnAt: 300, soulStacks: 4, gold: 650, powPerStack: 1.25, soulPow: 5.0, elderPow: 9.5, elderDurSec: 150, elderGold: 1350, traitActive: false, apExtraPerStack: 0 },
+    voidObj: { grubsSpawnAt: 360, grubsGold: 750, grubsTowerMult: 1.15, heraldSpawnAt: 840, heraldGold: 600, heraldDmg: 1650, baronSpawnAt: 1260, baronRespawnAt: 360, baronDurSec: 180, baronGold: 1500, baronPow: 6.5, baronApPow: 6.5, baronPushMult: 1.70 },
+    combat: { killGold: 270, fbGold: 360, shutdownCap: 700, comebackThreshold: 2800, skirmishRateMult: 0.92, visionCap: 3.2, scuttleShrineBotWeight: 1.9, scuttleShrineWeight: 1.5, bloomWeight: 1.0 },
+    lane: { goldMult: 1.04, xpMult: 1.02, botGoldMult: 1.12, midXpMult: 1.0, splitSpeedMult: 0.95, splitGoldMult: 1.0, freezeDenyMult: 0.76, flexPenaltyMult: 1.0, botMageBonus: 0 },
+    cards: { swapCost: 30, swapUnlockMin: 4.0, gankCost: 26, diveCost: 38, tpGankCost: 35 },
+    items: { forcedVault: [], discountIds: ['ardent', 'infinity_edge', 'runaan'], discountAmt: 200 },
+    meta: { buffedCats: ['Sup', 'ADC'], nerfedCats: ['Assassin'], favor: ['adc_hyper', 'sup_enchanter', 'top_tank', 'jgl_tank'], disfavor: ['mid_assassin'] }
   },
   arcane_flex: {
-    id: 'arcane_flex', icon: '✨', short: 'Đa Vị Trí AP', name: 'Hỗn Mang Đa Vị Trí',
-    desc: 'Trụ Mid 0.90x, Nhà Lính 800G; Mid +15% XP; đội >=2 AP thưởng thêm Rồng (+0.35/stack) & Baron (+7); Pháp sư Bot +2.0 lực!',
-    turret: { hpMult: 1.0, t1HpMult: 1.0, t2PlusHpMult: 1.0, midHpMult: 0.90, plateEndMin: 14.0, plateT1: 0.30, plateT2Plus: 0.12, towerGold: 650, firstTowerGold: 950, inhibGold: 800, dpsMult: 1.0, defMultBase: 0.18 },
+    id: 'arcane_flex', icon: '✨', short: 'Mùa 8: Patch 8.11', name: 'Mùa 8 (2018): Cơn Địa Chấn 8.11 & Pháp Sư Bot',
+    desc: 'Bản vá 8.11 lịch sử: Pháp Sư Đường Dưới +2.0 lực, giảm 60% phạt tướng Đa Vị Trí (Flex); Trụ Mid 0.90x, Nhà Lính 800G, Mid +15% XP; đội ≥2 AP thưởng thêm Rồng & Baron!',
+    turret: { hpMult: 1.0, t1HpMult: 1.0, t2PlusHpMult: 1.0, midHpMult: 0.90, plateEndMin: 14.0, plateT1: 0.30, plateT2Plus: 0.12, plateGoldMult: 1.0, towerGold: 650, firstTowerGold: 950, inhibGold: 800, dpsMult: 1.0, defMultBase: 0.18 },
     dragon: { spawnAt: 300, respawnAt: 300, soulStacks: 4, gold: 650, powPerStack: 1.25, soulPow: 5.0, elderPow: 9.0, elderDurSec: 150, elderGold: 1250, traitActive: false, apExtraPerStack: 0.35 },
     voidObj: { grubsSpawnAt: 360, grubsGold: 750, grubsTowerMult: 1.25, heraldSpawnAt: 840, heraldGold: 600, heraldDmg: 1850, baronSpawnAt: 1200, baronRespawnAt: 360, baronDurSec: 180, baronGold: 1500, baronPow: 6.0, baronApPow: 7.0, baronPushMult: 1.65 },
-    combat: { killGold: 300, fbGold: 400, shutdownCap: 700, comebackThreshold: 3500, skirmishRateMult: 1.0, visionCap: 3.0, scuttleShrineBotWeight: 1.5, scuttleShrineWeight: 1.5, bloomWeight: 1.0 },
+    combat: { killGold: 300, fbGold: 400, shutdownCap: 700, comebackThreshold: 3500, skirmishRateMult: 1.12, visionCap: 3.0, scuttleShrineBotWeight: 1.5, scuttleShrineWeight: 1.5, bloomWeight: 1.0 },
     lane: { goldMult: 1.0, xpMult: 1.0, botGoldMult: 1.0, midXpMult: 1.15, splitSpeedMult: 1.0, splitGoldMult: 1.0, freezeDenyMult: 0.76, flexPenaltyMult: 0.40, botMageBonus: 2.0 },
     cards: { swapCost: 30, swapUnlockMin: 4.0, gankCost: 25, diveCost: 35, tpGankCost: 35 },
     items: { forcedVault: ['dfg', 'gunblade'], discountIds: [], discountAmt: 0 },
     meta: { buffedCats: ['Mage'], nerfedCats: [], favor: ['adc_apc', 'mid_control', 'mid_assassin', 'sup_poke'], disfavor: [] }
   },
+  plating_s9: {
+    id: 'plating_s9', icon: '💰', short: 'Mùa 9: Giáp Trụ', name: 'Mùa 9 (2019): Giáp Trụ Vàng & Đảo Cánh',
+    desc: 'Ra mắt Giáp Trụ & phong cách G2/FPX 2019: đập Trụ T1 trước 14:00 thưởng vàng Giáp Trụ cực dày (1.65x), Trụ Đầu 1150G; Sứ Giả ra sớm 11:00 (2450 ST); Gank & TP Gank rẻ hơn!',
+    turret: { hpMult: 1.0, t1HpMult: 1.0, t2PlusHpMult: 1.0, midHpMult: 1.0, plateEndMin: 14.0, plateT1: 0.34, plateT2Plus: 0.12, plateGoldMult: 1.65, towerGold: 750, firstTowerGold: 1150, inhibGold: 550, dpsMult: 1.06, defMultBase: 0.20 },
+    dragon: { spawnAt: 300, respawnAt: 300, soulStacks: 4, gold: 650, powPerStack: 1.20, soulPow: 5.0, elderPow: 9.0, elderDurSec: 150, elderGold: 1250, traitActive: false, apExtraPerStack: 0 },
+    voidObj: { grubsSpawnAt: 360, grubsGold: 750, grubsTowerMult: 1.32, heraldSpawnAt: 660, heraldGold: 750, heraldDmg: 2450, baronSpawnAt: 1200, baronRespawnAt: 360, baronDurSec: 180, baronGold: 1500, baronPow: 6.0, baronApPow: 6.0, baronPushMult: 1.72 },
+    combat: { killGold: 320, fbGold: 450, shutdownCap: 750, comebackThreshold: 3500, skirmishRateMult: 1.10, visionCap: 3.0, scuttleShrineBotWeight: 1.6, scuttleShrineWeight: 1.6, bloomWeight: 1.0 },
+    lane: { goldMult: 1.0, xpMult: 1.0, botGoldMult: 1.0, midXpMult: 1.05, splitSpeedMult: 1.08, splitGoldMult: 1.0, freezeDenyMult: 0.78, flexPenaltyMult: 0.75, botMageBonus: 0 },
+    cards: { swapCost: 26, swapUnlockMin: 3.5, gankCost: 22, diveCost: 30, tpGankCost: 28 },
+    items: { forcedVault: [], discountIds: [], discountAmt: 0 },
+    meta: { buffedCats: ['Bruiser', 'Assassin'], nerfedCats: [], favor: ['mid_roam', 'adc_lane', 'jgl_carry', 'top_bruiser'], disfavor: [] }
+  },
   dragon_forecast: {
-    id: 'dragon_forecast', icon: '🔮', short: 'Tiên Tri Rồng', name: 'Tiên Tri Nguyên Tố',
-    desc: 'Lộ trước 3 Rồng & Linh Hồn ngay lúc Cấm/Chọn! Rồng ra 04:00 (+1.85/stack, Linh Hồn +7, nội tại 6 Rồng kích hoạt), Baron lùi 22:00.',
+    id: 'dragon_forecast', icon: '🐉', short: 'Mùa 10: Nguyên Tố', name: 'Mùa 10 (2020): Trỗi Dậy Nguyên Tố',
+    desc: 'Ra mắt Địa Hình Nguyên Tố & Linh Hồn Rồng: lộ trước 3 Rồng & Linh Hồn ngay khi Cấm/Chọn! Rồng ra sớm 04:00 (4 Rồng lấy Linh Hồn +5.2, kích hoạt nội tại 6 Rồng), Baron lùi 22:00.',
     forecastDraft: true,
-    turret: { hpMult: 1.0, t1HpMult: 1.15, t2PlusHpMult: 1.0, midHpMult: 1.0, plateEndMin: 14.5, plateT1: 0.25, plateT2Plus: 0.12, towerGold: 650, firstTowerGold: 950, inhibGold: 500, dpsMult: 1.0, defMultBase: 0.18 },
-    dragon: { spawnAt: 240, respawnAt: 255, soulStacks: 4, gold: 850, powPerStack: 1.85, soulPow: 7.0, elderPow: 12.0, elderDurSec: 180, elderGold: 1800, traitActive: true, apExtraPerStack: 0 },
-    voidObj: { grubsSpawnAt: 360, grubsGold: 750, grubsTowerMult: 1.12, heraldSpawnAt: 840, heraldGold: 600, heraldDmg: 1850, baronSpawnAt: 1320, baronRespawnAt: 360, baronDurSec: 180, baronGold: 1500, baronPow: 5.0, baronApPow: 5.0, baronPushMult: 1.45 },
-    combat: { killGold: 300, fbGold: 400, shutdownCap: 700, comebackThreshold: 3500, skirmishRateMult: 1.0, visionCap: 3.0, scuttleShrineBotWeight: 1.5, scuttleShrineWeight: 1.5, bloomWeight: 1.0 },
-    lane: { goldMult: 1.0, xpMult: 1.0, botGoldMult: 1.0, midXpMult: 1.0, splitSpeedMult: 1.0, splitGoldMult: 1.0, freezeDenyMult: 0.76, flexPenaltyMult: 1.0, botMageBonus: 0 },
+    turret: { hpMult: 1.0, t1HpMult: 1.08, t2PlusHpMult: 1.04, midHpMult: 1.0, plateEndMin: 14.5, plateT1: 0.26, plateT2Plus: 0.12, plateGoldMult: 1.0, towerGold: 650, firstTowerGold: 900, inhibGold: 500, dpsMult: 1.0, defMultBase: 0.18 },
+    dragon: { spawnAt: 240, respawnAt: 270, soulStacks: 4, gold: 800, powPerStack: 1.35, soulPow: 5.2, elderPow: 10.5, elderDurSec: 165, elderGold: 1500, traitActive: true, apExtraPerStack: 0 },
+    voidObj: { grubsSpawnAt: 360, grubsGold: 750, grubsTowerMult: 1.15, heraldSpawnAt: 840, heraldGold: 600, heraldDmg: 1850, baronSpawnAt: 1320, baronRespawnAt: 360, baronDurSec: 180, baronGold: 1500, baronPow: 5.5, baronApPow: 5.5, baronPushMult: 1.55 },
+    combat: { killGold: 300, fbGold: 400, shutdownCap: 700, comebackThreshold: 3500, skirmishRateMult: 1.0, visionCap: 3.0, scuttleShrineBotWeight: 2.0, scuttleShrineWeight: 1.5, bloomWeight: 1.0 },
+    lane: { goldMult: 1.0, xpMult: 1.0, botGoldMult: 1.06, midXpMult: 1.0, splitSpeedMult: 1.0, splitGoldMult: 1.0, freezeDenyMult: 0.76, flexPenaltyMult: 1.0, botMageBonus: 0 },
     cards: { swapCost: 30, swapUnlockMin: 4.0, gankCost: 25, diveCost: 35, tpGankCost: 35 },
     items: { forcedVault: [], discountIds: [], discountAmt: 0 },
-    meta: { buffedCats: [], nerfedCats: [], favor: ['jgl_macro', 'sup_engage', 'adc_hyper'], disfavor: [] }
+    meta: { buffedCats: ['ADC', 'Sup'], nerfedCats: [], favor: ['jgl_macro', 'sup_engage', 'adc_hyper'], disfavor: [] }
   },
   item_forecast: {
-    id: 'item_forecast', icon: '🏪', short: 'Chợ Đen Đồ', name: 'Chợ Đen Trang Bị',
-    desc: 'Mỗi ván lộ 2 trang bị Siêu Thăng Hoa (-300G, 2x lực) & 2 trang bị Bị Thuế (+600G, -1.0 lực) ngay trong Cấm/Chọn!',
+    id: 'item_forecast', icon: '🏪', short: 'Mùa 11: Thần Thoại', name: 'Mùa 11 (2021): Kỷ Nguyên Trang Bị Thần Thoại',
+    desc: 'Đại cải tổ Cửa Hàng 2021: hồi sinh Cung Phong Linh & Trái Tim Khổng Thần; mỗi ván lộ 2 trang bị Thăng Hoa (-300G, 2x lực thật trong trận) & 2 trang bị Bị Thuế (+500G, -1.0 lực)!',
     forecastDraft: true,
-    turret: { hpMult: 1.0, t1HpMult: 1.0, t2PlusHpMult: 1.0, midHpMult: 1.0, plateEndMin: 14.0, plateT1: 0.30, plateT2Plus: 0.12, towerGold: 650, firstTowerGold: 950, inhibGold: 500, dpsMult: 1.0, defMultBase: 0.18 },
+    turret: { hpMult: 1.0, t1HpMult: 1.0, t2PlusHpMult: 1.0, midHpMult: 1.0, plateEndMin: 14.0, plateT1: 0.30, plateT2Plus: 0.12, plateGoldMult: 1.0, towerGold: 650, firstTowerGold: 950, inhibGold: 500, dpsMult: 1.0, defMultBase: 0.18 },
     dragon: { spawnAt: 300, respawnAt: 300, soulStacks: 4, gold: 650, powPerStack: 1.25, soulPow: 5.0, elderPow: 9.0, elderDurSec: 150, elderGold: 1250, traitActive: false, apExtraPerStack: 0 },
     voidObj: { grubsSpawnAt: 360, grubsGold: 750, grubsTowerMult: 1.25, heraldSpawnAt: 840, heraldGold: 600, heraldDmg: 1850, baronSpawnAt: 1200, baronRespawnAt: 360, baronDurSec: 180, baronGold: 1500, baronPow: 6.0, baronApPow: 6.0, baronPushMult: 1.65 },
     combat: { killGold: 300, fbGold: 400, shutdownCap: 700, comebackThreshold: 3500, skirmishRateMult: 1.0, visionCap: 3.0, scuttleShrineBotWeight: 1.5, scuttleShrineWeight: 1.5, bloomWeight: 1.0 },
     lane: { goldMult: 1.0, xpMult: 1.0, botGoldMult: 1.0, midXpMult: 1.0, splitSpeedMult: 1.0, splitGoldMult: 1.0, freezeDenyMult: 0.76, flexPenaltyMult: 1.0, botMageBonus: 0 },
     cards: { swapCost: 30, swapUnlockMin: 4.0, gankCost: 25, diveCost: 35, tpGankCost: 35 },
-    items: { forcedVault: [], discountIds: [], discountAmt: 0 },
+    items: { forcedVault: ['galeforce', 'heartsteel'], discountIds: [], discountAmt: 0 },
     meta: { buffedCats: [], nerfedCats: [], favor: ['mid_control', 'adc_hyper', 'top_bruiser'], disfavor: [] }
   },
-  eclipse_fog: {
-    id: 'eclipse_fog', icon: '🌑', short: 'Đêm Mù', name: 'Đêm Mù & Vùng Tối',
-    desc: 'Mỗi ván lộ 1 Vùng Sương Mù Dày; trần Mắt Xanh giảm còn 2/người; tướng Soi Tầm Nhìn/Đảo Cánh & Miếu Cua/Hoa Soi Sáng cực giá trị!',
-    forecastDraft: true,
-    turret: { hpMult: 1.0, t1HpMult: 1.0, t2PlusHpMult: 1.0, midHpMult: 1.0, plateEndMin: 14.0, plateT1: 0.30, plateT2Plus: 0.12, towerGold: 650, firstTowerGold: 950, inhibGold: 500, dpsMult: 1.0, defMultBase: 0.18 },
-    dragon: { spawnAt: 300, respawnAt: 300, soulStacks: 4, gold: 650, powPerStack: 1.25, soulPow: 5.0, elderPow: 9.0, elderDurSec: 150, elderGold: 1250, traitActive: false, apExtraPerStack: 0 },
-    voidObj: { grubsSpawnAt: 360, grubsGold: 750, grubsTowerMult: 1.25, heraldSpawnAt: 840, heraldGold: 600, heraldDmg: 1850, baronSpawnAt: 1200, baronRespawnAt: 360, baronDurSec: 180, baronGold: 1500, baronPow: 6.0, baronApPow: 6.0, baronPushMult: 1.65 },
-    combat: { killGold: 300, fbGold: 400, shutdownCap: 700, comebackThreshold: 3500, skirmishRateMult: 1.05, visionCap: 3.6, scuttleShrineBotWeight: 2.3, scuttleShrineWeight: 2.3, bloomWeight: 1.45 },
-    lane: { goldMult: 1.0, xpMult: 1.0, botGoldMult: 1.0, midXpMult: 1.0, splitSpeedMult: 1.0, splitGoldMult: 1.0, freezeDenyMult: 0.76, flexPenaltyMult: 1.0, botMageBonus: 0 },
-    cards: { swapCost: 30, swapUnlockMin: 4.0, gankCost: 25, diveCost: 35, tpGankCost: 35 },
-    items: { forcedVault: [], discountIds: [], discountAmt: 0 },
-    meta: { buffedCats: ['Assassin', 'Sup'], nerfedCats: [], favor: ['mid_roam', 'jgl_macro', 'sup_engage', 'adc_util'], disfavor: [] }
+  hyper_late: {
+    id: 'hyper_late', icon: '🛡️', short: 'Mùa 12: Chống Chịu', name: 'Mùa 12 (2022): Bản Cập Nhật Chống Chịu 12.10',
+    desc: 'Bản vá 12.10 tăng mạnh độ cứng cáp: trụ bền hơn (1.16x T1), giáp tới 15:30, tiền hạ gục giảm (250G), farm +12% vàng/+8% XP; đồ cuối giảm 150G; Baron (+7.5) & Rồng Ngàn Tuổi (+10.5) định đoạt!',
+    turret: { hpMult: 1.14, t1HpMult: 1.16, t2PlusHpMult: 1.12, midHpMult: 1.0, plateEndMin: 15.5, plateT1: 0.25, plateT2Plus: 0.12, plateGoldMult: 1.0, towerGold: 650, firstTowerGold: 950, inhibGold: 500, dpsMult: 1.0, defMultBase: 0.14 },
+    dragon: { spawnAt: 330, respawnAt: 330, soulStacks: 4, gold: 650, powPerStack: 1.25, soulPow: 5.5, elderPow: 10.5, elderDurSec: 165, elderGold: 1600, traitActive: false, apExtraPerStack: 0 },
+    voidObj: { grubsSpawnAt: 360, grubsGold: 750, grubsTowerMult: 1.12, heraldSpawnAt: 900, heraldGold: 600, heraldDmg: 1500, baronSpawnAt: 1320, baronRespawnAt: 360, baronDurSec: 180, baronGold: 1500, baronPow: 7.5, baronApPow: 7.5, baronPushMult: 1.80 },
+    combat: { killGold: 250, fbGold: 340, shutdownCap: 700, comebackThreshold: 2600, skirmishRateMult: 0.94, visionCap: 3.0, scuttleShrineBotWeight: 1.5, scuttleShrineWeight: 1.5, bloomWeight: 1.0 },
+    lane: { goldMult: 1.12, xpMult: 1.08, botGoldMult: 1.0, midXpMult: 1.0, splitSpeedMult: 1.0, splitGoldMult: 1.0, freezeDenyMult: 0.76, flexPenaltyMult: 1.0, botMageBonus: 0 },
+    cards: { swapCost: 30, swapUnlockMin: 4.0, gankCost: 26, diveCost: 38, tpGankCost: 35 },
+    items: { forcedVault: ['heartsteel', 'galeforce'], discountIds: ['infinity_edge', 'rabadon', 'jaksho'], discountAmt: 150 },
+    meta: { buffedCats: ['Tank', 'ADC'], nerfedCats: ['Assassin'], favor: ['adc_hyper', 'sup_enchanter', 'top_tank'], disfavor: ['mid_assassin'] }
   },
   spell_storm: {
-    id: 'spell_storm', icon: '⚡', short: 'Bão Phép', name: 'Bão Phép Bổ Trợ',
-    desc: 'Mỗi ván lộ 1 hiệu ứng Bão Phép toàn cầu (Tốc Biến 450s / Siêu TP 130s / Thanh Tẩy-Kiệt Sức -40% CD / Thiêu Đốt 115s)!',
+    id: 'spell_storm', icon: '⚡', short: 'Mùa 13: Bão Phép', name: 'Mùa 13 (2023): Dịch Chuyển Phóng Thích & Bão Phép',
+    desc: 'Kỷ nguyên biến động Phép Bổ Trợ: mỗi ván lộ 1 hiệu ứng Bão Phép toàn cầu (Tốc Biến 450s / Siêu TP 130s / Thanh Tẩy-Kiệt Sức -40% CD / Thiêu Đốt 115s +80G Solo Kill)!',
     forecastDraft: true,
-    turret: { hpMult: 1.0, t1HpMult: 1.0, t2PlusHpMult: 1.0, midHpMult: 1.0, plateEndMin: 14.0, plateT1: 0.30, plateT2Plus: 0.12, towerGold: 650, firstTowerGold: 950, inhibGold: 500, dpsMult: 1.0, defMultBase: 0.18 },
+    turret: { hpMult: 1.0, t1HpMult: 1.0, t2PlusHpMult: 1.0, midHpMult: 1.0, plateEndMin: 14.0, plateT1: 0.30, plateT2Plus: 0.12, plateGoldMult: 1.0, towerGold: 650, firstTowerGold: 950, inhibGold: 500, dpsMult: 1.0, defMultBase: 0.18 },
     dragon: { spawnAt: 300, respawnAt: 300, soulStacks: 4, gold: 650, powPerStack: 1.25, soulPow: 5.0, elderPow: 9.0, elderDurSec: 150, elderGold: 1250, traitActive: false, apExtraPerStack: 0 },
     voidObj: { grubsSpawnAt: 360, grubsGold: 750, grubsTowerMult: 1.25, heraldSpawnAt: 840, heraldGold: 600, heraldDmg: 1850, baronSpawnAt: 1200, baronRespawnAt: 360, baronDurSec: 180, baronGold: 1500, baronPow: 6.0, baronApPow: 6.0, baronPushMult: 1.65 },
     combat: { killGold: 300, fbGold: 400, shutdownCap: 700, comebackThreshold: 3500, skirmishRateMult: 1.05, visionCap: 3.0, scuttleShrineBotWeight: 1.5, scuttleShrineWeight: 1.5, bloomWeight: 1.0 },
@@ -3995,11 +3995,23 @@ const SEASON_ERAS = {
     items: { forcedVault: [], discountIds: [], discountAmt: 0 },
     meta: { buffedCats: [], nerfedCats: [], favor: ['top_split', 'mid_assassin', 'sup_engage'], disfavor: [] }
   },
+  void_s14: {
+    id: 'void_s14', icon: '👾', short: 'Mùa 14: Hư Không', name: 'Mùa 14 (2024): Hư Không Trỗi Dậy (Sâu & Địa Hình)',
+    desc: 'Đại tu địa hình & Sâu Hư Không 2024: Sâu ra sớm 05:00 (1050G, phá trụ 1.52x), Baron cực mạnh (+7.0 lực, 1.80x đẩy); đường rộng khó gank đầu trận (Gank 30⚡), giằng co Cánh Trên vs Rồng!',
+    turret: { hpMult: 1.0, t1HpMult: 1.05, t2PlusHpMult: 1.0, midHpMult: 1.0, plateEndMin: 14.0, plateT1: 0.28, plateT2Plus: 0.12, plateGoldMult: 1.0, towerGold: 700, firstTowerGold: 1000, inhibGold: 550, dpsMult: 1.04, defMultBase: 0.18 },
+    dragon: { spawnAt: 330, respawnAt: 300, soulStacks: 4, gold: 650, powPerStack: 1.20, soulPow: 5.0, elderPow: 9.0, elderDurSec: 150, elderGold: 1250, traitActive: false, apExtraPerStack: 0 },
+    voidObj: { grubsSpawnAt: 300, grubsGold: 1050, grubsTowerMult: 1.52, heraldSpawnAt: 840, heraldGold: 700, heraldDmg: 2150, baronSpawnAt: 1200, baronRespawnAt: 360, baronDurSec: 180, baronGold: 1650, baronPow: 7.0, baronApPow: 7.0, baronPushMult: 1.80 },
+    combat: { killGold: 300, fbGold: 400, shutdownCap: 700, comebackThreshold: 3500, skirmishRateMult: 1.04, visionCap: 3.2, scuttleShrineBotWeight: 1.5, scuttleShrineWeight: 2.1, bloomWeight: 1.0 },
+    lane: { goldMult: 1.0, xpMult: 1.0, botGoldMult: 1.0, midXpMult: 1.0, splitSpeedMult: 1.12, splitGoldMult: 1.10, freezeDenyMult: 0.76, flexPenaltyMult: 1.0, botMageBonus: 0 },
+    cards: { swapCost: 26, swapUnlockMin: 3.5, gankCost: 30, diveCost: 35, tpGankCost: 32 },
+    items: { forcedVault: [], discountIds: [], discountAmt: 0 },
+    meta: { buffedCats: ['Bruiser'], nerfedCats: [], favor: ['top_bruiser', 'top_split', 'jgl_carry', 'mid_control'], disfavor: [] }
+  },
   feats_race: {
-    id: 'feats_race', icon: '🏅', short: 'Kỳ Công Đầu Trận', name: 'Kỳ Công Đầu Trận',
-    desc: 'Mỗi ván lộ 3 cột mốc Kỳ Công & 1 Bùa Vĩnh Viễn — đội chạm 2/3 cột mốc trước khóa luôn bùa lợi đến hết trận!',
+    id: 'feats_race', icon: '🏅', short: 'Mùa 15: Noxus', name: 'Mùa 15 (2025): Noxus — Kỳ Công & Hoa Huyết',
+    desc: 'Chào Mừng Tới Noxus 2025: đua 2/3 Kỳ Công mở khóa Giày Bậc 3 vĩnh viễn (cân bằng 3 nhánh); cộng thêm tích lũy Hoa Huyết từ giao tranh tăng XP & sức mạnh thích ứng cho cả 2 đội!',
     forecastDraft: true,
-    turret: { hpMult: 1.0, t1HpMult: 1.0, t2PlusHpMult: 1.0, midHpMult: 1.0, plateEndMin: 14.0, plateT1: 0.30, plateT2Plus: 0.12, towerGold: 650, firstTowerGold: 950, inhibGold: 500, dpsMult: 1.0, defMultBase: 0.18 },
+    turret: { hpMult: 1.0, t1HpMult: 1.0, t2PlusHpMult: 1.0, midHpMult: 1.0, plateEndMin: 14.0, plateT1: 0.30, plateT2Plus: 0.12, plateGoldMult: 1.0, towerGold: 650, firstTowerGold: 950, inhibGold: 500, dpsMult: 1.0, defMultBase: 0.18 },
     dragon: { spawnAt: 300, respawnAt: 300, soulStacks: 4, gold: 650, powPerStack: 1.25, soulPow: 5.0, elderPow: 9.0, elderDurSec: 150, elderGold: 1250, traitActive: false, apExtraPerStack: 0 },
     voidObj: { grubsSpawnAt: 360, grubsGold: 750, grubsTowerMult: 1.25, heraldSpawnAt: 840, heraldGold: 600, heraldDmg: 1850, baronSpawnAt: 1200, baronRespawnAt: 360, baronDurSec: 180, baronGold: 1500, baronPow: 6.0, baronApPow: 6.0, baronPushMult: 1.65 },
     combat: { killGold: 300, fbGold: 400, shutdownCap: 700, comebackThreshold: 3500, skirmishRateMult: 1.08, visionCap: 3.0, scuttleShrineBotWeight: 1.8, scuttleShrineWeight: 1.8, bloomWeight: 1.0 },
@@ -4008,11 +4020,24 @@ const SEASON_ERAS = {
     items: { forcedVault: [], discountIds: [], discountAmt: 0 },
     meta: { buffedCats: [], nerfedCats: [], favor: ['adc_lane', 'jgl_carry', 'mid_roam', 'sup_engage'], disfavor: [] }
   },
-  pressure_cooker: {
-    id: 'pressure_cooker', icon: '🔥', short: 'Chảo Lửa Tâm Lý', name: 'Chảo Lửa Tâm Lý',
-    desc: 'Mỗi ván lộ 1 Khí Chất Sân Đấu (Điên Rồ / Áp Lực Chung Kết / Phục Hận Cửa Dưới) ảnh hưởng trực tiếp tới Tilt, Clutch & HLV Tâm Lý!',
+  eclipse_fog: {
+    id: 'eclipse_fog', icon: '🌑', short: 'Sương Mù Hóa Kỹ', name: 'Đặc Biệt: Sương Mù Hóa Kỹ (Tiền Mùa 12)',
+    desc: 'Lấy cảm hứng Vùng Sương Mù cũ Tiền Mùa 12: mỗi ván lộ 1 Vùng Sương Mù Dày (đối xứng 2 phe), trần Mắt Xanh giảm còn 2/người; Hoa Soi Sáng (1.45x) & Miếu Cua cực giá trị!',
     forecastDraft: true,
-    turret: { hpMult: 1.0, t1HpMult: 1.0, t2PlusHpMult: 1.0, midHpMult: 1.0, plateEndMin: 14.0, plateT1: 0.30, plateT2Plus: 0.12, towerGold: 650, firstTowerGold: 950, inhibGold: 500, dpsMult: 1.0, defMultBase: 0.18 },
+    turret: { hpMult: 1.0, t1HpMult: 1.0, t2PlusHpMult: 1.0, midHpMult: 1.0, plateEndMin: 14.0, plateT1: 0.30, plateT2Plus: 0.12, plateGoldMult: 1.0, towerGold: 650, firstTowerGold: 950, inhibGold: 500, dpsMult: 1.0, defMultBase: 0.18 },
+    dragon: { spawnAt: 300, respawnAt: 300, soulStacks: 4, gold: 650, powPerStack: 1.25, soulPow: 5.0, elderPow: 9.0, elderDurSec: 150, elderGold: 1250, traitActive: false, apExtraPerStack: 0 },
+    voidObj: { grubsSpawnAt: 360, grubsGold: 750, grubsTowerMult: 1.25, heraldSpawnAt: 840, heraldGold: 600, heraldDmg: 1850, baronSpawnAt: 1200, baronRespawnAt: 360, baronDurSec: 180, baronGold: 1500, baronPow: 6.0, baronApPow: 6.0, baronPushMult: 1.65 },
+    combat: { killGold: 300, fbGold: 400, shutdownCap: 700, comebackThreshold: 3500, skirmishRateMult: 1.05, visionCap: 3.6, scuttleShrineBotWeight: 2.3, scuttleShrineWeight: 2.3, bloomWeight: 1.45 },
+    lane: { goldMult: 1.0, xpMult: 1.0, botGoldMult: 1.0, midXpMult: 1.0, splitSpeedMult: 1.0, splitGoldMult: 1.0, freezeDenyMult: 0.76, flexPenaltyMult: 1.0, botMageBonus: 0 },
+    cards: { swapCost: 30, swapUnlockMin: 4.0, gankCost: 25, diveCost: 35, tpGankCost: 35 },
+    items: { forcedVault: [], discountIds: [], discountAmt: 0 },
+    meta: { buffedCats: ['Assassin', 'Sup'], nerfedCats: [], favor: ['mid_roam', 'jgl_macro', 'sup_engage', 'adc_util'], disfavor: [] }
+  },
+  pressure_cooker: {
+    id: 'pressure_cooker', icon: '🔥', short: 'Chảo Lửa CKTG', name: 'Đặc Biệt: Chảo Lửa Chung Kết',
+    desc: 'Áp lực sân khấu lớn CKTG: mỗi ván lộ 1 Khí Chất Sân Đấu (Điên Rồ / Áp Lực Chung Kết / Phục Hận Cửa Dưới) tác động mạnh tới Tilt, Clutch, bản lĩnh lật kèo & HLV Tâm Lý!',
+    forecastDraft: true,
+    turret: { hpMult: 1.0, t1HpMult: 1.0, t2PlusHpMult: 1.0, midHpMult: 1.0, plateEndMin: 14.0, plateT1: 0.30, plateT2Plus: 0.12, plateGoldMult: 1.0, towerGold: 650, firstTowerGold: 950, inhibGold: 500, dpsMult: 1.0, defMultBase: 0.18 },
     dragon: { spawnAt: 300, respawnAt: 300, soulStacks: 4, gold: 650, powPerStack: 1.25, soulPow: 5.0, elderPow: 9.0, elderDurSec: 150, elderGold: 1250, traitActive: false, apExtraPerStack: 0 },
     voidObj: { grubsSpawnAt: 360, grubsGold: 750, grubsTowerMult: 1.25, heraldSpawnAt: 840, heraldGold: 600, heraldDmg: 1850, baronSpawnAt: 1200, baronRespawnAt: 360, baronDurSec: 180, baronGold: 1500, baronPow: 6.0, baronApPow: 6.0, baronPushMult: 1.65 },
     combat: { killGold: 300, fbGold: 400, shutdownCap: 750, comebackThreshold: 2800, skirmishRateMult: 1.05, visionCap: 3.0, scuttleShrineBotWeight: 1.5, scuttleShrineWeight: 1.5, bloomWeight: 1.0 },
@@ -4022,10 +4047,10 @@ const SEASON_ERAS = {
     meta: { buffedCats: [], nerfedCats: [], favor: ['mid_control', 'jgl_macro', 'sup_enchanter'], disfavor: [] }
   },
   spotlight_roster: {
-    id: 'spotlight_roster', icon: '🌟', short: 'Tâm Điểm & Dự Bị', name: 'Tâm Điểm Vị Trí & Xoay Dự Bị',
-    desc: 'Mỗi ván lộ 1-2 Đường Tâm Điểm (+10% Vàng/XP, +2.0 lực); tung dự bị từ Ván 2+ BO3/BO5 nhận buff "Lính Mới Bất Ngờ" (+2.0 lực, xóa run tay)!',
+    id: 'spotlight_roster', icon: '🌟', short: 'Đội Hình 7 Người', name: 'Đặc Biệt: Đội Hình 7 Người Huyền Thoại',
+    desc: 'Cảm hứng thời SKT Faker–Easyhoon / Bengi–Blank: mỗi ván lộ 1–2 Đường Tâm Điểm (+10% Vàng/XP & khuếch đại chênh lệch kỹ năng); tung dự bị từ Ván 2+ nhận buff "Lính Mới Bất Ngờ" đối xứng 2 đội!',
     forecastDraft: true,
-    turret: { hpMult: 1.0, t1HpMult: 1.0, t2PlusHpMult: 1.0, midHpMult: 1.0, plateEndMin: 14.0, plateT1: 0.30, plateT2Plus: 0.12, towerGold: 650, firstTowerGold: 950, inhibGold: 500, dpsMult: 1.0, defMultBase: 0.18 },
+    turret: { hpMult: 1.0, t1HpMult: 1.0, t2PlusHpMult: 1.0, midHpMult: 1.0, plateEndMin: 14.0, plateT1: 0.30, plateT2Plus: 0.12, plateGoldMult: 1.0, towerGold: 650, firstTowerGold: 950, inhibGold: 500, dpsMult: 1.0, defMultBase: 0.18 },
     dragon: { spawnAt: 300, respawnAt: 300, soulStacks: 4, gold: 650, powPerStack: 1.25, soulPow: 5.0, elderPow: 9.0, elderDurSec: 150, elderGold: 1250, traitActive: false, apExtraPerStack: 0 },
     voidObj: { grubsSpawnAt: 360, grubsGold: 750, grubsTowerMult: 1.25, heraldSpawnAt: 840, heraldGold: 600, heraldDmg: 1850, baronSpawnAt: 1200, baronRespawnAt: 360, baronDurSec: 180, baronGold: 1500, baronPow: 6.0, baronApPow: 6.0, baronPushMult: 1.65 },
     combat: { killGold: 300, fbGold: 400, shutdownCap: 700, comebackThreshold: 3500, skirmishRateMult: 1.0, visionCap: 3.0, scuttleShrineBotWeight: 1.5, scuttleShrineWeight: 1.5, bloomWeight: 1.0 },
@@ -4036,14 +4061,23 @@ const SEASON_ERAS = {
   }
 };
 
+function normalizeEraId(eraId) {
+  if (!eraId) return 'standard_2026';
+  const mapped = SEASON_ERA_ALIASES[eraId] || eraId;
+  return SEASON_ERAS[mapped] ? mapped : 'standard_2026';
+}
+
 function getActiveMatchEraId() {
   if (typeof G === 'undefined' || !G) return 'standard_2026';
-  if ((G.week || 1) >= 45 && G.nextSeasonEra && SEASON_ERAS[G.nextSeasonEra]) return G.nextSeasonEra;
-  return (G.seasonEra && SEASON_ERAS[G.seasonEra]) ? G.seasonEra : 'standard_2026';
+  if ((G.week || 1) >= 45 && G.nextSeasonEra) {
+    const nextId = normalizeEraId(G.nextSeasonEra);
+    if (SEASON_ERAS[nextId]) return nextId;
+  }
+  return normalizeEraId(G.seasonEra);
 }
 
 function getSeasonRules(eraId = (typeof G !== 'undefined' && G ? G.seasonEra : 'standard_2026') || 'standard_2026') {
-  return SEASON_ERAS[eraId] || SEASON_ERAS.standard_2026;
+  return SEASON_ERAS[normalizeEraId(eraId)] || SEASON_ERAS.standard_2026;
 }
 
 function getCurrentSeasonEra() {
@@ -4052,8 +4086,9 @@ function getCurrentSeasonEra() {
 
 function pickRandomNextSeasonEra(currentEra = 'standard_2026', history = [], targetSeason = ((typeof G !== 'undefined' && G ? G.season : 2026) + 1)) {
   if (targetSeason <= 2026) return 'standard_2026';
-  const recent2 = Array.isArray(history) ? history.slice(-2) : [];
-  const candidates = Object.keys(SEASON_ERAS).filter(id => id !== currentEra);
+  const curNorm = normalizeEraId(currentEra);
+  const recent2 = Array.isArray(history) ? history.slice(-2).map(normalizeEraId) : [];
+  const candidates = Object.keys(SEASON_ERAS).filter(id => id !== curNorm);
   const weighted = candidates.map(id => {
     let w = 1.0;
     if (id === 'standard_2026') {
@@ -4064,7 +4099,7 @@ function pickRandomNextSeasonEra(currentEra = 'standard_2026', history = [], tar
     return { id, w };
   }).filter(x => x.w > 0);
   const totalW = weighted.reduce((s, x) => s + x.w, 0);
-  if (totalW <= 0) return candidates[0] || 'drake_soul';
+  if (totalW <= 0) return candidates[0] || 'dragon_forecast';
   let roll = Math.random() * totalW;
   for (const item of weighted) {
     roll -= item.w;
@@ -4082,17 +4117,19 @@ function isCoachEraFit(c, era = getSeasonRules(getActiveMatchEraId())) {
   if (!c || !era) return false;
   const pt = c.philType || (typeof classifyCoachPhilType === 'function' ? classifyCoachPhilType(c.phil, c.role) : '');
   const map = {
-    drake_soul: ['late_scale', 'macro_control', 'draft_genius'],
-    siege_split: ['aggro_early', 'macro_control'],
     bloodbath_early: ['aggro_early', 'mech_micro'],
     tactical_laneswap: ['macro_control', 'draft_genius'],
-    hyper_late: ['late_scale', 'mental_clutch'],
+    siege_split: ['aggro_early', 'macro_control'],
+    ardent_s7: ['late_scale', 'mental_clutch', 'draft_genius'],
     arcane_flex: ['draft_genius', 'meta_draft'],
+    plating_s9: ['aggro_early', 'mech_micro', 'macro_control'],
     dragon_forecast: ['draft_genius', 'meta_draft', 'macro_control'],
     item_forecast: ['meta_draft', 'draft_genius'],
-    eclipse_fog: ['macro_control', 'aggro_early'],
+    hyper_late: ['late_scale', 'mental_clutch'],
     spell_storm: ['aggro_early', 'mech_micro', 'draft_genius'],
+    void_s14: ['macro_control', 'aggro_early'],
     feats_race: ['aggro_early', 'macro_control'],
+    eclipse_fog: ['macro_control', 'aggro_early'],
     pressure_cooker: ['mental_clutch'],
     spotlight_roster: ['youth_dev', 'mental_clutch', 'draft_genius']
   };
@@ -4100,10 +4137,12 @@ function isCoachEraFit(c, era = getSeasonRules(getActiveMatchEraId())) {
 }
 
 window.debugSetEra = function(eraId) {
-  if (!SEASON_ERAS[eraId]) {
-    console.warn('[SEASON_ERAS] Invalid eraId. Available:', Object.keys(SEASON_ERAS));
+  const mappedId = (typeof SEASON_ERA_ALIASES !== 'undefined' && SEASON_ERA_ALIASES[eraId]) ? SEASON_ERA_ALIASES[eraId] : eraId;
+  if (!SEASON_ERAS[mappedId]) {
+    console.warn('[SEASON_ERAS] Invalid eraId. Available:', Object.keys(SEASON_ERAS), 'Aliases:', typeof SEASON_ERA_ALIASES !== 'undefined' ? SEASON_ERA_ALIASES : {});
     return null;
   }
+  eraId = mappedId;
   if (typeof G !== 'undefined' && G) {
     if ((G.week || 1) >= 45) G.nextSeasonEra = eraId;
     else G.seasonEra = eraId;
@@ -5153,10 +5192,17 @@ function getWeekPatchInfo(week, season = (G ? G.season : 2026)) {
   };
 }
 
+function getItemForecastOverride(itId) {
+  const mod = (typeof M !== 'undefined' && (M?.live?.eraMod?.kind === 'item_forecast' ? M.live.eraMod : (M?.draft?.eraModifier?.kind === 'item_forecast' ? M.draft.eraModifier : null))) || null;
+  if (!mod) return null;
+  if (mod.itemOverrides?.[itId]) return mod.itemOverrides[itId];
+  if (Array.isArray(mod.ascended) && mod.ascended.includes(itId)) return { kind: 'ascended', costDelta: -300 };
+  if (Array.isArray(mod.taxed) && mod.taxed.includes(itId)) return { kind: 'taxed', costDelta: 500 };
+  return null;
+}
+
 function getItemPatchPowerDelta(itId, patch = G?.patch) {
-  const ov = (typeof M !== 'undefined' && M?.draft?.eraModifier?.kind === 'item_forecast')
-    ? M.draft.eraModifier.itemOverrides?.[itId]
-    : null;
+  const ov = getItemForecastOverride(itId);
   const st = patch?.itemStates?.[itId];
   let base = 0;
   if (st) {
@@ -5174,11 +5220,10 @@ function getItemPatchPowerDelta(itId, patch = G?.patch) {
 }
 
 function getEffectiveItemCost(itId, patch = G?.patch) {
+  const safePatch = (patch && typeof patch === 'object') ? patch : G?.patch;
   const baseObj = BASE_ITEMS.find(x => x.id === itId);
-  let cost = patch?.itemStates?.[itId]?.cost ?? baseObj?.cost ?? 3000;
-  const ov = (typeof M !== 'undefined' && M?.draft?.eraModifier?.kind === 'item_forecast')
-    ? M.draft.eraModifier.itemOverrides?.[itId]
-    : null;
+  let cost = safePatch?.itemStates?.[itId]?.cost ?? baseObj?.cost ?? 3000;
+  const ov = getItemForecastOverride(itId);
   if (ov?.costDelta) cost = Math.max(500, cost + ov.costDelta);
   return cost;
 }
@@ -5434,6 +5479,9 @@ function initNewGame(teamId) {
 
   G = {
     season: 2026,
+    seasonEra: 'standard_2026',
+    nextSeasonEra: null,
+    seasonEraHistory: ['standard_2026'],
     week: 1, // 1..47
     weekSubMatch: 0, // 0 or 1 during Super Weeks (10-team 9-round splits)
     phase: 'SPLIT1', // SPLIT1, FIRST_STAND, SPLIT2, MSI, SPLIT3, WORLDS, OFFSEASON
@@ -5572,9 +5620,10 @@ function saveGame(notify = false) {
 
 function ensureSaveIntegrity() {
   if (!G) return;
-  if (!G.seasonEra || !SEASON_ERAS[G.seasonEra]) G.seasonEra = 'standard_2026';
-  if (typeof G.nextSeasonEra === 'undefined' || (G.nextSeasonEra && !SEASON_ERAS[G.nextSeasonEra])) G.nextSeasonEra = null;
+  G.seasonEra = normalizeEraId(G.seasonEra);
+  G.nextSeasonEra = G.nextSeasonEra ? normalizeEraId(G.nextSeasonEra) : null;
   if (!Array.isArray(G.seasonEraHistory) || !G.seasonEraHistory.length) G.seasonEraHistory = [G.seasonEra];
+  else G.seasonEraHistory = G.seasonEraHistory.map(normalizeEraId);
   if (!G.weekResults) G.weekResults = {};
   if (!G.seasonAwards) G.seasonAwards = [];
   if (!G.splitMvps) G.splitMvps = [];
@@ -6724,6 +6773,9 @@ async function startCustomClubCareer(launchMatchNow = false) {
 
   G = {
     season: 2026,
+    seasonEra: 'standard_2026',
+    nextSeasonEra: null,
+    seasonEraHistory: ['standard_2026'],
     week: 1,
     weekSubMatch: 0,
     phase: 'PROMOTION',
@@ -10545,9 +10597,10 @@ function openPatchNotesModal(activeTab = 'champs') {
         <td style="padding:5px 8px;font-weight:${changed ? '800' : '500'};color:${changed ? '#FACC15' : '#CBD5E1'};">${changed ? '→ ' : ''}${after}</td>
       </tr>`;
     };
-    const histHtml = (G.seasonEraHistory || ['standard_2026']).map((eid, idx) => {
+    const eraHist = (Array.isArray(G.seasonEraHistory) && G.seasonEraHistory.length) ? G.seasonEraHistory : [G.seasonEra || 'standard_2026'];
+    const histHtml = eraHist.map((eid, idx) => {
       const eo = getSeasonRules(eid);
-      return `<span class="badge ${idx === (G.seasonEraHistory.length - 1) ? 'tier-S' : 'tier-B'}" style="font-size:10px;">Mùa ${2026 + idx}: ${eo.icon} ${eo.short}</span>`;
+      return `<span class="badge ${idx === (eraHist.length - 1) ? 'tier-S' : 'tier-B'}" style="font-size:10px;">Mùa ${2026 + idx}: ${eo.icon} ${eo.short}</span>`;
     }).join(' ');
     body = `
       <div class="panel-cyan mb-2">
@@ -10564,11 +10617,11 @@ function openPatchNotesModal(activeTab = 'champs') {
               <th style="padding:4px 8px;">${activeEra.short} (Sau)</th>
             </tr></thead>
             <tbody>
-              ${cmpRow('🏰 Trụ & Giáp', `HP ${baseEra.turret.t1HpMult}x • Giáp ${baseEra.turret.plateEndMin}p (${baseEra.turret.plateT1}) • ${baseEra.turret.towerGold}G (FT ${baseEra.turret.firstTowerGold}G)`, `HP T1 ${activeEra.turret.t1HpMult}x / T2+ ${activeEra.turret.t2PlusHpMult}x • Giáp ${activeEra.turret.plateEndMin}p (${activeEra.turret.plateT1}) • ${activeEra.turret.towerGold}G (FT ${activeEra.turret.firstTowerGold}G)`)}
+              ${cmpRow('🏰 Trụ & Giáp', `HP ${baseEra.turret.t1HpMult}x • Giáp ${baseEra.turret.plateEndMin}p (${baseEra.turret.plateT1}) • ${baseEra.turret.towerGold}G (FT ${baseEra.turret.firstTowerGold}G)`, `HP T1 ${activeEra.turret.t1HpMult}x / T2+ ${activeEra.turret.t2PlusHpMult}x${activeEra.turret.midHpMult !== 1 ? ` / Mid ${activeEra.turret.midHpMult}x` : ''} • Giáp ${activeEra.turret.plateEndMin}p (${activeEra.turret.plateT1}${activeEra.turret.plateGoldMult > 1 ? `, Vàng giáp ${activeEra.turret.plateGoldMult}x` : ''}) • ${activeEra.turret.towerGold}G (FT ${activeEra.turret.firstTowerGold}G)`)}
               ${cmpRow('🐉 Rồng', `Ra ${fmtSec(baseEra.dragon.spawnAt)} / Hồi ${fmtSec(baseEra.dragon.respawnAt)} • ${baseEra.dragon.soulStacks} stack • ${baseEra.dragon.powPerStack}/st • Soul +${baseEra.dragon.soulPow}`, `Ra ${fmtSec(activeEra.dragon.spawnAt)} / Hồi ${fmtSec(activeEra.dragon.respawnAt)} • ${activeEra.dragon.soulStacks} stack • ${activeEra.dragon.powPerStack}/st • Soul +${activeEra.dragon.soulPow}${activeEra.dragon.traitActive ? ' • Nội tại 6 Rồng BẬT' : ''}`)}
-              ${cmpRow('👾 Sâu / Sứ Giả / Baron', `Sâu ${baseEra.voidObj.grubsTowerMult}x • SG ${fmtSec(baseEra.voidObj.heraldSpawnAt)} (${baseEra.voidObj.heraldDmg} ST) • Baron ${fmtSec(baseEra.voidObj.baronSpawnAt)} (+${baseEra.voidObj.baronPow})`, `Sâu ${activeEra.voidObj.grubsTowerMult}x • SG ${fmtSec(activeEra.voidObj.heraldSpawnAt)} (${activeEra.voidObj.heraldDmg} ST) • Baron ${fmtSec(activeEra.voidObj.baronSpawnAt)} (+${activeEra.voidObj.baronPow})`)}
+              ${cmpRow('👾 Sâu / Sứ Giả / Baron', `Sâu ${baseEra.voidObj.grubsTowerMult}x • SG ${fmtSec(baseEra.voidObj.heraldSpawnAt)} (${baseEra.voidObj.heraldDmg} ST) • Baron ${fmtSec(baseEra.voidObj.baronSpawnAt)} (+${baseEra.voidObj.baronPow})`, `Sâu ${fmtSec(activeEra.voidObj.grubsSpawnAt)} (${activeEra.voidObj.grubsTowerMult}x, ${activeEra.voidObj.grubsGold}G) • SG ${fmtSec(activeEra.voidObj.heraldSpawnAt)} (${activeEra.voidObj.heraldDmg} ST) • Baron ${fmtSec(activeEra.voidObj.baronSpawnAt)} (+${activeEra.voidObj.baronPow})`)}
               ${cmpRow('⚔️ Đi đường & Thẻ', `Kill ${baseEra.combat.killGold}G (FB ${baseEra.combat.fbGold}G) • Đổi Đường ${baseEra.cards.swapCost}⚡ (${baseEra.cards.swapUnlockMin}p)`, `Kill ${activeEra.combat.killGold}G (FB ${activeEra.combat.fbGold}G) • Đổi Đường ${activeEra.cards.swapCost}⚡ (${activeEra.cards.swapUnlockMin}p) • Gank ${activeEra.cards.gankCost}⚡ • Dive ${activeEra.cards.diveCost}⚡`)}
-              ${cmpRow('🛡️ Trang bị & Meta', 'Cân bằng tiêu chuẩn', `${activeEra.items.forcedVault.length ? `Vault: ${activeEra.items.forcedVault.join(', ')} • ` : ''}${activeEra.meta.favor.length ? `Ưu tiên: ${activeEra.meta.favor.join(', ')}` : 'Mọi lối chơi cân bằng'}`)}
+              ${cmpRow('🛡️ Trang bị & Meta', 'Cân bằng tiêu chuẩn', `${activeEra.items.forcedVault.length ? `Kho cổ: ${activeEra.items.forcedVault.join(', ')} • ` : ''}${activeEra.items.discountIds.length ? `Giảm -${activeEra.items.discountAmt}G: ${activeEra.items.discountIds.join(', ')} • ` : ''}${activeEra.meta.favor.length ? `Ưu tiên: ${activeEra.meta.favor.join(', ')}` : 'Mọi lối chơi cân bằng'}`)}
             </tbody>
           </table>
         </div>
@@ -15778,7 +15831,7 @@ function generateDraftEraModifier(eraId) {
     return { kind: 'dragon_forecast', dragonPlan: plan };
   }
   if (id === 'item_forecast') {
-    const corePool = BASE_ITEMS.filter(it => !['boots', 'consumable'].includes(it.cat) && it.cost >= 2400);
+    const corePool = BASE_ITEMS.filter(it => !['boots', 'consumable'].includes(it.cat) && it.cost >= 2400 && (!it.vault || G?.patch?.activeVaultIds?.includes(it.id)));
     const shuffled = [...corePool].sort(() => Math.random() - 0.5);
     const ascended = shuffled.slice(0, 2).map(it => it.id);
     const taxed = [];
@@ -15788,7 +15841,10 @@ function generateDraftEraModifier(eraId) {
       if (it.id === 'dominik' && taxed.includes('void_staff')) continue;
       taxed.push(it.id);
     }
-    return { kind: 'item_forecast', ascended, taxed };
+    const itemOverrides = {};
+    ascended.forEach(iid => { itemOverrides[iid] = { kind: 'ascended', costDelta: -300 }; });
+    taxed.forEach(iid => { itemOverrides[iid] = { kind: 'taxed', costDelta: 500 }; });
+    return { kind: 'item_forecast', ascended, taxed, itemOverrides };
   }
   if (id === 'eclipse_fog') {
     const zones = [
@@ -15816,17 +15872,17 @@ function generateDraftEraModifier(eraId) {
       { id: 'twoScuttles', name: 'Ăn 2 Cua Kỳ Cục' }
     ].sort(() => Math.random() - 0.5);
     const rewards = [
-      { id: 'tower15', name: 'Phá Trụ +15% Vĩnh Viễn', desc: '+15% sát thương lên công trình đến hết ván' },
-      { id: 'farm10', name: 'Kinh Tế +10% Vĩnh Viễn', desc: '+10% vàng farm lính & rừng đến hết ván' },
-      { id: 'combat18', name: 'Giao Tranh +1.8 Lực', desc: '+1.8 sức mạnh giao tranh tổng vĩnh viễn' }
+      { id: 'tower15', name: 'Giày Công Thành Bậc 3', desc: '+18% sát thương công trình & +12% tốc đẩy cánh vĩnh viễn' },
+      { id: 'farm10', name: 'Giày Tài Phú Bậc 3', desc: '+6% vàng farm lính & rừng vĩnh viễn' },
+      { id: 'combat18', name: 'Giày Chiến Trận Bậc 3', desc: '+1.8 sức mạnh giao tranh tổng vĩnh viễn' }
     ];
     return { kind: 'feats_race', goals: allGoals.slice(0, 3), reward: rewards[randInt(0, rewards.length - 1)] };
   }
   if (id === 'pressure_cooker') {
     const moods = [
       { id: 'frenzy', name: 'Sân Đấu Điên Rồ', desc: 'Chết liên tiếp tăng Tilt x1.6; cướp mục tiêu/hạ gục Truy Nã tăng mạnh Clutch x1.5!' },
-      { id: 'finals_stage', name: 'Áp Lực Chung Kết', desc: 'Tân binh (≤19 tuổi) gấp đôi phạt Run Tay; tuyển thủ Clutch ≥85 được +0.6 lực mỗi người!' },
-      { id: 'underdog_fury', name: 'Phục Hận Cửa Dưới', desc: 'Đội bị dẫn ≥2500G kháng 40% Tilt & nhận thưởng bản lĩnh khi giao tranh lật kèo!' }
+      { id: 'finals_stage', name: 'Áp Lực Chung Kết', desc: 'Tân binh (≤19 tuổi hoặc Run Tay) chịu phạt Run Tay nặng; tuyển thủ Clutch ≥85 được +0.6 lực mỗi người!' },
+      { id: 'underdog_fury', name: 'Phục Hận Cửa Dưới', desc: 'Đội bị dẫn ≥2500G kháng 40% Tilt, nhận +1.6 bản lĩnh giao tranh & +40% tốc độ lên Clutch khi lật kèo!' }
     ];
     return { kind: 'pressure_cooker', mood: moods[randInt(0, moods.length - 1)] };
   }
@@ -15867,25 +15923,25 @@ function renderEraDraftForecastBannerHtml(draft, analysis) {
   } else if (era.id === 'item_forecast' && mod?.ascended) {
     borderCol = 'rgba(245,158,11,0.65)';
     const ascHtml = mod.ascended.map(id => { const it = BASE_ITEMS.find(x => x.id === id); return `<span class="badge tier-S" style="font-size:10px;">🔥 ${it ? it.name : id} (-300G • 2x lực)</span>`; }).join(' ');
-    const taxHtml = mod.taxed.map(id => { const it = BASE_ITEMS.find(x => x.id === id); return `<span class="badge tier-D" style="font-size:10px;">💸 ${it ? it.name : id} (+600G • -1.0 lực)</span>`; }).join(' ');
-    body = `<div class="flex flex-wrap items-center gap-2" style="font-size:11px;"><b>Thăng Hoa ván này:</b> ${ascHtml} <span class="text-muted">|</span> <b>Bị Thuế ván này:</b> ${taxHtml}</div>`;
+    const taxHtml = mod.taxed.map(id => { const it = BASE_ITEMS.find(x => x.id === id); return `<span class="badge tier-D" style="font-size:10px;">💸 ${it ? it.name : id} (+500G • -1.0 lực)</span>`; }).join(' ');
+    body = `<div class="flex flex-wrap items-center gap-2" style="font-size:11px;"><b>Thần Thoại Thăng Hoa ván này:</b> ${ascHtml} <span class="text-muted">|</span> <b>Bị Nerf/Thuế ván này:</b> ${taxHtml}</div>`;
   } else if (era.id === 'eclipse_fog' && mod?.fogZone) {
     borderCol = 'rgba(168,85,247,0.65)';
-    body = `<div style="font-size:11px;"><b>Vùng Sương Mù Dày ván này:</b> <span style="color:#C084FC;font-weight:800;">${escHtml(mod.fogZone.name)}</span> • Trần Mắt Xanh giảm còn <b>2/tướng</b> • Ưu tiên tướng <b>👁️ Soi Tầm Nhìn / 🌍 Đảo Cánh</b> (+0.8 lực) & tranh Cua/Hoa Soi Sáng!</div>`;
+    body = `<div style="font-size:11px;"><b>Vùng Sương Mù Dày ván này:</b> <span style="color:#C084FC;font-weight:800;">${escHtml(mod.fogZone.name)}</span> • Trần Mắt Xanh giảm còn <b>2/tướng</b> • Ưu tiên tướng <b>👁️ Soi Tầm Nhìn / 🌍 Đảo Cánh</b> (+0.8 lực) & tranh Cua/Hoa Soi Sáng (1.45x)!</div>`;
   } else if (era.id === 'spell_storm' && mod?.storm) {
     borderCol = 'rgba(56,189,248,0.65)';
     body = `<div style="font-size:11px;"><b style="color:#38BDF8;">⚡ ${escHtml(mod.storm.name)}:</b> ${escHtml(mod.storm.desc)} • Bài hưởng lợi: <b class="text-green">${(mod.storm.favorComps || []).map(x => COMP_LABELS[x] || x).join(' / ')}</b></div>`;
   } else if (era.id === 'feats_race' && mod?.goals) {
     borderCol = 'rgba(234,179,8,0.65)';
     const gTxt = mod.goals.map(g => `<span class="badge tier-A" style="font-size:10px;">🎯 ${g.name}</span>`).join(' ');
-    body = `<div class="flex flex-wrap items-center gap-2" style="font-size:11px;"><b>Đua 2/3 Kỳ Công:</b> ${gTxt} <span class="text-muted">→ Phần thưởng vĩnh viễn:</span> <b class="text-gold">🏅 ${escHtml(mod.reward.name)}</b> (${escHtml(mod.reward.desc)})</div>`;
+    body = `<div class="flex flex-wrap items-center gap-2" style="font-size:11px;"><b>Đua 2/3 Kỳ Công Noxus:</b> ${gTxt} <span class="text-muted">→ Mở khóa:</span> <b class="text-gold">🏅 ${escHtml(mod.reward.name)}</b> (${escHtml(mod.reward.desc)}) • <span class="text-red">🌹 Hoa Huyết tích lũy theo giao tranh!</span></div>`;
   } else if (era.id === 'pressure_cooker' && mod?.mood) {
     borderCol = 'rgba(239,68,68,0.65)';
     body = `<div style="font-size:11px;"><b style="color:#FCA5A5;">🔥 Khí Chất Sân Đấu — ${escHtml(mod.mood.name)}:</b> ${escHtml(mod.mood.desc)}</div>`;
   } else if (era.id === 'spotlight_roster' && mod?.roles) {
     borderCol = 'rgba(16,185,129,0.65)';
-    const rBadges = mod.roles.map(r => `<span class="badge tier-S" style="font-size:10.5px;">🌟 ${r} (+10% Vàng/XP • +2.0 lực)</span>`).join(' ');
-    body = `<div class="flex flex-wrap items-center gap-2" style="font-size:11px;"><b>Đường Tâm Điểm ván này:</b> ${rBadges} • <span class="text-muted">Tung dự bị từ Ván 2+ kích hoạt <b>Lính Mới Bất Ngờ (+2.0 lực, xóa Run Tay)</b>!</span></div>`;
+    const rBadges = mod.roles.map(r => `<span class="badge tier-S" style="font-size:10.5px;">🌟 ${r} (+10% Vàng/XP • Khuếch đại kỹ năng)</span>`).join(' ');
+    body = `<div class="flex flex-wrap items-center gap-2" style="font-size:11px;"><b>Đường Tâm Điểm ván này:</b> ${rBadges} • <span class="text-muted">Tung dự bị từ Ván 2+ kích hoạt <b>Lính Mới Bất Ngờ (+2.0 lực ván đó, xóa Run Tay)</b> đối xứng cả 2 đội!</span></div>`;
   }
   return `<div id="eraDraftForecastBanner" class="panel" style="padding:8px 14px;border:1px solid ${borderCol};background:rgba(15,23,42,0.82);">
     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -16052,7 +16108,8 @@ function swapMatchdaySubById(side, subPlayerId, fromIntermission = false) {
     if (pos !== -1) M.matchdaySubs[side][pos] = oldMain.id;
   }
   sub.tilt = 0;
-  if (side === 'blue' && M.gameNum >= 2) {
+  // Symmetric Surprise Sub buff for BOTH Blue and Red in Game 2+ (resets every game so it only lasts for the swapped-in game!)
+  if (M.gameNum >= 2) {
     if (!Array.isArray(M.intermissionSubIds)) M.intermissionSubIds = [];
     if (!M.intermissionSubIds.includes(sub.id)) M.intermissionSubIds.push(sub.id);
     if (getActiveMatchEraId() === 'spotlight_roster') {
@@ -16173,6 +16230,8 @@ function renderPreDraftSubPanelHtml() {
 
 function initGameFirstSelection() {
   if (!M.matchdaySubs) initMatchdaySquads();
+  // Reset per-game surprise-sub buff list before Game 2+ rotations so buff applies only to the newly rotated-in game!
+  M.intermissionSubIds = [];
   if (M.gameNum >= 2) runAiPreDraftSubRotation();
   const prio = determineGamePriorityHolder();
   M.gameSetup = {
@@ -17263,6 +17322,12 @@ function getChampDraftBadges(champ, myPicks, oppPicks, targetRoleIdx = -1) {
   } else if (eraId === 'spotlight_roster' && mod?.roles?.length) {
     const roleName = rIdx >= 0 ? ROLES[rIdx] : champ.role;
     if (mod.roles.includes(roleName)) badges.push({ type: 'synergy', text: '🌟 Đường Tâm Điểm' });
+  } else if (eraId === 'ardent_s7') {
+    if (champ.style === 'sup_enchanter' || champ.style === 'adc_hyper') badges.push({ type: 'synergy', text: '🧚 Hợp Lư Hương' });
+  } else if (eraId === 'plating_s9') {
+    if (['mid_roam', 'adc_lane', 'top_bruiser'].includes(champ.style)) badges.push({ type: 'synergy', text: '💰 Ăn Giáp Trụ' });
+  } else if (eraId === 'void_s14') {
+    if (['top_bruiser', 'top_split', 'jgl_carry'].includes(champ.style)) badges.push({ type: 'synergy', text: '👾 Tranh Sâu S14' });
   }
   return badges;
 }
@@ -17291,13 +17356,11 @@ function calcDraftAnalysis(blueTeam, redTeam, draft) {
       const isSurpriseSub = activeEraId === 'spotlight_roster' && (M?.gameNum || 1) >= 2 && subBonusIds.includes(p.id);
       let nervePen = (p.rookieNerves && M.meta.isIntl && !isSurpriseSub) ? 3.5 : 0;
       if (activeEraId === 'pressure_cooker' && eraMod?.mood?.id === 'finals_stage') {
-        if ((p.age || 21) <= 19 && p.rookieNerves && !isSurpriseSub) nervePen = Math.max(nervePen * 2, 4.0);
+        if (((p.age || 21) <= 19 || p.rookieNerves) && !isSurpriseSub) nervePen = Math.max(nervePen * 2, 4.5);
         if ((p.clutch || 75) >= 85) { eraFlatEarly += 0.6; eraFlatMid += 0.6; eraFlatLate += 0.6; }
       }
       if (isSurpriseSub) { eraFlatEarly += 2.0; eraFlatMid += 2.0; eraFlatLate += 2.0; }
-      if (activeEraId === 'spotlight_roster' && eraMod?.roles?.includes(ROLES[i])) {
-        eraFlatEarly += 2.0; eraFlatMid += 2.0; eraFlatLate += 2.0;
-      }
+      const isSpotlightSlot = activeEraId === 'spotlight_roster' && eraMod?.roles?.includes(ROLES[i]);
       const baseE = st.lan * 0.55 + st.mec * 0.45 - fatiguePen - tiltPen - nervePen;
       const baseM = st.mac * 0.50 + st.tf * 0.35 + st.mec * 0.15 - fatiguePen - tiltPen;
       const baseL = st.tf * 0.50 + st.men * 0.30 + st.mac * 0.20 + clutchBonus - fatiguePen - tiltPen;
@@ -17315,6 +17378,11 @@ function calcDraftAnalysis(blueTeam, redTeam, draft) {
         // Nhẹ tay hơn khi chọn đúng tướng Đa Vị Trí, chỉ phạt thêm nếu ép tướng hoàn toàn trái đường (giảm mạnh trong arcane_flex)
         const baseOffPen = champCanPlayRole(c, ROLES[i]) ? 0 : -2.6;
         const offRolePen = (baseOffPen < 0 && FLEX_ROLES_MAP[c.id]?.length) ? baseOffPen * (era.lane.flexPenaltyMult ?? 1.0) : baseOffPen;
+        if (isSpotlightSlot) {
+          // Khuếch đại chênh lệch thực lực & thông thạo ở Đường Tâm Điểm (không cộng phẳng 2 bên triệt tiêu nhau!)
+          const spotEdge = clamp(((p.ovr || 78) - 76) * 0.12 + (mp + tp) * 0.20, -1.4, 2.4);
+          eraFlatEarly += spotEdge; eraFlatMid += spotEdge; eraFlatLate += spotEdge;
+        }
         if (i === 3 && isBotMageChamp(c) && (era.lane.botMageBonus || 0) > 0) {
           eraFlatEarly += era.lane.botMageBonus;
           eraFlatMid += era.lane.botMageBonus;
@@ -17327,8 +17395,8 @@ function calcDraftAnalysis(blueTeam, redTeam, draft) {
         }
         if (activeEraId === 'item_forecast' && eraMod?.ascended) {
           const cItems = c.items || [];
-          if (cItems.some(id => eraMod.ascended.includes(id))) { eraFlatMid += 0.9; eraFlatLate += 0.9; }
-          if (cItems.some(id => eraMod.taxed.includes(id))) { eraFlatMid -= 0.7; eraFlatLate -= 0.7; }
+          if (cItems.some(id => eraMod.ascended.includes(id))) { eraFlatMid += 0.5; eraFlatLate += 0.5; }
+          if (cItems.some(id => eraMod.taxed.includes(id))) { eraFlatMid -= 0.4; eraFlatLate -= 0.4; }
         }
         masteryScore += mp; metaScore += tp; styleScore += sp;
         const mod = mp + tp + sp + offRolePen;
@@ -17351,6 +17419,13 @@ function calcDraftAnalysis(blueTeam, redTeam, draft) {
       mid += (baseM + cM) / 5;
       late += (baseL + cL) / 5;
     });
+
+    // Mùa 7 Lư Hương Sôi Sục: cặp Thuật Sư (SUP) + Xạ Thủ (ADC không phải Pháp Sư) nhận thưởng cộng hưởng giao tranh!
+    if (activeEraId === 'ardent_s7' && picks[3] && picks[4] && !isApChamp(picks[3]) && picks[4].style === 'sup_enchanter') {
+      const hyperBoost = picks[3].style === 'adc_hyper' ? 1.8 : 1.2;
+      eraFlatMid += hyperBoost;
+      eraFlatLate += hyperBoost;
+    }
 
     // Dragon Forecast symmetric Draft score
     const dragonDraftScore = (activeEraId === 'dragon_forecast' && draft?.dragonPlan)
@@ -17512,6 +17587,12 @@ function aiChooseBan(forSide = 'red') {
       if ((mod.storm.favorComps || []).includes(c.comp)) eraBanBonus += 2.2;
     } else if (eraId === 'spotlight_roster' && mod?.roles?.length) {
       if (champRoles.some(rName => mod.roles.includes(rName) && openOppRoles.includes(ROLES.indexOf(rName)))) eraBanBonus += 3.0;
+    } else if (eraId === 'ardent_s7') {
+      if (c.style === 'sup_enchanter' || c.style === 'adc_hyper') eraBanBonus += 3.2;
+    } else if (eraId === 'plating_s9') {
+      if (['mid_roam', 'adc_lane', 'jgl_carry'].includes(c.style)) eraBanBonus += 2.6;
+    } else if (eraId === 'void_s14') {
+      if (['top_bruiser', 'top_split', 'jgl_carry'].includes(c.style)) eraBanBonus += 2.8;
     }
     sc += bestRoleThreat + flexThreatBonus + eraBanBonus;
     return { c, sc };
@@ -17599,6 +17680,13 @@ function aiChoosePick(side) {
       if ((mod.storm.favorComps || []).includes(c.comp)) sc += 3.2;
     } else if (eraId === 'arcane_flex' && role === 'ADC' && isBotMageChamp(c)) {
       sc += 4.8;
+    } else if (eraId === 'ardent_s7') {
+      if (c.style === 'sup_enchanter' || c.style === 'adc_hyper') sc += 4.5;
+      else if (c.style === 'mid_assassin') sc -= 2.0;
+    } else if (eraId === 'plating_s9') {
+      if (['mid_roam', 'adc_lane', 'jgl_carry', 'top_bruiser'].includes(c.style)) sc += 3.2;
+    } else if (eraId === 'void_s14') {
+      if (['top_bruiser', 'top_split', 'jgl_carry'].includes(c.style)) sc += 3.6;
     }
     return { c, sc };
   }).sort((a, b) => b.sc - a.sc);
@@ -18627,6 +18715,18 @@ function buildUnitLoadout(ch, roleIdx, buildPlan = 'standard') {
     else if (poolKey === 'tank' || poolKey === 'sup_engage') planPrio.push('thornmail');
   }
 
+  // Inject active Era/Patch Vault items (galeforce, gunblade, dfg, heartsteel) & S7 Ardent Censer so champions actually buy them!
+  const activeEraId = M?.draft?.eraId || getActiveMatchEraId();
+  const activeEra = getSeasonRules(activeEraId);
+  const activeVaults = new Set([...(G?.patch?.activeVaultIds || []), ...(activeEra?.items?.forcedVault || [])]);
+  const eraPrio = [];
+  if (activeEraId === 'ardent_s7' && poolKey === 'sup_enchanter') eraPrio.push('ardent');
+  if (activeEraId === 'ardent_s7' && poolKey === 'adc') eraPrio.push('runaan');
+  if (activeVaults.has('galeforce') && poolKey === 'adc') eraPrio.push('galeforce');
+  if (activeVaults.has('dfg') && poolKey === 'mage') eraPrio.push('dfg');
+  if (activeVaults.has('gunblade') && (poolKey === 'assassin' || (poolKey === 'mage' && st === 'mid_assassin'))) eraPrio.push('gunblade');
+  if (activeVaults.has('heartsteel') && poolKey === 'tank') eraPrio.push('heartsteel');
+
   const list = [];
   if (roleIdx === 4) {
     const supQuest = st === 'sup_enchanter'
@@ -18636,7 +18736,7 @@ function buildUnitLoadout(ch, roleIdx, buildPlan = 'standard') {
   } else {
     list.push(boots);
   }
-  [...core, ...planPrio, ...extrasPool[poolKey]].forEach(id => {
+  [...eraPrio, ...core, ...planPrio, ...extrasPool[poolKey]].forEach(id => {
     if (list.length < 6 && !list.includes(id) && BASE_ITEMS.some(b => b.id === id)) list.push(id);
   });
   return list.slice(0, 6);
@@ -19004,6 +19104,12 @@ function triggerScryerBloom(side = 'blue', preferredBloomId = null, actor = null
     return false;
   }
 
+  const bloomEra = getSeasonRules(L.eraId || getActiveMatchEraId());
+  const bloomW = bloomEra?.combat?.bloomWeight || 1.0;
+  const revealDur = Math.round(10 * bloomW);
+  const sweepDur = Math.round(22 * bloomW);
+  const visGain = Math.round(2 * bloomW);
+
   bloom.alive = false;
   bloom.respawnAt = L.sec + randInt(210, 245); // Hồi sinh sau ~3.5 - 4 phút giống LMHT
   const angle = Math.atan2(bloom.aimY - bloom.y, bloom.aimX - bloom.x);
@@ -19015,7 +19121,7 @@ function triggerScryerBloom(side = 'blue', preferredBloomId = null, actor = null
     halfSpread: 0.62, // ~35° mỗi bên (tổng quạt ~70°)
     r: 0.37,
     startAt: L.sec,
-    until: L.sec + 10
+    until: L.sec + revealDur
   };
   if (!L.scryerCones) L.scryerCones = [];
   L.scryerCones.push(cone);
@@ -19024,7 +19130,7 @@ function triggerScryerBloom(side = 'blue', preferredBloomId = null, actor = null
   const enemySide = side === 'blue' ? 'red' : 'blue';
   const spottedEnemies = L.units.filter(u => u.side === enemySide && u.alive && isPointInScryerCone(u.x, u.y, cone));
   spottedEnemies.forEach(u => {
-    u.revealedUntil = Math.max(u.revealedUntil || 0, L.sec + 10);
+    u.revealedUntil = Math.max(u.revealedUntil || 0, L.sec + revealDur);
     if (side === 'blue') {
       u.lastSeenX = u.x; u.lastSeenY = u.y; u.lastSeenSec = L.sec;
     }
@@ -19032,22 +19138,23 @@ function triggerScryerBloom(side = 'blue', preferredBloomId = null, actor = null
 
   // Lộ toàn bộ mắt địch trong hình quạt (và phá ngay tối đa 2 mắt trong tầm với!)
   const foundWards = L.wards.filter(w => w.side === enemySide && w.expiresAt > L.sec && isPointInScryerCone(w.x, w.y, cone));
-  foundWards.forEach(w => { w.revealedUntil = Math.max(w.revealedUntil || 0, L.sec + 10); });
+  foundWards.forEach(w => { w.revealedUntil = Math.max(w.revealedUntil || 0, L.sec + revealDur); });
   const cleared = foundWards.slice(0, 2);
   if (cleared.length) {
     L.wards = L.wards.filter(w => !cleared.includes(w));
     cleared.forEach(w => L.fx.push({ type: 'ring', x: w.x, y: w.y, r: 4, maxR: 20, color: '#38BDF8', a: 1 }));
     if (side === 'blue') {
-      L.bVision += cleared.length * 3;
+      L.bVision += Math.round(cleared.length * 3 * bloomW);
       awardTeamGold('blue', cleared.length * 30, [user]);
     } else {
-      L.rVision += cleared.length * 3;
+      L.rVision += Math.round(cleared.length * 3 * bloomW);
+      awardTeamGold('red', cleared.length * 30, [user]);
     }
   }
   if (side === 'blue') {
-    L.bVision += 2;
+    L.bVision += visGain;
     if (foundWards.length === 0 || cleared.length === foundWards.length) {
-      L.blueSweepBuffUntil = Math.max(L.blueSweepBuffUntil || 0, L.sec + 22);
+      L.blueSweepBuffUntil = Math.max(L.blueSweepBuffUntil || 0, L.sec + sweepDur);
     }
     SFX.play('ward');
     const spTxt = spottedEnemies.length ? ` • Phát hiện ${spottedEnemies.map(u => `${u.p.name} (${ROLES[u.idx]})`).join(', ')}!` : '';
@@ -19055,7 +19162,10 @@ function triggerScryerBloom(side = 'blue', preferredBloomId = null, actor = null
     addLiveLog(`🌸 [HOA SOI SÁNG] ${user.p.name} đập hoa (${bloom.label})${wTxt}${spTxt}`, '#38BDF8');
     updateControlButtons();
   } else {
-    L.rVision += 2;
+    L.rVision += visGain;
+    if (foundWards.length === 0 || cleared.length === foundWards.length) {
+      L.redSweepBuffUntil = Math.max(L.redSweepBuffUntil || 0, L.sec + sweepDur);
+    }
     if (spottedEnemies.length || cleared.length) {
       addLiveLog(`🌸 ${M.red.short} đập Hoa Soi Sáng (${bloom.label})${cleared.length ? ` phá ${cleared.length} mắt của bạn` : ''}${spottedEnemies.length ? ` & phát hiện ${spottedEnemies.map(u => u.p.name).join(', ')}` : ''}!`, '#FDA4AF');
     }
@@ -19230,13 +19340,13 @@ function getStagePower(side) {
   if (era.dragon.traitActive) {
     const infStacks = myDragList.filter(t => t === 'infernal').length;
     const hexStacks = myDragList.filter(t => t === 'hextech').length;
-    dragTraitMod += infStacks * 0.8 + hexStacks * 0.7;
+    dragTraitMod += infStacks * 0.5 + hexStacks * 0.45;
     if (L.soulWinner === side && riftElObj) {
-      if (riftElObj.id === 'infernal') dragTraitMod += 3.5;
-      else if (riftElObj.id === 'mountain') dragTraitMod += 2.2;
-      else if (riftElObj.id === 'hextech') dragTraitMod += 2.2;
+      if (riftElObj.id === 'infernal') dragTraitMod += 2.0;
+      else if (riftElObj.id === 'mountain') dragTraitMod += 1.6;
+      else if (riftElObj.id === 'hextech') dragTraitMod += 1.6;
       else if (riftElObj.id === 'chemtech' && (aliveUnits.length <= 4 || aliveUnits.filter(u => u.hp < u.maxHp * 0.55).length >= 2)) {
-        dragTraitMod += 2.6;
+        dragTraitMod += 1.8;
       }
     }
   }
@@ -19269,8 +19379,11 @@ function getStagePower(side) {
   const baronPow = (apCount >= 2 && era.voidObj.baronApPow) ? era.voidObj.baronApPow : (era.voidObj.baronPow || 6.0);
   const baronMod = (L.baronBuff.side === side && L.baronBuff.until > L.sec) ? baronPow : 0;
 
-  // Feats Race permanent combat18 buff
+  // Feats Race permanent combat18 buff + Noxus S15 Blood Petals + Pressure Cooker Underdog Fury grit (symmetric!)
   const featsMod = (L.featsRace?.winner === side && L.featsRace?.reward?.id === 'combat18') ? 1.8 : 0;
+  const petalsCnt = side === 'blue' ? (L.bPetals || 0) : (L.rPetals || 0);
+  const petalsMod = L.eraId === 'feats_race' ? Math.min(2.4, petalsCnt * 0.12) : 0;
+  const underdogGritMod = (L.eraId === 'pressure_cooker' && L.eraMod?.mood?.id === 'underdog_fury' && totalGold <= oppGold - 2500) ? 1.6 : 0;
 
   // Ultimate R readiness modifier (crucial for timing fights!)
   const myUlts = getReadyUltsCount(side);
@@ -19334,16 +19447,17 @@ function getStagePower(side) {
     return s + (ms >= 35 ? 1.8 : ms <= -35 ? -1.6 : 0);
   }, 0);
 
-  // Patch & Black-Market Item Buff/Nerf/Rework Live Combat Impact
-  const itemMaxCap = L.eraId === 'item_forecast' ? 3.8 : 3.2;
-  const itemPatchMod = aliveUnits.reduce((sum, u) => {
+  // Patch & Black-Market Item Buff/Nerf/Rework Live Combat Impact (per-unit & team capped)
+  const itemMaxCap = L.eraId === 'item_forecast' ? 2.8 : 2.6;
+  const itemTeamCap = L.eraId === 'item_forecast' ? 6.5 : 5.5;
+  const itemPatchMod = clamp(aliveUnits.reduce((sum, u) => {
     const order = (u.buildOrder && u.buildOrder.length) ? u.buildOrder : (u.ch?.items || []);
     let uMod = 0;
     for (let k = 0; k < Math.min(u.itemsBuilt || 0, order.length); k++) {
       uMod += getItemPatchPowerDelta(order[k], G?.patch);
     }
-    return sum + clamp(uMod, -2.5, itemMaxCap);
-  }, 0);
+    return sum + clamp(uMod, -2.0, itemMaxCap);
+  }, 0), -5.5, itemTeamCap);
 
   // Weekly Tactical Drill Bonus (from Training Tab)
   let drillMod = 0;
@@ -19354,7 +19468,7 @@ function getStagePower(side) {
     else drillMod = 0.8;
   }
 
-  return (base + goldMod + dragMod + dragTraitMod + soulMod + terrainMod + elderMod + baronMod + featsMod + ultMod + visionMod + tacticMod + antiHealMod + mentalMod + itemPatchMod + drillMod) * (0.48 + 0.52 * aliveRatio);
+  return (base + goldMod + dragMod + dragTraitMod + soulMod + terrainMod + elderMod + baronMod + featsMod + petalsMod + underdogGritMod + ultMod + visionMod + tacticMod + antiHealMod + mentalMod + itemPatchMod + drillMod) * (0.48 + 0.52 * aliveRatio);
 }
 
 function startLiveRiftGame() {
@@ -19423,6 +19537,10 @@ function startLiveRiftGame() {
     } : null,
     bScuttles: 0,
     rScuttles: 0,
+    bPetals: 0,
+    rPetals: 0,
+    bPetals: 0,
+    rPetals: 0,
     bushes: createMapBushes(),
     sec: 0,
     tickCount: 0,
@@ -20360,6 +20478,11 @@ function adjustUnitMental(u, delta, reason = '') {
   } else {
     let clutchBoost = clamp(0.85 + ((u.p?.clutch || 75) - 60) * 0.012, 0.80, 1.32);
     if (moodId === 'frenzy' && /cướp|truy nã|shutdown|solo|bắt lẻ/i.test(reason || '')) clutchBoost *= 1.50;
+    if (moodId === 'underdog_fury') {
+      const myG = u.side === 'blue' ? L.bGold : L.rGold;
+      const oppG = u.side === 'blue' ? L.rGold : L.bGold;
+      if (myG <= oppG - 2500) clutchBoost *= 1.40;
+    }
     scaled = Math.round(delta * clutchBoost);
   }
   u.mentalScore = clamp(prev + scaled, -100, 100);
@@ -22354,6 +22477,20 @@ function killUnit(victim, killer, assisters = [], x = null, y = null) {
     killer.gold += killGold + shutdownGold;
     killer.xp += 180;
     if (killer.side === 'blue') L.bKills++; else L.rKills++;
+    // Mùa 15 Noxus: Hoa Huyết (Blood Petals) rơi khi giao tranh — cộng XP & sức mạnh thích ứng đối xứng 2 phe!
+    if (L.eraId === 'feats_race') {
+      const petalGain = (isFB || shutdownGold > 0) ? 2 : 1;
+      if (killer.side === 'blue') L.bPetals = (L.bPetals || 0) + petalGain;
+      else L.rPetals = (L.rPetals || 0) + petalGain;
+      L.units.filter(u => u.side === killer.side && u.alive).forEach(u => { u.xp += petalGain * 35; });
+    }
+    // Mùa 15 Noxus: Hoa Huyết (Blood Petals) rơi khi giao tranh — cộng XP & sức mạnh thích ứng đối xứng 2 phe!
+    if (L.eraId === 'feats_race') {
+      const petalGain = (isFB || shutdownGold > 0) ? 2 : 1;
+      if (killer.side === 'blue') L.bPetals = (L.bPetals || 0) + petalGain;
+      else L.rPetals = (L.rPetals || 0) + petalGain;
+      L.units.filter(u => u.side === killer.side && u.alive).forEach(u => { u.xp += petalGain * 35; });
+    }
     adjustUnitMental(killer, isFB ? 26 : (shutdownGold > 0 ? 22 : 16), isFB ? 'Chiến Công Đầu' : (shutdownGold > 0 ? 'Chấm dứt chuỗi Truy Nã' : 'Hạ gục đối thủ'));
     if (shutdownGold > 0) {
       addLiveLog(`💰 CHẤM DỨT CHUỖI! ${killer.p.name} hạ gục ${victim.p.name} (chuỗi ${prevStreak} mạng) và nhận thêm +${shutdownGold}G tiền thưởng truy nã!`, '#FACC15');
@@ -22388,9 +22525,24 @@ function damageStructure(defenderSide, lane, dmg, attackers, label = '') {
     if (atkDrags.filter(t => t === 'infernal').length >= 2) effDmg *= 1.15;
     if (defDrags.filter(t => t === 'mountain').length >= 2) effDmg *= 0.88;
   }
-  if (L.featsRace?.winner === atkSide && L.featsRace?.reward?.id === 'tower15') effDmg *= 1.15;
+  if (L.featsRace?.winner === atkSide && L.featsRace?.reward?.id === 'tower15') effDmg *= 1.18;
   const obj = target.obj;
+  const prevHp = obj.hp;
   obj.hp = Math.max(0, obj.hp - effDmg);
+  // Mùa 9 Giáp Trụ Vàng (plateGoldMult > 1): thưởng vàng Giáp Trụ khi bào qua từng mốc 20% máu trụ T1 trước phút plateEndMin (đối xứng 2 đội!)
+  const plateGoldMult = era.turret.plateGoldMult || 1.0;
+  if (plateGoldMult > 1.0 && target.kind === 'tower' && obj.tier === 1 && (L.sec / 60) < (era.turret.plateEndMin || 14.0) && obj.maxHp > 0) {
+    const prevPlatesBroken = Math.min(5, Math.floor((1 - prevHp / obj.maxHp) * 5));
+    const curPlatesBroken = Math.min(5, Math.floor((1 - obj.hp / obj.maxHp) * 5));
+    const newlyBroken = Math.max(0, curPlatesBroken - prevPlatesBroken);
+    if (newlyBroken > 0) {
+      const bonusPlateG = Math.round(newlyBroken * 135 * (plateGoldMult - 1.0));
+      if (bonusPlateG > 0) {
+        awardTeamGold(atkSide, bonusPlateG, attackers && attackers.length ? attackers : null);
+        addLiveLog(`💰 [GIÁP TRỤ VÀNG] ${atkSide === 'blue' ? M.blue.short : M.red.short} bóc ${newlyBroken} lớp giáp trụ T1 đường ${lane.toUpperCase()} (+${bonusPlateG}G)!`, '#FACC15');
+      }
+    }
+  }
   if (effDmg >= 220 || obj.hp <= 0) {
     L.fx.push({ type: 'ring', x: obj.x, y: obj.y, r: 5, maxR: 18, color: atkSide === 'blue' ? '#0AC8B9' : '#E84057', a: 0.9 });
   }
@@ -22415,9 +22567,12 @@ function damageStructure(defenderSide, lane, dmg, attackers, label = '') {
         L.firstTower = true;
         recordFeatProgress(atkSide, 'firstTower');
       }
-      const gReward = isFT ? (era.turret.firstTowerGold || 950) : (era.turret.towerGold || 650);
+      const baseReward = isFT ? (era.turret.firstTowerGold || 950) : (era.turret.towerGold || 650);
+      const isSideLane = (lane === 'top' || lane === 'bot') && target.kind === 'tower';
+      const splitGoldBonus = isSideLane && (era.lane.splitGoldMult || 1.0) > 1.0 ? Math.round(baseReward * ((era.lane.splitGoldMult || 1.0) - 1.0)) : 0;
+      const gReward = baseReward + splitGoldBonus;
       awardTeamGold(atkSide, gReward, attackers && attackers.length ? attackers : null);
-      addLiveLog(`🏰 ${isFT ? 'TRỤ ĐẦU TIÊN! ' : ''}${atkSide === 'blue' ? M.blue.short : M.red.short} đánh sập trụ ${target.kind === 'nexus_tower' ? 'Nhà Chính' : `T${obj.tier} đường ${lane.toUpperCase()}`} (+${gReward}G)! ${label}`, atkSide === 'blue' ? '#0AC8B9' : '#E84057');
+      addLiveLog(`🏰 ${isFT ? 'TRỤ ĐẦU TIÊN! ' : ''}${atkSide === 'blue' ? M.blue.short : M.red.short} đánh sập trụ ${target.kind === 'nexus_tower' ? 'Nhà Chính' : `T${obj.tier} đường ${lane.toUpperCase()}`} (+${gReward}G${splitGoldBonus > 0 ? ` gồm +${splitGoldBonus}G đẩy cánh` : ''})! ${label}`, atkSide === 'blue' ? '#0AC8B9' : '#E84057');
     }
     L.bTow = countDestroyedTowers('red');
     L.rTow = countDestroyedTowers('blue');
@@ -22480,7 +22635,18 @@ function simulateTeamfight(x, y, blueGroup, redGroup, contextLabel, bonusBlue = 
   const shieldDiff = clamp((bShieldSum - rShieldSum) / 260, -4.5, 4.5);
 
   const headcountDiff = (bAlive.length - rAlive.length) * 3.2;
-  const bPow = getStagePower('blue') + headcountDiff + bonusBlue + ultFightDiff + spellDiff + defItemDiff + shieldDiff + (Math.random() * 14 - 7);
+  // Symmetric Eclipse Fog Zone combat vision edge (whichever side controls vision inside the Fog Zone gets +1.2 ambush power!)
+  let fogCombatDiff = 0;
+  if (L.eraId === 'eclipse_fog' && L.eraMod?.fogZone) {
+    const fz = L.eraMod.fogZone;
+    if (Math.hypot(x - fz.x, y - fz.y) <= (fz.r || 0.18) + 0.04) {
+      const bFzW = L.wards.filter(w => w.side === 'blue' && w.expiresAt > L.sec && Math.hypot(w.x - fz.x, w.y - fz.y) <= (fz.r || 0.18) + 0.06).length;
+      const rFzW = L.wards.filter(w => w.side === 'red' && w.expiresAt > L.sec && Math.hypot(w.x - fz.x, w.y - fz.y) <= (fz.r || 0.18) + 0.06).length;
+      if (bFzW > rFzW) fogCombatDiff = 1.2;
+      else if (rFzW > bFzW) fogCombatDiff = -1.2;
+    }
+  }
+  const bPow = getStagePower('blue') + headcountDiff + bonusBlue + fogCombatDiff + ultFightDiff + spellDiff + defItemDiff + shieldDiff + (Math.random() * 14 - 7);
   const rPow = getStagePower('red') + (Math.random() * 14 - 7);
   const diff = bPow - rPow;
   const blueWins = diff >= 0;
@@ -22962,15 +23128,16 @@ function executeResolvedPlay(play) {
     const bPitWards = L.wards.filter(w => w.side === 'blue' && w.expiresAt > L.sec && Math.hypot(w.x - play.x, w.y - play.y) <= 0.25).length;
     const numEdge = (bAliveSq.length - rAliveSq.length) * 8;
     const inEclipseFog = L.eraId === 'eclipse_fog' && L.eraMod?.fogZone && Math.hypot(play.x - L.eraMod.fogZone.x, play.y - L.eraMod.fogZone.y) <= (L.eraMod.fogZone.r || 0.18);
+    const fogBaitShift = inEclipseFog ? (bPitWards > rPitWards ? 6 : (rPitWards > bPitWards ? -6 : 0)) : 0;
     const effectiveProb = clamp((play.baitProb ?? clamp(Math.round(
       44 + (L.blueSweepBuffUntil > L.sec ? 14 : 0) + Math.min(2, bPitWards) * 8 - Math.min(2, rPitWards) * 12
       + (['engage', 'snowball', 'pick'].includes(L.analysis.blue.comp.id) ? 10 : 0) - (scoutPair ? 18 : 0) - frozenCount * 3
-    ), 15, 88)) + numEdge + (inEclipseFog ? 10 : 0), 12, 92);
+    ), 15, 88)) + numEdge + fogBaitShift, 12, 92);
     const baitSuccess = Math.random() * 100 < effectiveProb;
     const laneNote = stayBlueG > 0 ? ` (các lane ngoài farm +${stayBlueG}G)` : '';
     if (baitSuccess && bAliveSq.length && rAliveSq.length) {
       L.fx.push({ type: 'ring', x: play.x, y: play.y, r: 8, maxR: 52, color: '#FACC15', a: 1 });
-      const tf = simulateTeamfight(play.x, play.y, bSquad, rSquad, `🪤 BẪY ${play.title} (${bAliveSq.length}v${rAliveSq.length})`, 6.8 + (inEclipseFog ? 1.4 : 0) + topRiverPrepMod - frozenCount * 1.4);
+      const tf = simulateTeamfight(play.x, play.y, bSquad, rSquad, `🪤 BẪY ${play.title} (${bAliveSq.length}v${rAliveSq.length})`, 6.8 + topRiverPrepMod - frozenCount * 1.4);
       winner = tf.winner;
       if (winner === 'blue') {
         L.energy = Math.min(L.maxEnergy, L.energy + 5);
@@ -22988,7 +23155,7 @@ function executeResolvedPlay(play) {
       } else {
         addLiveLog(`⚠️ BẪY ${play.title.toUpperCase()} (${bAliveSq.length}v${rAliveSq.length}) BỊ LỘ! ${M.red.short} kẹp đội hình ngay trong hang!`, '#F97316');
       }
-      const tf = simulateTeamfight(play.x, play.y, bSquad, rSquad, `Bẫy ${play.title} bị lộ`, -4.2 - (inEclipseFog ? 1.2 : 0) + topRiverPrepMod - frozenCount * 1.4);
+      const tf = simulateTeamfight(play.x, play.y, bSquad, rSquad, `Bẫy ${play.title} bị lộ`, -4.2 + topRiverPrepMod - frozenCount * 1.4);
       winner = tf.winner;
     }
   } else if (play.choice === 'ambush') {
@@ -23001,7 +23168,10 @@ function executeResolvedPlay(play) {
     const ambVisBonus = ambVis.readyBoth ? 26 : (ambVis.hasAllyWard || ambVis.sweptClean ? 0 : -24);
     const numEdge = (bAliveSq.length - rAliveSq.length) * 7;
     const inEclipseFog = L.eraId === 'eclipse_fog' && L.eraMod?.fogZone && Math.hypot(play.x - L.eraMod.fogZone.x, play.y - L.eraMod.fogZone.y) <= (L.eraMod.fogZone.r || 0.18);
-    const ambushChance = clamp(44 + ambVisBonus + objJglBonus + numEdge + (inEclipseFog ? 12 : 0) + topRiverPrepMod * 3 - frozenCount * 4 + (M.blue.roster[1].stats.mac + M.blue.roster[4].stats.mac - M.red.roster[1].stats.mac - M.red.roster[4].stats.mac) * 0.8, 14, 92);
+    const bFogAmbWards = inEclipseFog ? L.wards.filter(w => w.side === 'blue' && w.expiresAt > L.sec && Math.hypot(w.x - L.eraMod.fogZone.x, w.y - L.eraMod.fogZone.y) <= (L.eraMod.fogZone.r || 0.18) + 0.06).length : 0;
+    const rFogAmbWards = inEclipseFog ? L.wards.filter(w => w.side === 'red' && w.expiresAt > L.sec && Math.hypot(w.x - L.eraMod.fogZone.x, w.y - L.eraMod.fogZone.y) <= (L.eraMod.fogZone.r || 0.18) + 0.06).length : 0;
+    const fogAmbShift = inEclipseFog ? (bFogAmbWards > rFogAmbWards ? 6 : (rFogAmbWards > bFogAmbWards ? -6 : 0)) : 0;
+    const ambushChance = clamp(44 + ambVisBonus + objJglBonus + numEdge + fogAmbShift + topRiverPrepMod * 3 - frozenCount * 4 + (M.blue.roster[1].stats.mac + M.blue.roster[4].stats.mac - M.red.roster[1].stats.mac - M.red.roster[4].stats.mac) * 0.8, 14, 92);
     const ambushOk = Math.random() * 100 < ambushChance;
     const laneNote = stayBlueG > 0 ? ` (các lane ngoài farm +${stayBlueG}G)` : '';
     if (ambushOk && rAliveSq.length && bAliveSq.length) {
@@ -24173,7 +24343,7 @@ function liveMatchTick() {
     const matchupFarmMod = clamp(1 + uMuEdge * 0.011, 0.88, 1.14);
     const mentalFarmMod = (u.mentalScore || 0) <= -35 ? 0.90 : (u.mentalScore || 0) >= 35 ? 1.06 : 1.0;
     const spotlightBoost = (L.eraId === 'spotlight_roster' && L.eraMod?.roles?.includes(ROLES[u.idx])) ? 1.10 : 1.0;
-    const featsFarmBoost = (L.featsRace?.winner === u.side && L.featsRace?.reward?.id === 'farm10') ? 1.10 : 1.0;
+    const featsFarmBoost = (L.featsRace?.winner === u.side && L.featsRace?.reward?.id === 'farm10') ? 1.06 : 1.0;
     const eraGoldMult = (era.lane.goldMult || 1.0) * ((isAdc || isSup) ? (era.lane.botGoldMult || 1.0) : 1.0) * spotlightBoost * featsFarmBoost;
     const eraXpMult = (era.lane.xpMult || 1.0) * (u.idx === 2 ? (era.lane.midXpMult || 1.0) : 1.0) * spotlightBoost;
     u.gold += step * (isSup ? 3.5 * roamFarmMod : 5.7 * lanerSkill * stanceFarmMod * roamFarmMod * jglFarmMod * protectCarryMod * supProtectAdcMod * matchupFarmMod * freezeDenyMod * mentalFarmMod) * eraGoldMult;
@@ -24565,9 +24735,9 @@ function liveMatchTick() {
       const info = getNextMajorObjectiveForSplit();
       sp.lane = info.splitLane;
       sp.targetObj = info.obj;
-      // Split-pusher pushes sidelane harder & earns extra solo farm/siege pressure
-      L.lanePush[sp.lane] = clampLanePush(sp.lane, L.lanePush[sp.lane] + 0.0032 * step);
-      spUnit.gold += Math.round(6 * step);
+      // Split-pusher pushes sidelane harder & earns extra solo farm/siege pressure (scales with era.lane.splitGoldMult!)
+      L.lanePush[sp.lane] = clampLanePush(sp.lane, L.lanePush[sp.lane] + 0.0032 * (era.lane.splitSpeedMult || 1.0) * step);
+      spUnit.gold += Math.round(6 * (era.lane.splitGoldMult || 1.0) * step);
       // Maintain or reassign Red split-defender (persist an "ignore split" call for 28s so 5v4 risk genuinely plays out!)
       const curMatcher = sp.redMatchIdx !== null ? L.units.find(u => u.side === 'red' && u.idx === sp.redMatchIdx && u.alive) : null;
       if (!curMatcher && L.sec >= (sp.redIgnoreUntil || 0)) {
@@ -24874,8 +25044,10 @@ function liveMatchTick() {
     const adcRotateHere = lo.ADC?.mode === 'rotate' && lo.ADC?.target === lane && L.units.some(u => u.side === 'blue' && u.idx === 3 && u.alive);
     const bSuper = !L.structs.red.lanes[lane][3].alive ? 26 : 0;
     const rSuper = !L.structs.blue.lanes[lane][3].alive ? 26 : 0;
-    const splitSideBoost = ((L.winCond === 'split' && wcFit.status === 'match' && (lane === 'top' || lane === 'bot')) ? 1.18 : 1.0) * ((lane === 'top' || lane === 'bot') ? eraSplitSpeed : 1.0);
-    const rSplitSideBoost = (lane === 'top' || lane === 'bot') ? eraSplitSpeed : 1.0;
+    const bFeatsPush = (L.featsRace?.winner === 'blue' && L.featsRace?.reward?.id === 'tower15' && (lane === 'top' || lane === 'bot')) ? 1.12 : 1.0;
+    const rFeatsPush = (L.featsRace?.winner === 'red' && L.featsRace?.reward?.id === 'tower15' && (lane === 'top' || lane === 'bot')) ? 1.12 : 1.0;
+    const splitSideBoost = ((L.winCond === 'split' && wcFit.status === 'match' && (lane === 'top' || lane === 'bot')) ? 1.18 : 1.0) * ((lane === 'top' || lane === 'bot') ? eraSplitSpeed : 1.0) * bFeatsPush;
+    const rSplitSideBoost = ((lane === 'top' || lane === 'bot') ? eraSplitSpeed : 1.0) * rFeatsPush;
     const roamPushPenalty = isBlueLaneRoaming ? 0.76 : 1.0;
     const orderPushBoost = (isBlueLanePush ? 1.24 : isBlueLaneAggro ? 1.10 : isBlueLaneFreeze ? 0.80 : isBlueLaneFarm ? 0.90 : 1.0) * (adcRotateHere ? 1.26 : 1.0);
     const muArr = L.analysis?.blue?.laneMatchups || [];
@@ -25440,6 +25612,9 @@ function updateLiveHudAndBoard() {
       const goalTip = fr.goals.map(g => `${g.name}: ${fr.claimed[g.id] ? (fr.claimed[g.id] === 'blue' ? M.blue.short : M.red.short) : 'Chưa xong'}`).join(' • ');
       buffs.push(`<span class="badge tier-A" style="border-color:#FACC15;color:#FDE047;" title="${escHtml(goalTip)}">🏅 Kỳ Công: ${bF}/2 vs ${rF}/2 (${fr.reward.name})</span>`);
     }
+    if ((L.bPetals || 0) > 0 || (L.rPetals || 0) > 0) {
+      buffs.push(`<span class="badge tier-A" style="border-color:#F43F5E;color:#FDA4AF;" title="Hoa Huyết Noxus Mùa 15: mỗi cánh hoa +0.12 lực thích ứng (tối đa +2.4) & thưởng XP">🌹 Hoa Huyết: ${L.bPetals || 0} vs ${L.rPetals || 0}</span>`);
+    }
   }
   if ((L.topRiverPrepUntil || 0) > L.sec) {
     buffs.push(`<span class="badge tier-A" style="border-color:#0AC8B9;color:#5EEAD4;">🌊 Kiểm soát Sông Trên (+3.0 Sâu/Sứ Giả/Baron · ${Math.ceil(L.topRiverPrepUntil - L.sec)}s)</span>`);
@@ -25560,10 +25735,11 @@ function updateLiveHudAndBoard() {
         const itObj = BASE_ITEMS.find(x => x.id === itId);
         const url = AssetDB.get('items', itId);
         const pst = G.patch.itemStates[itId];
-        const effCost = getEffectiveItemCost(itId, L.eraId);
-        const eraItemNote = L.eraId === 'item_forecast' && L.eraMod?.itemId === itId ? ' • 🔨 Kỷ Nguyên (+1.8 / -400G)' : '';
+        const effCost = getEffectiveItemCost(itId, G.patch);
+        const eraOv = L.eraId === 'item_forecast' ? getItemForecastOverride(itId) : null;
+        const eraItemNote = eraOv?.kind === 'ascended' ? ' • 🔥 Thần Thoại Thăng Hoa (-300G / 2x lực)' : eraOv?.kind === 'taxed' ? ' • 💸 Bị Thuế (+500G / -1.0 lực)' : '';
         const pTag = pst?.status === 'rework' ? ' • ⚡ Làm lại (+1.5)' : pst?.status === 'buff' ? ' • ▲ Buff (+0.85)' : pst?.status === 'nerf' ? ' • ▼ Nerf (-0.85)' : pst?.status === 'new' ? ' • ★ Mới (+1.1)' : '';
-        const borderGlow = (L.eraId === 'item_forecast' && L.eraMod?.itemId === itId) ? 'border-color:#FACC15;' : pst?.status === 'rework' ? 'border-color:#A855F7;' : pst?.status === 'buff' ? 'border-color:#22C55E;' : pst?.status === 'nerf' ? 'border-color:#EF4444;' : '';
+        const borderGlow = eraOv?.kind === 'ascended' ? 'border-color:#FACC15;box-shadow:0 0 6px rgba(250,204,21,0.55);' : eraOv?.kind === 'taxed' ? 'border-color:#EF4444;border-style:dashed;' : pst?.status === 'rework' ? 'border-color:#A855F7;' : pst?.status === 'buff' ? 'border-color:#22C55E;' : pst?.status === 'nerf' ? 'border-color:#EF4444;' : '';
         return `<div class="bc-item-slot filled" style="${borderGlow}" title="${itObj ? `${itObj.name} (${effCost}G${pTag}${eraItemNote})` : itId}">${url ? `<img src="${url}" alt="${itId}">` : '⚔'}</div>`;
       }
       return `<div class="bc-item-slot"></div>`;
