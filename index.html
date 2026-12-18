@@ -2316,7 +2316,7 @@ const BASE_ITEMS = [
   { id:'boots_symbiotic', name:'Giày Đồng Bộ', cat:'Boots', cost:900, spike:'early', tag:'Biến Về Nhanh/Đảo Đường', icon:'🥾', color:'#A855F7', fixed:true },
 
   // === Trinkets & Vision / Phụ Kiện & Mắt (4 món chuẩn phiên bản hiện tại) ===
-  { id:'stealth_ward', name:'Mắt Vật Tổ (Phụ Kiện Vàng)', cat:'Trinket', cost:0, spike:'early', tag:'Tối đa 3 mắt/người • TOP & đầu trận', icon:'🟡', color:'#FACC15', fixed:true },
+  { id:'stealth_ward', name:'Mắt Vật Tổ (Phụ Kiện Vàng)', cat:'Trinket', cost:0, spike:'early', tag:'90–120s • 3 máu • 2 tích trữ (hồi 210–90s) • tầm 625 • max 3 mắt/người', icon:'🟡', color:'#FACC15', fixed:true },
   { id:'oracle_lens', name:'Máy Quét Oracle', cat:'Trinket', cost:0, spike:'mid', tag:'Quét Phá Mắt • JGL, SUP & MID Sát Thủ', icon:'🔴', color:'#E84057', fixed:true },
   { id:'farsight', name:'Thấu Kính Viễn Thị', cat:'Trinket', cost:0, spike:'late', tag:'Đặt mắt tầm xa • ADC & MID Pháp Sư (Lv9)', icon:'🔵', color:'#38BDF8', fixed:true },
   { id:'control_ward', name:'Mắt Tím (Mắt Kiểm Soát)', cat:'Trinket', cost:75, spike:'early', tag:'Tối đa 1 mắt/người • Vĩnh viễn tới khi bị phá', icon:'💎', color:'#EC4899', fixed:true },
@@ -3628,16 +3628,16 @@ function getTeamCoachBonuses(team, opts = {}) {
   if (dc) {
     initCoachAttributes(dc);
     const drf = dc.stats.drf, mac = dc.stats.mac;
-    res.earlyMod += (drf - 62) * 0.14;
-    res.midMod   += (drf * 0.5 + mac * 0.5 - 62) * 0.16;
-    res.lateMod  += (mac - 62) * 0.15;
+    res.earlyMod += (drf - 65) * 0.065;
+    res.midMod   += (drf * 0.5 + mac * 0.5 - 65) * 0.075;
+    res.lateMod  += (mac - 65) * 0.07;
     res.energyRegenMult += 0.10 + Math.max(0, mac - 70) * 0.006;
     res.scrimSynergyBonus += mac >= 88 ? 4 : mac >= 78 ? 3 : 2;
   }
   if (mc) {
     initCoachAttributes(mc);
     const dev = mc.stats.dev;
-    res.earlyMod += (dev - 65) * 0.06;
+    res.earlyMod += (dev - 65) * 0.035;
     res.trainingStatBonus += dev >= 90 ? 2 : 1;
     res.retrainSpeedBonus += dev >= 88 ? 2 : 1;
     res.youthOffseasonBonus += dev >= 90 ? 2 : dev >= 80 ? 1 : 0;
@@ -3646,17 +3646,17 @@ function getTeamCoachBonuses(team, opts = {}) {
   if (ac) {
     initCoachAttributes(ac);
     const met = ac.stats.met, drf = ac.stats.drf;
-    res.earlyMod += (drf - 65) * 0.07;
-    res.midMod   += (met - 62) * 0.13;
-    res.lateMod  += (met - 62) * 0.11;
+    res.earlyMod += (drf - 65) * 0.035;
+    res.midMod   += (met - 65) * 0.06;
+    res.lateMod  += (met - 65) * 0.055;
     res.metaShockReduction += Math.min(0.45, Math.max(0.12, (met - 55) * 0.011));
   }
   if (pc) {
     initCoachAttributes(pc);
     const man = pc.stats.man;
-    res.midMod   += (man - 64) * 0.08;
-    res.lateMod  += (man - 62) * 0.12;
-    res.bo5Mod   += (man - 65) * 0.09;
+    res.midMod   += (man - 65) * 0.04;
+    res.lateMod  += (man - 65) * 0.055;
+    res.bo5Mod   += (man - 65) * 0.06;
     res.tiltReductionMult *= Math.max(0.55, 1 - Math.max(0, man - 65) * 0.012);
     res.restStaBonus += man >= 86 ? 10 : 6;
   }
@@ -3669,8 +3669,8 @@ function getTeamCoachBonuses(team, opts = {}) {
     seenPhils.add(pt);
     res.activePhils.push(eff);
     if (pt === 'bo5_clutch') {
-      res.bo5Mod += 2.2;
-      if (isBo5) { res.midMod += 1.4; res.lateMod += 2.2; }
+      res.bo5Mod += 1.4;
+      if (isBo5) { res.midMod += 0.9; res.lateMod += 1.3; }
       res.tiltReductionMult *= 0.72;
     } else if (pt === 'macro_control') {
       res.midMod += 1.6; res.lateMod += 1.8;
@@ -5149,7 +5149,7 @@ function getTeamResourceBalance(team) {
     if (ps.res === 'greedy') greedy++;
     if (ps.res === 'weakside') weakside++;
   });
-  if (greedy >= 4) return { status: 'starved', label: '⚠️ Đói Tài Nguyên (-10% Vàng, -8% Macro)', color: 'text-red', bonus: -5 };
+  if (greedy >= 4) return { status: 'starved', label: '⚠️ Đói Tài Nguyên (-6% Vàng, -5% Macro)', color: 'text-red', bonus: -3.5 };
   if (greedy >= 1 && greedy <= 2 && weakside >= 1) return { status: 'perfect', label: '✨ Cấu Trúc Hoàn Hảo (+6% Synergy, +5% Vàng)', color: 'text-green', bonus: 4 };
   return { status: 'normal', label: 'Cân Bằng Tiêu Chuẩn', color: 'text-cyan', bonus: 0 };
 }
@@ -9071,6 +9071,10 @@ function getPlayerScheduledMatch() {
 }
 
 function handleAdvanceAction() {
+  if (typeof isPendingSeriesValid === 'function' && isPendingSeriesValid(G?.pendingSeries)) {
+    resumePendingSeries();
+    return;
+  }
   const m = getPlayerScheduledMatch();
   if (m) {
     startMatchEngine(m);
@@ -13156,7 +13160,31 @@ function renderDashboard(el) {
       </div>`;
   })() : '';
 
+  const pendingS = (typeof isPendingSeriesValid === 'function' && isPendingSeriesValid(G?.pendingSeries)) ? G.pendingSeries : null;
+  const pendingSeriesBannerHtml = pendingS ? (() => {
+    const pOpp = getTeam(pendingS.redId);
+    return `
+    <div class="card mb-3 flex flex-wrap items-center justify-between gap-3" style="padding:14px 16px;border-color:#F59E0B;background:linear-gradient(135deg,rgba(245,158,11,0.16),rgba(10,24,42,0.95));">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="badge tag-legend">💾 LOẠT TRẬN ${escHtml(pendingS.meta?.format || 'BO3')} ĐANG ĐÁNH DỞ — ĐÃ TỰ ĐỘNG LƯU</span>
+          <span class="badge tier-S">VÁN ${pendingS.gameNum}</span>
+        </div>
+        <div class="font-title text-gold-bright mt-1" style="font-size:17px;">
+          ${escHtml(team.short)} ${pendingS.blueSeries} - ${pendingS.redSeries} ${escHtml(pOpp?.short || 'Đối thủ')} • ${escHtml(pendingS.meta?.stage || 'Loạt Trận')}
+        </div>
+        <div class="text-muted" style="font-size:11.5px;">
+          Tiến độ loạt trận, tỉ số, danh sách tướng Fearless đã khóa (${(pendingS.fearlessLocked || []).length} tướng) và chỉ số MVP đều đã được bảo toàn!
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <button class="btn btn-cyan" onclick="resumePendingSeries()" style="border-color:#F59E0B;background:linear-gradient(180deg, rgba(245,158,11,0.35), rgba(10,40,60,0.92));color:#FEF08A;">▶️ Tiếp Tục Ván ${pendingS.gameNum} Ngay</button>
+      </div>
+    </div>`;
+  })() : '';
+
   el.innerHTML = `
+  ${pendingSeriesBannerHtml}
   ${promoBannerHtml}
   <div class="grid grid-2 mb-3">
     <div class="panel-cyan flex-col justify-between gap-3">
@@ -13195,7 +13223,7 @@ function renderDashboard(el) {
       </div>
       <div class="flex flex-wrap items-center justify-between gap-2">
         <span class="text-muted" style="font-size:11.5px;">💡 Còn <b>${G.ap} AP</b> huấn luyện tuần này • Ngoại binh: <b>${countImports(team)}/2</b> • Huyền thoại: <b>${countLegends(team)}/2</b></span>
-        <button class="btn btn-cyan" onclick="handleAdvanceAction()">${nextM ? (isPromo ? '🔥 Đấu Thăng Hạng BO5' : '⚔️ Vào Trận Ngay') : '⏩ Qua Tuần'}</button>
+        <button class="btn btn-cyan" onclick="handleAdvanceAction()">${pendingS ? `▶️ Tiếp Tục ${pendingS.meta?.format || 'BO'} (${pendingS.blueSeries}-${pendingS.redSeries})` : nextM ? (isPromo ? '🔥 Đấu Thăng Hạng BO5' : '⚔️ Vào Trận Ngay') : '⏩ Qua Tuần'}</button>
       </div>
     </div>
 
@@ -18328,7 +18356,8 @@ function swapMatchdaySubById(side, subPlayerId, fromIntermission = false) {
     }
   }
   if (side === 'blue') {
-    saveGame();
+    if (M.winsNeeded >= 2 && M.gameNum >= 2 && typeof savePendingSeriesState === 'function') savePendingSeriesState();
+    else saveGame();
     if (fromIntermission) renderIntermissionRoom();
     else renderFirstSelectionScreen();
     const isSpotlightBonus = M.gameNum >= 2 && getActiveMatchEraId() === 'spotlight_roster';
@@ -18648,8 +18677,193 @@ function renderFirstSelectionScreen() {
   </div>`;
 }
 
+/* ============================================================================
+   BO3 / BO5 MID-SERIES AUTO-SAVE & RESUME ENGINE
+   ============================================================================ */
+function isPendingSeriesValid(ps = G?.pendingSeries) {
+  if (!ps || !G) return false;
+  if ((ps.winsNeeded || 1) < 2) return false;
+  if (ps.season !== G.season || ps.week !== G.week) return false;
+  if (ps.blueId !== G.playerTeamId) return false;
+  if (!getTeam(ps.blueId) || !getTeam(ps.redId)) return false;
+  if ((ps.blueSeries || 0) >= ps.winsNeeded || (ps.redSeries || 0) >= ps.winsNeeded) return false;
+  return true;
+}
+
+function serializePendingSeries(mObj, opts = {}) {
+  if (!mObj || !G || (mObj.winsNeeded || 1) < 2) return null;
+  let blueSeries = mObj.blueSeries || 0;
+  let redSeries = mObj.redSeries || 0;
+  let gameNum = mObj.gameNum || 1;
+  let lastBlueWin = !!mObj.lastBlueWin;
+  const fearlessLocked = [...(mObj.fearlessLocked || [])];
+
+  if (opts.afterGameEnd) {
+    if (opts.blueWin) blueSeries++;
+    else redSeries++;
+    lastBlueWin = !!opts.blueWin;
+    if (mObj.meta?.fearless && mObj.draft) {
+      (mObj.draft.bluePicks || []).forEach(c => { if (c && !fearlessLocked.includes(c.id)) fearlessLocked.push(c.id); });
+      (mObj.draft.redPicks || []).forEach(c => { if (c && !fearlessLocked.includes(c.id)) fearlessLocked.push(c.id); });
+    }
+    gameNum++;
+  }
+
+  // Only persist while the series is genuinely in progress (not yet finished)
+  if (blueSeries >= mObj.winsNeeded || redSeries >= mObj.winsNeeded) return null;
+
+  const seriesPerf = {};
+  Object.entries(mObj.seriesPerf || {}).forEach(([pid, sp]) => {
+    if (!sp) return;
+    seriesPerf[pid] = {
+      playerId: sp.p?.id || sp.playerId || pid,
+      side: sp.side,
+      score: sp.score || 0,
+      k: sp.k || 0,
+      d: sp.d || 0,
+      a: sp.a || 0,
+      dmg: sp.dmg || 0,
+      gameMvps: sp.gameMvps || 0,
+      games: sp.games || 0
+    };
+  });
+
+  let safeMeta = {};
+  try { safeMeta = JSON.parse(JSON.stringify(mObj.meta || {})); } catch (_) { safeMeta = { ...(mObj.meta || {}) }; }
+  let safeSolo = null;
+  try { safeSolo = mObj.solo1v1 ? JSON.parse(JSON.stringify(mObj.solo1v1)) : null; } catch (_) { safeSolo = null; }
+
+  return {
+    season: G.season,
+    week: G.week,
+    blueId: mObj.blue?.id || G.playerTeamId,
+    redId: mObj.red?.id || safeMeta.oppId,
+    winsNeeded: mObj.winsNeeded,
+    blueSeries,
+    redSeries,
+    gameNum,
+    lastBlueWin,
+    draftMode: mObj.draftMode || 5,
+    fearlessLocked,
+    solo1v1: safeSolo,
+    playerMapSide: mObj.playerMapSide || 'blue',
+    firstPickActor: mObj.firstPickActor || 'blue',
+    intermissionSubIds: [...(mObj.intermissionSubIds || [])],
+    matchdaySubs: mObj.matchdaySubs ? {
+      blue: [...(mObj.matchdaySubs.blue || [])],
+      red: [...(mObj.matchdaySubs.red || [])]
+    } : null,
+    aiSubSwapNote: mObj.aiSubSwapNote || '',
+    meta: safeMeta,
+    seriesPerf,
+    savedAt: Date.now()
+  };
+}
+
+function savePendingSeriesState(opts = {}) {
+  if (!G || !M || (M.winsNeeded || 1) < 2) return false;
+  const snap = serializePendingSeries(M, opts);
+  if (!snap) return false;
+  G.pendingSeries = snap;
+  saveGame();
+  return true;
+}
+
+function clearPendingSeriesState() {
+  if (!G) return;
+  if (G.pendingSeries) {
+    G.pendingSeries = null;
+    saveGame();
+  }
+}
+
+function resumePendingSeries() {
+  if (!isPendingSeriesValid(G?.pendingSeries)) {
+    if (G?.pendingSeries) clearPendingSeriesState();
+    return false;
+  }
+  clearMatchTimers();
+  const ps = G.pendingSeries;
+  const blue = getTeam(ps.blueId);
+  const red = getTeam(ps.redId);
+  if (!blue || !red) {
+    clearPendingSeriesState();
+    return false;
+  }
+
+  const allPlayers = [...(blue.roster || []), ...(red.roster || [])];
+  const rehydratedPerf = {};
+  Object.entries(ps.seriesPerf || {}).forEach(([pid, sp]) => {
+    const foundP = allPlayers.find(x => x.id === (sp.playerId || pid));
+    if (foundP) {
+      rehydratedPerf[pid] = {
+        p: foundP,
+        side: sp.side,
+        score: sp.score || 0,
+        k: sp.k || 0,
+        d: sp.d || 0,
+        a: sp.a || 0,
+        dmg: sp.dmg || 0,
+        gameMvps: sp.gameMvps || 0,
+        games: sp.games || 0
+      };
+    }
+  });
+
+  M = {
+    meta: ps.meta,
+    blue,
+    red,
+    winsNeeded: ps.winsNeeded,
+    blueSeries: ps.blueSeries || 0,
+    redSeries: ps.redSeries || 0,
+    gameNum: ps.gameNum || 1,
+    lastBlueWin: !!ps.lastBlueWin,
+    draftMode: ps.draftMode || 5,
+    fearlessLocked: [...(ps.fearlessLocked || [])],
+    solo1v1: ps.solo1v1 || null,
+    gameSetup: null,
+    playerMapSide: ps.playerMapSide || 'blue',
+    firstPickActor: ps.firstPickActor || 'blue',
+    seriesPerf: rehydratedPerf,
+    draft: null,
+    live: null,
+    lastSummary: null,
+    intermissionSubIds: [...(ps.intermissionSubIds || [])],
+    matchdaySubs: ps.matchdaySubs ? {
+      blue: [...(ps.matchdaySubs.blue || [])],
+      red: [...(ps.matchdaySubs.red || [])]
+    } : null,
+    aiSubSwapNote: ps.aiSubSwapNote || ''
+  };
+  if (!M.matchdaySubs) initMatchdaySquads();
+
+  $('matchOverlay').classList.remove('hidden');
+  if (M.gameNum >= 2) renderIntermissionRoom();
+  else initGameFirstSelection();
+  toast(`💾 Đã tiếp tục loạt trận ${M.meta?.format || 'BO'}: ${M.blue.short} ${M.blueSeries}-${M.redSeries} ${M.red.short} (Ván ${M.gameNum})!`, '#0AC8B9');
+  return true;
+}
+
+function pauseAndReturnToDashboardFromSeries() {
+  clearMatchTimers();
+  if (M && M.winsNeeded >= 2) savePendingSeriesState();
+  $('matchOverlay').classList.add('hidden');
+  updateTopBar();
+  switchTab('dashboard');
+  toast('💾 Đã lưu tiến độ loạt trận! Bạn có thể quay lại tiếp tục bất cứ lúc nào.', '#0AC8B9');
+}
+
 function startMatchEngine(metaMatch) {
   clearMatchTimers();
+  // Auto-resume saved BO3/BO5 series if the player exited mid-series!
+  if (isPendingSeriesValid(G?.pendingSeries)) {
+    const ps = G.pendingSeries;
+    if (ps.meta?.oppId === metaMatch.oppId && ps.meta?.format === metaMatch.format && ps.meta?.stage === metaMatch.stage) {
+      resumePendingSeries();
+      return;
+    }
+  }
   lockAllPendingStatUpgrades(true);
   const blue = getPlayerTeam();
   const red = getTeam(metaMatch.oppId);
@@ -19544,8 +19758,8 @@ function getChampDraftBadges(champ, myPicks, oppPicks, targetRoleIdx = -1) {
 }
 
 function calcDraftAnalysis(blueTeam, redTeam, draft) {
-  const tierPts = { 'S+': 3.8, S: 2.4, A: 0.7, B: -1.0, C: -2.6, D: -4.8 };
-  const mastPts = { 'S+': 4.5, S: 3.0, A: 1.4, B: 0, C: -2.4 };
+  const tierPts = { 'S+': 2.6, S: 1.6, A: 0.5, B: -0.7, C: -1.8, D: -3.2 };
+  const mastPts = { 'S+': 3.0, S: 2.0, A: 0.9, B: 0, C: -1.6 };
 
   const activeEraId = draft?.eraId || getActiveMatchEraId();
   const era = getSeasonRules(activeEraId);
@@ -19649,10 +19863,10 @@ function calcDraftAnalysis(blueTeam, redTeam, draft) {
 
     // Champion Duo & Team Synergies
     const champSynergies = getTeamActiveSynergies(picks);
-    const duoSynBonus = Math.min(8.5, champSynergies.reduce((s, x) => s + x.bonus * 0.55, 0));
+    const duoSynBonus = Math.min(5.0, champSynergies.reduce((s, x) => s + x.bonus * 0.38, 0));
 
-    const synMod = ((team.synergy || 70) - 70) * 0.10;
-    const resMod = getTeamResourceBalance(team).bonus * 0.65;
+    const synMod = ((team.synergy || 70) - 70) * 0.08;
+    const resMod = getTeamResourceBalance(team).bonus * 0.55;
     const isBo5Series = !!(M && (M.format === 'BO5' || M.bo === 5 || (M.maxGames && M.maxGames >= 5)));
     const cBon = getTeamCoachBonuses(team, { isBo5: isBo5Series });
     early += cBon.earlyMod + eraFlatEarly;
@@ -19672,7 +19886,7 @@ function calcDraftAnalysis(blueTeam, redTeam, draft) {
     const myCompReady = myComp.isManual ? myComp.count >= 3 : myComp.count >= 2;
     const oppCompReady = oppComp.isManual ? oppComp.count >= 3 : oppComp.count >= 2;
     if (myCompReady && oppCompReady && COMP_COUNTERS[myComp.id] === oppComp.id) {
-      compMod += 3.2 + (cBon.activePhils.some(x => x.id === 'meta_draft') ? 1.6 : 0);
+      compMod += 2.0 + (cBon.activePhils.some(x => x.id === 'meta_draft') ? 0.9 : 0);
       counterNote = `Khắc chế ${COMP_LABELS[oppComp.id]}`;
     }
 
@@ -20954,15 +21168,88 @@ function buildUnitLoadout(ch, roleIdx, buildPlan = 'standard') {
 }
 
 const VISION_RULES = {
-  MAX_STEALTH_PER_PLAYER: 3,   // Chuẩn LMHT: tối đa 3 Mắt Xanh cắm đồng thời trên map mỗi người (2 trong Đêm Mù)
-  MAX_TOTEM_CHARGES: 2,        // Chuẩn LMHT: Mắt Vật Tổ tích trữ tối đa 2 điểm cắm mỗi tướng
+  MAX_STEALTH_PER_PLAYER: 3,   // Chuẩn LMHT: tối đa 3 Mắt Xanh/Vật Tổ cắm đồng thời trên map mỗi người (cắm mắt thứ 4 tự xóa mắt cũ nhất!)
+  MAX_TOTEM_CHARGES: 2,        // Chuẩn LMHT: Mắt Vật Tổ tích trữ tối đa 2 điểm cộng dồn (hồi 210–90s theo cấp TB)
   MAX_CONTROL_PER_PLAYER: 1,   // Chuẩn LMHT: tối đa 1 Mắt Tím cắm đồng thời trên map mỗi người
   MAX_CONTROL_STOCK: 2,        // Chuẩn LMHT: tối đa mua & mang 2 Mắt Tím trong túi đồ cùng lúc
   MAX_TEAM_STEALTH: 15,        // 5 người × 3 mắt xanh
   MAX_TEAM_CONTROL: 5,         // 5 người × 1 mắt tím
   MAX_TEAM_FARSIGHT: 4,        // Mắt Thấu Kính Viễn Thị không tính vào giới hạn 3 mắt xanh
-  CONTROL_WARD_COST: 75
+  CONTROL_WARD_COST: 75,
+  STEALTH_WARD_CAST_RANGE: 0.052, // Tương đương tầm đặt 625 trên Summoner's Rift
+  STEALTH_WARD_HP: 3,          // Chuẩn LMHT: Mắt Vật Tổ có 3 máu (mỗi đòn đánh thường chỉ trừ 1 máu, không hiệu ứng đòn đánh)
+  CONTROL_WARD_HP: 4,          // Mắt Tím có 4 máu
+  FARSIGHT_WARD_HP: 1,         // Thấu Kính Viễn Thị có 1 máu
+  STEALTH_FADE_SEC: 3          // Hiện rõ trong 3 giây đầu sau khi cắm rồi tàng hình
 };
+
+function getMatchAvgLevel() {
+  const L = M?.live;
+  if (!L || !L.units || !L.units.length) return 1;
+  const sum = L.units.reduce((acc, u) => acc + (u.lvl || 1), 0);
+  return clamp(sum / L.units.length, 1, 18);
+}
+
+// Chuẩn LMHT: Mắt Vật Tổ tồn tại 90–120 giây (tăng dần theo cấp độ trung bình của trận đấu)
+function getStealthWardDurationSec() {
+  const avgLvl = getMatchAvgLevel();
+  return Math.round(90 + ((avgLvl - 1) / 17) * 30);
+}
+
+// Chuẩn LMHT: Mắt Vật Tổ hồi lại 210–90 giây (giảm dần theo cấp độ trung bình của trận đấu)
+function getStealthWardRechargeSec() {
+  const avgLvl = getMatchAvgLevel();
+  return Math.round(210 - ((avgLvl - 1) / 17) * 120);
+}
+
+function getShortestTotemRechargeSec(side = 'blue') {
+  const L = M?.live;
+  if (!L) return 0;
+  const chargeDur = getStealthWardRechargeSec();
+  let best = Infinity;
+  L.units.filter(u => u.side === side && u.alive && (u.trinket || 'stealth_ward') === 'stealth_ward' && (u.totemCharges || 0) <= 0).forEach(u => {
+    const rem = Math.max(1, Math.ceil(chargeDur - (u.totemRechargeTimer || 0)));
+    if (rem < best) best = rem;
+  });
+  return Number.isFinite(best) ? best : 0;
+}
+
+function isWardVisibleToSide(wd, viewerSide) {
+  const L = M?.live;
+  if (!L || !wd) return false;
+  if (wd.side === viewerSide) return true;
+  if (wd.control || wd.wardType === 'farsight') return true;
+  if (L.sec < (wd.stealthAt || 0)) return true; // Hiện rõ trong vài giây đầu sau khi cắm rồi mới tàng hình!
+  if ((wd.revealedUntil || 0) > L.sec) return true;
+  if (L.sweeps.some(sw => sw.side === viewerSide && sw.until > L.sec && Math.hypot(sw.x - wd.x, sw.y - wd.y) <= sw.r)) return true;
+  if (L.wards.some(vw => vw.side === viewerSide && vw.control && vw.expiresAt > L.sec && Math.hypot(vw.x - wd.x, vw.y - wd.y) <= vw.r)) return true;
+  return false;
+}
+
+// Chuẩn LMHT: Mỗi đòn đánh thường lên mắt chỉ trừ đúng 1 máu, không áp dụng hiệu ứng đòn đánh!
+function damageWardByBasicAttack(ward, attacker, hits = 1) {
+  const L = M?.live;
+  if (!L || !ward) return false;
+  const dmg = Math.max(1, Math.floor(hits));
+  const curHp = ward.hp ?? (ward.control ? VISION_RULES.CONTROL_WARD_HP : ward.wardType === 'farsight' ? VISION_RULES.FARSIGHT_WARD_HP : VISION_RULES.STEALTH_WARD_HP);
+  ward.hp = Math.max(0, curHp - dmg);
+  if (ward.hp > 0) return false;
+  const idx = L.wards.indexOf(ward);
+  if (idx >= 0) L.wards.splice(idx, 1);
+  if (ward.side === 'blue' && ward.isFlank && L.splitPush) {
+    L.splitPush.flankWardId = null;
+  }
+  const killerSide = attacker?.side || (ward.side === 'blue' ? 'red' : 'blue');
+  if (killerSide === 'blue') {
+    L.bVision += 3;
+    awardTeamGold('blue', 30, attacker ? [attacker] : null);
+  } else {
+    L.rVision += 3;
+    awardTeamGold('red', 30, attacker ? [attacker] : null);
+  }
+  L.fx.push({ type: 'ring', x: ward.x, y: ward.y, r: 4, maxR: 20, color: '#E84057', a: 0.95 });
+  return true;
+}
 
 function getMaxStealthPerPlayer() {
   const eraId = M?.live?.eraId || M?.draft?.eraId || getActiveMatchEraId();
@@ -20976,26 +21263,307 @@ function getUnitMaxSupWards(u) {
 
 function unitHasWardCharge(u, isControl) {
   if (!u || !u.alive) return false;
-  if (isControl) return (u.controlStock || 0) > 0 || u.gold >= VISION_RULES.CONTROL_WARD_COST;
+  // Mắt Tím phải mua tại Bệ Đá Cổ trước mới có trong túi đồ!
+  if (isControl) return (u.controlStock || 0) > 0;
+  // Hỗ Trợ sau khi nâng cấp Đá Tỏa Sáng chỉ cắm được khi còn điểm (hết bắt buộc biến về nạp lại!)
   if (u.idx === 4 && u.supQuestDone) return (u.supWardCharges || 0) > 0;
   if (u.trinket === 'stealth_ward') return (u.totemCharges || 0) > 0;
   return false;
 }
 
-function triggerSupportWardRecall(u, reason = 'hết mắt Đá Tỏa Sáng') {
+function getAffordableItemsCount(u) {
+  if (!u) return 0;
+  const order = u.buildOrder && u.buildOrder.length ? u.buildOrder : (u.ch?.items || []);
+  let cumCost = 0;
+  let count = 0;
+  for (let k = 0; k < Math.min(6, order.length); k++) {
+    const id = order[k];
+    cumCost += getEffectiveItemCost(id, G?.patch);
+    if ((u.gold || 0) >= cumCost) count = k + 1;
+    else break;
+  }
+  return count;
+}
+
+function getPendingItemsCount(u) {
+  return Math.max(0, getAffordableItemsCount(u) - (u?.itemsBuilt || 0));
+}
+
+function performBaseShopAndRefill(u, opts = {}) {
+  const L = M?.live;
+  if (!L || !u) return { boughtItems: 0, boughtCtrl: 0, refilledSup: false };
+  const min = (L.sec || 0) / 60;
+  const silent = !!opts.silent;
+  const fromRespawn = !!opts.fromRespawn;
+  const isSup = u.idx === 4;
+
+  // 1. Hồi đầy máu tại Bệ Đá Cổ
+  u.hp = u.maxHp;
+
+  // 2. Mua đồ bằng lượng vàng tích lũy (chỉ mua được khi về nhà / hồi sinh!)
+  const order = u.buildOrder && u.buildOrder.length ? u.buildOrder : (u.ch?.items || []);
+  const newItems = getAffordableItemsCount(u);
+  let boughtItems = 0;
+  if (newItems > (u.itemsBuilt || 0)) {
+    const prev = u.itemsBuilt || 0;
+    u.itemsBuilt = newItems;
+    boughtItems = newItems - prev;
+    u.spikeTicks = 32;
+    if (!silent) {
+      for (let k = prev; k < newItems; k++) {
+        const itObj = BASE_ITEMS.find(x => x.id === order[k]);
+        if (itObj && itObj.role !== 'Boots') {
+          addLiveLog(`🛒 ${u.p.name} (${u.side === 'blue' ? M.blue.short : M.red.short}) về nhà mua thành công ${itObj.name}!`, u.side === 'blue' ? '#FACC15' : '#FDA4AF');
+        }
+      }
+    }
+  }
+  u.spentGold = Math.max(u.spentGold || 0, u.gold || 0);
+
+  // Mở khóa trang bị phòng thủ Clutch (Zhonya/QSS) khi về mua đủ 3 món
+  if (!u.defItem && min >= 13 && (u.itemsBuilt || 0) >= 3) {
+    u.defItem = getUnitDefItemType(u);
+    u.defItemCd = 0;
+    if (u.side === 'blue' && !silent) {
+      const lbl = u.defItem === 'zhonya' ? '⏳ Đồng Hồ Cát Zhonya (tự kích hoạt né dồn sát thương!)' : '💎 Khăn Giải Thuật QSS (tự giải CC cứng / kéo!)';
+      addLiveLog(`🛡️ ${u.p.name} (${u.ch.name}) đã mua ${lbl}`, u.defItem === 'zhonya' ? '#FACC15' : '#38BDF8');
+    }
+  }
+
+  // 3. Nạp mắt Đá Tỏa Sáng cho Hỗ Trợ (BẮT BUỘC về Bệ Đá Cổ mới nạp lại được sau khi nâng cấp!)
+  let refilledSup = false;
+  if (isSup && u.supQuestDone) {
+    const maxSup = getUnitMaxSupWards(u);
+    if ((u.supWardCharges || 0) < maxSup) {
+      u.supWardCharges = maxSup;
+      refilledSup = true;
+    }
+  }
+
+  // 4. Mua Mắt Tím tại Cửa Hàng Bệ Đá Cổ (SUP tối đa 2, các vị trí khác tối đa 1 từ phút 3:15)
+  const maxCtrl = isSup ? (VISION_RULES.MAX_CONTROL_STOCK || 2) : (min >= 3.2 ? 1 : 0);
+  let boughtCtrl = 0;
+  while ((u.controlStock || 0) < maxCtrl && (u.gold || 0) >= 120) {
+    u.controlStock = (u.controlStock || 0) + 1;
+    u.gold = Math.max(0, u.gold - VISION_RULES.CONTROL_WARD_COST);
+    u.spentGold = Math.min(u.spentGold, u.gold);
+    boughtCtrl++;
+  }
+
+  if (u.side === 'blue' && !silent && !fromRespawn && !opts.teamRecallBatch) {
+    const parts = [];
+    if (boughtItems > 0) parts.push(`mua +${boughtItems} trang bị`);
+    if (refilledSup) parts.push(`nạp đầy ${u.supWardCharges} Mắt Đá Tỏa Sáng`);
+    if (boughtCtrl > 0) parts.push(`+${boughtCtrl} 💎 Mắt Tím`);
+    addLiveLog(`🏠 ${u.p.name} (${ROLES[u.idx]}) đã biến về hồi 100% HP${parts.length ? ` (${parts.join(' · ')})` : ''}!`, '#38BDF8');
+  }
+  return { boughtItems, boughtCtrl, refilledSup };
+}
+
+function startUnitRecall(u, reason = 'hồi máu & mua đồ', opts = {}) {
   const L = M?.live;
   if (!L || !u || !u.alive || u.recallTask) return false;
   const home = u.side === 'blue' ? { x: 0.08, y: 0.92 } : { x: 0.92, y: 0.08 };
   u.wardTask = null;
-  u.recallTask = { startedAt: L.sec, x: home.x, y: home.y, reason };
-  if (u.side === 'blue') {
-    addLiveLog(`🏠 ${u.p.name} (${ROLES[u.idx]}) biến về Bệ Đá Cổ vì ${reason} để sạc đầy mắt & mua thêm Mắt Tím!`, '#38BDF8');
+  u.bloomTask = null;
+  u.sweepTask = null;
+  u.recallTask = {
+    startedAt: L.sec,
+    x: home.x,
+    y: home.y,
+    reason,
+    isTeamRecall: !!opts.isTeamRecall
+  };
+  u.state = 'recall';
+  if (u.side === 'blue' && !opts.silent) {
+    addLiveLog(`🏠 ${u.p.name} (${ROLES[u.idx]}) biến về Bệ Đá Cổ (${reason})!`, '#38BDF8');
   }
   return true;
 }
 
+function triggerSupportWardRecall(u, reason = 'hết mắt Đá Tỏa Sáng') {
+  return startUnitRecall(u, `${reason} — về nhà nạp lại mắt & mua đồ`);
+}
+
+function orderTeamRecall() {
+  const L = M?.live;
+  if (!L || L.ended || L.keyMoment) return false;
+  if ((L.teamRecallCd || 0) > L.sec) {
+    toast(`🏠 Lệnh Toàn Đội Biến Về đang hồi (${Math.ceil(L.teamRecallCd - L.sec)}s)!`, '#F97316');
+    return false;
+  }
+  const aliveBlue = L.units.filter(u => u.side === 'blue' && u.alive);
+  if (!aliveBlue.length) {
+    toast('Không có tuyển thủ nào đang sống để biến về!', '#E84057');
+    return false;
+  }
+  // Hủy play tạm nếu đang rảnh, thu hồi toàn bộ 5 tuyển thủ đang sống về Bệ Đá Cổ
+  L.teamRecallCd = L.sec + 22;
+  L.teamRecallBatchActive = true;
+  L.teamRecallBatchAt = L.sec;
+  let count = 0;
+  let pendingItems = 0;
+  aliveBlue.forEach(u => {
+    pendingItems += getPendingItemsCount(u);
+    if (!u.recallTask) {
+      if (startUnitRecall(u, 'Toàn đội biến về hồi máu & mua đồ', { isTeamRecall: true, silent: true })) count++;
+    } else {
+      u.recallTask.isTeamRecall = true;
+    }
+  });
+  SFX.play('tactic');
+  const supU = aliveBlue.find(u => u.idx === 4);
+  const supNeed = supU && supU.supQuestDone && (supU.supWardCharges || 0) < getUnitMaxSupWards(supU);
+  const notes = ['hồi 100% HP'];
+  if (pendingItems > 0) notes.push(`mua ${pendingItems} trang bị mới`);
+  if (supNeed) notes.push('nạp đầy Mắt Đá Tỏa Sáng cho SP');
+  addLiveLog(`🏠 [TOÀN ĐỘI BIẾN VỀ!] Cả ${aliveBlue.length} thành viên ${M.blue.short} đồng loạt biến về Bệ Đá Cổ (${notes.join(' · ')}) chuẩn bị cho giao tranh / mục tiêu sắp tới!`, '#38BDF8');
+  toast(`🏠 Toàn đội (${aliveBlue.length} người) đang biến về hồi máu & mua đồ!`, '#38BDF8');
+  updateControlButtons();
+  return count > 0;
+}
+
+// 📡 4 Khu vực Quét Mắt Oracle chuyên biệt (chỉ có hiệu lực khi đội có người cầm Máy Quét Oracle!)
+const SWEEP_ZONES = {
+  top_river: { id: 'top_river', short: '🌊 Sông Trên', label: 'Sông Trên (Hang Baron / Sâu)', x: 0.345, y: 0.365, r: 0.255, rolePrio: [1, 2, 4, 0, 3], antiTpLane: null },
+  bot_river: { id: 'bot_river', short: '🌊 Sông Dưới', label: 'Sông Dưới (Hang Rồng)', x: 0.655, y: 0.635, r: 0.255, rolePrio: [4, 1, 2, 3, 0], antiTpLane: null },
+  tp_top:    { id: 'tp_top',    short: '🛡️ Chống TP Top', label: 'Bụi Chống TP Bọc Đầu Top', x: 0.215, y: 0.245, r: 0.24, rolePrio: [1, 2, 0, 4, 3], antiTpLane: 'top' },
+  tp_bot:    { id: 'tp_bot',    short: '🛡️ Chống TP Bot', label: 'Bụi Chống TP Bọc Đầu Bot', x: 0.785, y: 0.755, r: 0.24, rolePrio: [4, 1, 2, 3, 0], antiTpLane: 'bot' }
+};
+
+function getSweepUnitForZone(side, zoneId) {
+  const L = M?.live;
+  if (!L) return null;
+  const z = SWEEP_ZONES[zoneId] || SWEEP_ZONES.bot_river;
+  const oracleAlive = L.units.filter(u => u.side === side && u.alive && u.trinket === 'oracle_lens');
+  if (!oracleAlive.length) return null;
+  for (const idx of z.rolePrio) {
+    const found = oracleAlive.find(u => u.idx === idx && !u.recallTask);
+    if (found) return found;
+  }
+  return oracleAlive.sort((a, b) => Math.hypot(a.x - z.x, a.y - z.y) - Math.hypot(b.x - z.x, b.y - z.y))[0];
+}
+
+function toggleSweepZoneMenu() {
+  const L = M?.live;
+  if (!L || L.ended || L.keyMoment) return;
+  const oracleAlive = L.units.filter(u => u.side === 'blue' && u.alive && u.trinket === 'oracle_lens');
+  if (!oracleAlive.length) {
+    toast('🔴 Chưa có tuyển thủ nào cầm Máy Quét Oracle (Rừng đổi ở 03:30, SP đổi khi xong nhiệm vụ 07:30) — Quét mắt chưa có hiệu lực!', '#F97316');
+    L.sweepMenuOpen = false;
+    updateControlButtons();
+    return;
+  }
+  L.sweepMenuOpen = !L.sweepMenuOpen;
+  SFX.play('click');
+  updateControlButtons();
+}
+
+function executeTargetedSweep(zoneId) {
+  const L = M?.live;
+  if (!L || L.ended || L.keyMoment) return false;
+  const z = SWEEP_ZONES[zoneId] || SWEEP_ZONES.bot_river;
+  const cost = 20;
+  if (L.cardCd.sweep > L.sec) {
+    toast(`📡 Quét Phá Mắt đang hồi (${Math.ceil(L.cardCd.sweep - L.sec)}s)!`, '#F97316');
+    return false;
+  }
+  if (L.energy < cost) {
+    toast('Chưa đủ Năng Lượng Chiến Thuật (cần 20⚡)!', '#E84057');
+    return false;
+  }
+  const sweeper = getSweepUnitForZone('blue', z.id);
+  if (!sweeper) {
+    toast('🔴 Không có tuyển thủ nào cầm Máy Quét Oracle đang sống — Quét mắt không có hiệu lực!', '#E84057');
+    L.sweepMenuOpen = false;
+    updateControlButtons();
+    return false;
+  }
+  L.energy -= cost;
+  L.cardCd.sweep = L.sec + 38;
+  L.sweepMenuOpen = false;
+  sweeper.wardTask = null;
+  sweeper.bloomTask = null;
+  sweeper.recallTask = null;
+  sweeper.sweepTask = {
+    zoneId: z.id,
+    label: z.label,
+    x: z.x,
+    y: z.y,
+    r: z.r,
+    antiTpLane: z.antiTpLane,
+    startedAt: L.sec
+  };
+  sweeper.state = 'sweep';
+  SFX.play('ward');
+  addLiveLog(`📡 [QUÉT MÁY QUÉT ORACLE] HLV cử ${sweeper.p.name} (${ROLES[sweeper.idx]} 🔴) chạy ra quét mắt khu vực ${z.label}!`, '#F43F5E');
+  updateControlButtons();
+  return true;
+}
+
+function completeUnitSweepArrival(u) {
+  const L = M?.live;
+  if (!L || !u || !u.sweepTask) return;
+  const task = u.sweepTask;
+  u.sweepTask = null;
+  u.state = 'lane';
+  // Kiểm tra chắc chắn người thực hiện vẫn đang cầm Máy Quét Oracle!
+  if (u.trinket !== 'oracle_lens') return;
+  const side = u.side;
+  const enemySide = side === 'blue' ? 'red' : 'blue';
+  const sx = u.x, sy = u.y;
+  const sweepR = task.r || 0.25;
+  L.sweeps.push({ side, x: sx, y: sy, r: sweepR, startAt: L.sec, until: L.sec + 9 });
+  L.fx.push({ type: 'ring', x: sx, y: sy, r: 8, maxR: 72, color: side === 'blue' ? '#F43F5E' : '#FB7185', a: 1 });
+  if (side === 'blue') L.blueSweepBuffUntil = Math.max(L.blueSweepBuffUntil || 0, L.sec + 45);
+  else L.redSweepBuffUntil = Math.max(L.redSweepBuffUntil || 0, L.sec + 45);
+
+  if (side === 'blue' && task.antiTpLane === 'top') L.antiTpTopUntil = Math.max(L.antiTpTopUntil || 0, L.sec + 55);
+  if (side === 'blue' && task.antiTpLane === 'bot') L.antiTpBotUntil = Math.max(L.antiTpBotUntil || 0, L.sec + 55);
+
+  const foundEnemyWards = L.wards.filter(w => w.side === enemySide && w.expiresAt > L.sec && Math.hypot(w.x - sx, w.y - sy) <= sweepR);
+  const clearedFlank = foundEnemyWards.some(w => w.isFlank);
+  let destroyedCount = 0;
+  if (foundEnemyWards.length) {
+    foundEnemyWards.forEach(w => {
+      w.revealedUntil = Math.max(w.revealedUntil || 0, L.sec + 10);
+      // Tướng cầm Máy Quét Oracle đánh thường từng phát (mỗi đòn -1 máu, đủ 3 đòn phá Mắt Vật Tổ / 4 đòn phá Mắt Tím)
+      const neededHits = w.hp ?? (w.control ? VISION_RULES.CONTROL_WARD_HP : VISION_RULES.STEALTH_WARD_HP);
+      let broken = false;
+      for (let h = 0; h < neededHits; h++) {
+        if (damageWardByBasicAttack(w, u, 1)) { broken = true; break; }
+      }
+      if (broken) destroyedCount++;
+    });
+    if (destroyedCount > 0 && side === 'blue') {
+      L.bVision += destroyedCount;
+      L.energy = Math.min(L.maxEnergy, L.energy + 4);
+    } else if (destroyedCount > 0 && side === 'red') {
+      L.rVision += destroyedCount;
+    }
+  }
+  const enemyUnits = L.units.filter(e => e.side === enemySide && e.alive && Math.hypot(e.x - sx, e.y - sy) <= sweepR);
+  enemyUnits.forEach(e => {
+    e.revealedUntil = Math.max(e.revealedUntil || 0, L.sec + 6);
+    if (side === 'blue') { e.lastSeenX = e.x; e.lastSeenY = e.y; e.lastSeenSec = L.sec; }
+  });
+  if (side === 'blue') {
+    const tpNote = task.antiTpLane
+      ? (clearedFlank ? ` • 🛡️ PHÁ SẠCH MẮT TP BỌC ĐẦU ${task.antiTpLane.toUpperCase()}!` : ` • 🛡️ Chống TP bọc đầu ${task.antiTpLane.toUpperCase()} (55s)`)
+      : '';
+    const spotTxt = enemyUnits.length ? ` • Phát hiện ${enemyUnits.map(e => e.p.name).join(', ')}!` : '';
+    if (destroyedCount) {
+      addLiveLog(`🔴 [MÁY QUÉT] ${u.p.name} (${ROLES[u.idx]}) quét ${task.label}: Phá ${destroyedCount} mắt ${M.red.short} (+${destroyedCount * 30}G, +4⚡)${tpNote}${spotTxt}`, '#0AC8B9');
+    } else {
+      addLiveLog(`🔴 [MÁY QUÉT] ${u.p.name} (${ROLES[u.idx]}) quét ${task.label}: Khu vực sạch mắt địch${tpNote}${spotTxt}`, '#38BDF8');
+    }
+  } else if (destroyedCount) {
+    addLiveLog(`🔴 ${u.p.name} (${M.red.short} • ${ROLES[u.idx]}) bật Máy Quét Oracle phá ${destroyedCount} mắt của ${M.blue.short}!`, '#FDA4AF');
+  }
+}
+
 const TRINKET_INFO = {
-  stealth_ward: { name: 'Mắt Vật Tổ', short: 'Vật Tổ', icon: '🟡', color: '#FACC15', rolesHint: 'TOP giữ cả trận · 5 vị trí dùng đầu trận' },
+  stealth_ward: { name: 'Mắt Vật Tổ', short: 'Vật Tổ', icon: '🟡', color: '#FACC15', rolesHint: '90–120s • 3 máu • Tối đa 2 điểm (hồi 210–90s theo cấp TB) • Tầm 625 • Max 3 mắt/người' },
   oracle_lens: { name: 'Máy Quét Oracle', short: 'Máy Quét', icon: '🔴', color: '#F43F5E', rolesHint: 'JGL (03:30), SUP (xong nhiệm vụ 07:30), MID Sát Thủ (Lv9)' },
   farsight: { name: 'Thấu Kính Viễn Thị', short: 'Viễn Thị', icon: '🔵', color: '#38BDF8', rolesHint: 'ADC & MID Pháp Sư/Xạ Thủ (Lv9)' }
 };
@@ -21055,15 +21623,28 @@ function getWardZoneCoords(side, zone) {
   return ids.map(id => byId[id]).filter(Boolean).map(b => ({ x: b.x, y: b.y, lane: b.lane, bushId: b.id }));
 }
 
-// Physically place a ward ONLY when a real champion arrives at (wx, wy) — or casts Farsight Alteration from safe range!
+// Physically place a ward ONLY when a real champion arrives within cast range (625) & owns a valid charge!
 function placeWardAtPoint(side, zone, wx, wy, isControl = false, placer = null, extra = {}) {
   const L = M?.live;
   if (!L) return null;
   const isFlank = !!extra.isFlank;
   const wardType = isFlank ? 'flank' : (extra.wardType || (isControl ? 'control' : 'stealth'));
-  const placerIdx = placer ? placer.idx : (isControl ? 4 : 4);
+  const placerIdx = placer ? placer.idx : 4;
   const actualControl = wardType === 'control';
   let replacedOld = false;
+
+  // Chặn cắm mắt vô tội vạ: BẮT BUỘC còn điểm tích trữ Mắt Vật Tổ / Đá Tỏa Sáng hoặc còn Mắt Tím trong túi đồ!
+  if (placer && !isFlank && wardType !== 'farsight' && !extra.freeEvent) {
+    if (actualControl) {
+      if ((placer.controlStock || 0) <= 0) return null;
+    } else if (placer.idx === 4 && placer.supQuestDone) {
+      if ((placer.supWardCharges || 0) <= 0) return null;
+    } else if (placer.trinket === 'stealth_ward') {
+      if ((placer.totemCharges || 0) <= 0) return null;
+    } else {
+      return null;
+    }
+  }
 
   if (isFlank) {
     L.wards = L.wards.filter(w => !(w.side === side && w.isFlank));
@@ -21086,8 +21667,6 @@ function placeWardAtPoint(side, zone, wx, wy, isControl = false, placer = null, 
     if (placer) {
       if ((placer.controlStock || 0) > 0) {
         placer.controlStock = Math.max(0, placer.controlStock - 1);
-      } else if (placer.gold >= VISION_RULES.CONTROL_WARD_COST) {
-        placer.gold = Math.max(0, placer.gold - VISION_RULES.CONTROL_WARD_COST);
       }
       // Nếu Hỗ Trợ vừa cắm hết cả Mắt Tím lẫn Mắt Đá Tỏa Sáng -> tự biến về sạc mắt & mua thêm 2 Mắt Tím!
       if (placer.idx === 4 && placer.supQuestDone && (placer.supWardCharges || 0) <= 0 && (placer.controlStock || 0) <= 0) {
@@ -21109,8 +21688,8 @@ function placeWardAtPoint(side, zone, wx, wy, isControl = false, placer = null, 
       if (idx >= 0) L.wards.splice(idx, 1);
     }
   } else {
-    // Tiêu hao điểm tích trữ chuẩn LMHT (Mắt Vật Tổ tối đa 2 điểm; Đá Tỏa Sáng SUP 3-4 điểm phải biến về nhà sạc!)
-    if (placer) {
+    // Tiêu hao điểm tích trữ chuẩn LMHT (Mắt Vật Tổ tối đa 2 điểm hồi 210-90s; Đá Tỏa Sáng SUP 3-4 điểm phải biến về nhà sạc!)
+    if (placer && !extra.freeEvent) {
       if (placer.idx === 4 && placer.supQuestDone) {
         placer.supWardCharges = Math.max(0, (placer.supWardCharges || 0) - 1);
         if (placer.supWardCharges <= 0 && !L.activePlay) {
@@ -21120,7 +21699,7 @@ function placeWardAtPoint(side, zone, wx, wy, isControl = false, placer = null, 
         placer.totemCharges = Math.max(0, (placer.totemCharges || 0) - 1);
       }
     }
-    // Chuẩn LMHT: Tối đa 3 Mắt Xanh (2 trong Kỷ Nguyên Đêm Mù) mỗi người chơi!
+    // Chuẩn LMHT: Tối đa 3 Mắt Tàng Hình / Vật Tổ (2 trong Đêm Mù) mỗi người — cắm mắt thứ 4 tự xóa mắt cũ nhất!
     const maxStealthPerPlayer = getMaxStealthPerPlayer();
     const ownStealth = L.wards.filter(w => w.side === side && w.expiresAt > L.sec && (w.wardType || 'stealth') === 'stealth' && !w.control && !w.isFlank && w.placerIdx === placerIdx);
     if (ownStealth.length >= maxStealthPerPlayer) {
@@ -21137,9 +21716,11 @@ function placeWardAtPoint(side, zone, wx, wy, isControl = false, placer = null, 
     }
   }
 
-  // Thời lượng chuẩn LMHT: Mắt Tím & Thấu Kính tồn tại vĩnh viễn tới khi bị phá; Đá Tỏa Sáng SUP 150s; Mắt Vật Tổ 90-120s
-  const stealthDur = (placer && placer.idx === 4 && placer.supQuestDone) ? 150 : Math.round(90 + Math.min(30, ((placer?.lvl || 1) - 1) * 1.8));
+  // Thời lượng chuẩn LMHT: Mắt Vật Tổ 90–120s theo cấp độ TB trận; Đá Tỏa Sáng SUP 150s; Mắt Tím & Thấu Kính tồn tại tới khi bị phá
+  const stealthDur = (placer && placer.idx === 4 && placer.supQuestDone) ? 150 : getStealthWardDurationSec();
   const duration = isFlank ? 140 : (wardType === 'control' || wardType === 'farsight') ? 99999 : stealthDur;
+  const maxHp = actualControl ? VISION_RULES.CONTROL_WARD_HP : wardType === 'farsight' ? VISION_RULES.FARSIGHT_WARD_HP : VISION_RULES.STEALTH_WARD_HP;
+  const stealthAt = (wardType === 'stealth' || isFlank) ? (L.sec + VISION_RULES.STEALTH_FADE_SEC) : 0;
   const ward = {
     id: `w_${side}_${Math.floor(L.sec)}_${randInt(100, 999)}`,
     side,
@@ -21150,6 +21731,9 @@ function placeWardAtPoint(side, zone, wx, wy, isControl = false, placer = null, 
     r: isFlank ? 0.118 : wardType === 'control' ? 0.128 : wardType === 'farsight' ? 0.092 : 0.112,
     control: actualControl,
     isFlank,
+    hp: maxHp,
+    maxHp,
+    stealthAt,
     placerIdx,
     placedBy: placer ? placer.p.name : '',
     placedAt: L.sec,
@@ -21252,10 +21836,10 @@ function orderUnitToWard(side, zone, isControl = false, preferredUnit = null) {
       .filter(u => u && (u.idx !== 4 || supAllowedForSpot));
 
     if (isControl) {
-      // Ưu tiên tướng đang có sẵn Mắt Tím trong túi đồ (tối đa 2) & chưa cắm Mắt Tím trên map!
+      // Chỉ tướng ĐÃ MUA sẵn Mắt Tím tại Bệ Đá Cổ (controlStock > 0) mới cắm được Mắt Tím!
       const withStock = aliveFree.filter(u => (u.controlStock || 0) > 0);
       const withoutCtrl = withStock.filter(u => getUnitWardCounts(side, u.idx).control < VISION_RULES.MAX_CONTROL_PER_PLAYER);
-      candidates = withoutCtrl.length ? withoutCtrl : (withStock.length ? withStock : aliveFree.filter(u => u.gold >= VISION_RULES.CONTROL_WARD_COST));
+      candidates = withoutCtrl.length ? withoutCtrl : withStock;
     } else {
       // Chỉ những người còn điểm tích trữ Mắt Vật Tổ (max 2) hoặc SUP còn mắt Đá Tỏa Sáng (3-4) mới đi cắm được!
       const wardCapable = aliveFree.filter(u => unitHasWardCharge(u, false));
@@ -21290,30 +21874,12 @@ function isPointInScryerCone(px, py, cone) {
   return diff <= cone.halfSpread;
 }
 
-function triggerScryerBloom(side = 'blue', preferredBloomId = null, actor = null) {
+// 🌸 Chỉ kích hoạt Hoa Soi Sáng khi có tướng (thường là Rừng hoặc SP) chạy ra tận nơi đập hoa!
+function activateScryerBloomHit(side = 'blue', bloomId = null, actor = null) {
   const L = M?.live;
   if (!L || L.ended || !L.blooms) return false;
-  const aliveBlooms = L.blooms.filter(b => b.alive);
-  if (!aliveBlooms.length) {
-    if (side === 'blue') toast('Chưa có Hoa Soi Sáng nào mọc sẵn trên bản đồ!', '#94A3B8');
-    return false;
-  }
-  let bloom = preferredBloomId ? aliveBlooms.find(b => b.id === preferredBloomId) : null;
-  if (!bloom) {
-    // Ưu tiên hoa thuộc phần rừng đội mình gần vùng mục tiêu đang ưu tiên nhất
-    const zone = side === 'blue' ? (L.visionZone || 'dragon') : (L.redAI?.visionZone || 'dragon');
-    const ctr = getZoneCenter(side, zone);
-    const ownSide = aliveBlooms.filter(b => b.side === side);
-    const pool = ownSide.length ? ownSide : aliveBlooms;
-    bloom = [...pool].sort((a, b) => Math.hypot(a.aimX - ctr.x, a.aimY - ctr.y) - Math.hypot(b.aimX - ctr.x, b.aimY - ctr.y))[0];
-  }
-  if (!bloom) return false;
-
-  const user = actor || L.units.find(u => u.side === side && (u.idx === 1 || u.idx === 4 || u.idx === 2) && u.alive);
-  if (!user) {
-    if (side === 'blue') toast('Không có tuyển thủ nào đang sống để đập Hoa Soi Sáng!', '#F97316');
-    return false;
-  }
+  const bloom = L.blooms.find(b => b.id === bloomId && b.alive);
+  if (!bloom || !actor || !actor.alive) return false;
 
   const bloomEra = getSeasonRules(L.eraId || getActiveMatchEraId());
   const bloomW = bloomEra?.combat?.bloomWeight || 1.0;
@@ -21356,10 +21922,10 @@ function triggerScryerBloom(side = 'blue', preferredBloomId = null, actor = null
     cleared.forEach(w => L.fx.push({ type: 'ring', x: w.x, y: w.y, r: 4, maxR: 20, color: '#38BDF8', a: 1 }));
     if (side === 'blue') {
       L.bVision += Math.round(cleared.length * 3 * bloomW);
-      awardTeamGold('blue', cleared.length * 30, [user]);
+      awardTeamGold('blue', cleared.length * 30, [actor]);
     } else {
       L.rVision += Math.round(cleared.length * 3 * bloomW);
-      awardTeamGold('red', cleared.length * 30, [user]);
+      awardTeamGold('red', cleared.length * 30, [actor]);
     }
   }
   if (side === 'blue') {
@@ -21370,7 +21936,7 @@ function triggerScryerBloom(side = 'blue', preferredBloomId = null, actor = null
     SFX.play('ward');
     const spTxt = spottedEnemies.length ? ` • Phát hiện ${spottedEnemies.map(u => `${u.p.name} (${ROLES[u.idx]})`).join(', ')}!` : '';
     const wTxt = cleared.length ? ` • Phá ${cleared.length} mắt địch (+${cleared.length * 30}G)!` : (foundWards.length ? ` • Lộ ${foundWards.length} mắt địch!` : ' • Khu vực sạch mắt địch.');
-    addLiveLog(`🌸 [HOA SOI SÁNG] ${user.p.name} đập hoa (${bloom.label})${wTxt}${spTxt}`, '#38BDF8');
+    addLiveLog(`🌸 [HOA SOI SÁNG] ${actor.p.name} (${ROLES[actor.idx]}) đã chạy tới đập hoa (${bloom.label})${wTxt}${spTxt}`, '#38BDF8');
     updateControlButtons();
   } else {
     L.rVision += visGain;
@@ -21378,8 +21944,75 @@ function triggerScryerBloom(side = 'blue', preferredBloomId = null, actor = null
       L.redSweepBuffUntil = Math.max(L.redSweepBuffUntil || 0, L.sec + sweepDur);
     }
     if (spottedEnemies.length || cleared.length) {
-      addLiveLog(`🌸 ${M.red.short} đập Hoa Soi Sáng (${bloom.label})${cleared.length ? ` phá ${cleared.length} mắt của bạn` : ''}${spottedEnemies.length ? ` & phát hiện ${spottedEnemies.map(u => u.p.name).join(', ')}` : ''}!`, '#FDA4AF');
+      addLiveLog(`🌸 ${actor.p.name} (${M.red.short} • ${ROLES[actor.idx]}) chạy ra đập Hoa Soi Sáng (${bloom.label})${cleared.length ? ` phá ${cleared.length} mắt của bạn` : ''}${spottedEnemies.length ? ` & phát hiện ${spottedEnemies.map(u => u.p.name).join(', ')}` : ''}!`, '#FDA4AF');
     }
+  }
+  return true;
+}
+
+function triggerScryerBloom(side = 'blue', preferredBloomId = null, actor = null) {
+  const L = M?.live;
+  if (!L || L.ended || !L.blooms) return false;
+  const aliveBlooms = L.blooms.filter(b => b.alive);
+  if (!aliveBlooms.length) {
+    if (side === 'blue') toast('Chưa có Hoa Soi Sáng nào mọc sẵn trên bản đồ!', '#94A3B8');
+    return false;
+  }
+  let bloom = preferredBloomId ? aliveBlooms.find(b => b.id === preferredBloomId) : null;
+  if (!bloom) {
+    const zone = side === 'blue' ? (L.visionZone || 'dragon') : (L.redAI?.visionZone || 'dragon');
+    const ctr = getZoneCenter(side, zone);
+    const ownSide = aliveBlooms.filter(b => b.side === side);
+    const pool = ownSide.length ? ownSide : aliveBlooms;
+    bloom = [...pool].sort((a, b) => Math.hypot(a.aimX - ctr.x, a.aimY - ctr.y) - Math.hypot(b.aimX - ctr.x, b.aimY - ctr.y))[0];
+  }
+  if (!bloom) return false;
+
+  // Tránh cử 2 người cùng chạy vào 1 bông hoa
+  if (L.units.some(u => u.side === side && u.alive && u.bloomTask?.bloomId === bloom.id)) {
+    if (side === 'blue') toast('🌸 Đã có đồng đội đang chạy ra đập Hoa Soi Sáng này!', '#38BDF8');
+    return false;
+  }
+
+  // Ưu tiên cử Rừng (cánh trên) hoặc Hỗ Trợ (cánh dưới), chỉ dự phòng Mid/Top/AD nếu Rừng & SP đang chết/bận
+  const isTopBloom = (bloom.id || '').includes('top') || (bloom.x + bloom.y < 0.90);
+  const roleOrder = isTopBloom ? [1, 4, 2, 0, 3] : [4, 1, 2, 3, 0];
+  let runner = (actor && actor.alive) ? actor : null;
+  if (!runner) {
+    const freePool = L.units.filter(u => u.side === side && u.alive && !u.recallTask && !u.bloomTask);
+    for (const rIdx of roleOrder) {
+      const f = freePool.find(u => u.idx === rIdx);
+      if (f) { runner = f; break; }
+    }
+    if (!runner) {
+      runner = L.units.filter(u => u.side === side && u.alive)
+        .sort((a, b) => Math.hypot(a.x - bloom.x, a.y - bloom.y) - Math.hypot(b.x - bloom.x, b.y - bloom.y))[0];
+    }
+  }
+  if (!runner) {
+    if (side === 'blue') toast('Không có tuyển thủ nào đang sống để chạy ra đập Hoa Soi Sáng!', '#F97316');
+    return false;
+  }
+
+  // Nếu tướng đang đứng ngay cạnh hoa thì kích hoạt luôn, ngược lại PHẢI chạy ra tận nơi đập hoa!
+  if (Math.hypot(runner.x - bloom.x, runner.y - bloom.y) <= 0.06) {
+    return activateScryerBloomHit(side, bloom.id, runner);
+  }
+  runner.wardTask = null;
+  runner.sweepTask = null;
+  runner.bloomTask = {
+    bloomId: bloom.id,
+    x: bloom.x,
+    y: bloom.y,
+    label: bloom.label,
+    startedAt: L.sec
+  };
+  runner.state = 'bloom';
+  if (side === 'blue') {
+    SFX.play('click');
+    addLiveLog(`🌸 HLV cử ${runner.p.name} (${ROLES[runner.idx]}) chạy ra đập Hoa Soi Sáng (${bloom.label})!`, '#38BDF8');
+    toast(`🌸 ${runner.p.name} (${ROLES[runner.idx]}) đang chạy ra đập Hoa Soi Sáng!`, '#38BDF8');
+    updateControlButtons();
   }
   return true;
 }
@@ -21530,11 +22163,16 @@ function getStagePower(side) {
   const an = L.analysis[side];
   let base = min < 14 ? an.early : min < 26 ? an.mid : an.late;
   const sideUnits = L.units.filter(u => u.side === side);
+  const oppUnits = L.units.filter(u => u.side !== side);
   const aliveUnits = sideUnits.filter(u => u.alive);
   const aliveRatio = aliveUnits.length / 5;
   const totalGold = sideUnits.reduce((s, u) => s + u.gold, 0);
-  const oppGold = L.units.filter(u => u.side !== side).reduce((s, u) => s + u.gold, 0);
-  const goldMod = clamp((totalGold - oppGold) / 1600, -10, 10);
+  const oppGold = oppUnits.reduce((s, u) => s + u.gold, 0);
+  // Vàng ĐÃ MUA ĐỒ (spentGold) mới phát huy 100% sức mạnh; vàng chưa về mua đồ chỉ tính 22% (ép biến về mua đồ trước combat!)
+  const effGold = sideUnits.reduce((s, u) => s + Math.min(u.gold, u.spentGold || 500) + Math.max(0, u.gold - (u.spentGold || 500)) * 0.22, 0);
+  const oppEffGold = oppUnits.reduce((s, u) => s + Math.min(u.gold, u.spentGold || 500) + Math.max(0, u.gold - (u.spentGold || 500)) * 0.22, 0);
+  // Giảm hệ số double-count (vì áp cho cả 2 phe) để chênh lệch 2 OVR không bị snowball 3x!
+  const goldMod = clamp((effGold - oppEffGold) / 4200, -3.5, 3.5);
   const era = getSeasonRules(L.eraId || getActiveMatchEraId());
   const myDragList = side === 'blue' ? (L.bDragTypes || []) : (L.rDragTypes || []);
   const dragCount = myDragList.length || (side === 'blue' ? L.bDrag : L.rDrag);
@@ -21567,22 +22205,16 @@ function getStagePower(side) {
   if (L.obj?.dragon?.riftTransformed && riftElObj) {
     if ((riftElObj.bestComps || []).includes(an.comp.id)) terrainMod += 1.1;
     if (riftElObj.id === 'infernal') {
-      // Infernal Cinders rơi ưu tiên nhiều hơn bên nửa sân đội thua vàng (+Ability Haste & +150% decaying MS)
       terrainMod += totalGold < oppGold - 1200 ? 0.95 : 0.45;
     } else if (riftElObj.id === 'mountain') {
-      // Vách đá mới quanh Bùa, Bãi Chim Xanh & cửa Hang Rồng tạo nút cổ chai cho đội giao tranh/bảo kê
       if (an.comp.id === 'engage' || an.comp.id === 'protect') terrainMod += 0.55;
     } else if (riftElObj.id === 'ocean') {
-      // 6 bụi phình to + 2 bụi mới trước cửa Hang Rồng + 4 Quả Hồi Phục + 12 vũng nước (Thủy Thượng Phiêu)
       terrainMod += 0.35;
     } else if (riftElObj.id === 'cloud') {
-      // Luồng gió +20%/+35% tốc chạy + 6 Hoa Soi Sáng hỗ trợ đảo cánh & đẩy lẻ
       if (an.comp.id === 'split' || an.comp.id === 'engage') terrainMod += 0.45;
     } else if (riftElObj.id === 'hextech') {
-      // 6 cặp Cổng Hextech (4 cặp 1 chiều từ nhà + 2 cặp 2 chiều Bùa Xanh ↔ Baron/Rồng) tăng mạnh nhịp tập trung & bọc hậu
       terrainMod += 0.45;
     } else if (riftElObj.id === 'chemtech') {
-      // Hoa Rừng đột biến: Quả Kích Thích tạo giáp, Hoa Ánh Lửa +40% MS & hạ mắt còn 1 HP, Hạt Thông Nổ đẩy 2x
       terrainMod += totalGold < oppGold - 1500 ? 1.0 : 0.45;
     }
   }
@@ -21590,16 +22222,15 @@ function getStagePower(side) {
   const baronPow = (apCount >= 2 && era.voidObj.baronApPow) ? era.voidObj.baronApPow : (era.voidObj.baronPow || 6.0);
   const baronMod = (L.baronBuff.side === side && L.baronBuff.until > L.sec) ? baronPow : 0;
 
-  // Feats Race permanent combat18 buff + Noxus S15 Blood Petals + Pressure Cooker Underdog Fury grit (symmetric!)
   const featsMod = (L.featsRace?.winner === side && L.featsRace?.reward?.id === 'combat18') ? 1.8 : 0;
   const petalsCnt = side === 'blue' ? (L.bPetals || 0) : (L.rPetals || 0);
   const petalsMod = L.eraId === 'feats_race' ? Math.min(2.4, petalsCnt * 0.12) : 0;
   const underdogGritMod = (L.eraId === 'pressure_cooker' && L.eraMod?.mood?.id === 'underdog_fury' && totalGold <= oppGold - 2500) ? 1.6 : 0;
 
-  // Ultimate R readiness modifier (crucial for timing fights!)
+  // Ultimate R readiness modifier (balanced for both sides)
   const myUlts = getReadyUltsCount(side);
   const oppUlts = getReadyUltsCount(side === 'blue' ? 'red' : 'blue');
-  const ultMod = clamp((myUlts - oppUlts) * 0.95, -4.2, 4.2);
+  const ultMod = clamp((myUlts - oppUlts) * 0.62, -2.5, 2.5);
 
   // Vision Advantage Modifier (Wards + Active Scuttle Vision Shrines!)
   const shrineWeight = (sh) => sh.id === 'bot' ? (era.combat.scuttleShrineBotWeight || 1.5) : (era.combat.scuttleShrineWeight || 1.5);
@@ -21608,10 +22239,10 @@ function getStagePower(side) {
   const rActiveWards = L.wards.filter(w => w.side === 'red' && w.expiresAt > L.sec).length
     + (L.scuttleShrines || []).filter(sh => sh.side === 'red' && sh.expiresAt > L.sec).reduce((s, sh) => s + shrineWeight(sh), 0);
   const visDiff = (side === 'blue' ? (bActiveWards - rActiveWards) : (rActiveWards - bActiveWards));
-  const visCap = era.combat.visionCap || 3.0;
-  let visionMod = clamp(visDiff * 0.85, -visCap, visCap);
-  if (side === 'blue' && L.blueSweepBuffUntil > L.sec) visionMod += 1.6;
-  if (side === 'red' && L.redSweepBuffUntil > L.sec) visionMod += 1.6;
+  const visCap = Math.min(2.2, era.combat.visionCap || 2.2);
+  let visionMod = clamp(visDiff * 0.55, -visCap, visCap);
+  if (side === 'blue' && L.blueSweepBuffUntil > L.sec) visionMod += 1.0;
+  if (side === 'red' && L.redSweepBuffUntil > L.sec) visionMod += 1.0;
 
   // Rebalanced Stance + Win Condition + Counter-Play Modifiers
   let tacticMod = 0;
@@ -21648,38 +22279,38 @@ function getStagePower(side) {
     tacticMod += Math.max(0, redWcFit.mod * 0.85) + (L.redAI?.counterBonus || 0);
   }
 
-  // Anti-Heal Counter-Item & In-Match Mental (Tilt / Clutch) Modifiers
+  // Anti-Heal Counter-Item & In-Match Mental (Tilt / Clutch) Modifiers — capped so mental never creates an unrecoverable 17-pt snowball!
   const oppSide = side === 'blue' ? 'red' : 'blue';
   const hasAntiHeal = side === 'blue' ? !!L.blueAntiHeal : !!L.redAntiHeal;
   const oppHealers = typeof getSideHealSustainCount === 'function' ? getSideHealSustainCount(oppSide) : 0;
-  const antiHealMod = hasAntiHeal ? clamp(oppHealers > 0 ? 1.4 + oppHealers * 1.35 : 0.3, 0, 5.5) : 0;
-  const mentalMod = aliveUnits.reduce((s, u) => {
+  const antiHealMod = hasAntiHeal ? clamp(oppHealers > 0 ? 1.2 + oppHealers * 1.05 : 0.3, 0, 4.2) : 0;
+  const mentalMod = clamp(aliveUnits.reduce((s, u) => {
     const ms = u.mentalScore || 0;
-    return s + (ms >= 35 ? 1.8 : ms <= -35 ? -1.6 : 0);
-  }, 0);
+    return s + (ms >= 35 ? 0.85 : ms <= -35 ? -0.80 : 0);
+  }, 0), -2.8, 2.8);
 
   // Patch & Black-Market Item Buff/Nerf/Rework Live Combat Impact (per-unit & team capped)
-  const itemMaxCap = L.eraId === 'item_forecast' ? 2.8 : 2.6;
-  const itemTeamCap = L.eraId === 'item_forecast' ? 6.5 : 5.5;
+  const itemMaxCap = L.eraId === 'item_forecast' ? 2.2 : 1.8;
+  const itemTeamCap = L.eraId === 'item_forecast' ? 4.8 : 4.0;
   const itemPatchMod = clamp(aliveUnits.reduce((sum, u) => {
     const order = (u.buildOrder && u.buildOrder.length) ? u.buildOrder : (u.ch?.items || []);
     let uMod = 0;
     for (let k = 0; k < Math.min(u.itemsBuilt || 0, order.length); k++) {
       uMod += getItemPatchPowerDelta(order[k], G?.patch);
     }
-    return sum + clamp(uMod, -2.0, itemMaxCap);
-  }, 0), -5.5, itemTeamCap);
+    return sum + clamp(uMod, -1.6, itemMaxCap);
+  }, 0), -4.0, itemTeamCap);
 
   // Weekly Tactical Drill Bonus (from Training Tab)
   let drillMod = 0;
   if (side === 'blue' && L.weeklyDrill) {
-    if (L.weeklyDrill === 'protect_5v5') drillMod = 2.2;
-    else if (L.weeklyDrill === 'obj_bait' && (L.objBait?.active || visDiff >= 1)) drillMod = 2.4;
-    else if (L.weeklyDrill === 'split131' && L.splitPush?.active) drillMod = 2.4;
-    else drillMod = 0.8;
+    if (L.weeklyDrill === 'protect_5v5') drillMod = 1.6;
+    else if (L.weeklyDrill === 'obj_bait' && (L.objBait?.active || visDiff >= 1)) drillMod = 1.8;
+    else if (L.weeklyDrill === 'split131' && L.splitPush?.active) drillMod = 1.8;
+    else drillMod = 0.6;
   }
 
-  return (base + goldMod + dragMod + dragTraitMod + soulMod + terrainMod + elderMod + baronMod + featsMod + petalsMod + underdogGritMod + ultMod + visionMod + tacticMod + antiHealMod + mentalMod + itemPatchMod + drillMod) * (0.48 + 0.52 * aliveRatio);
+  return (base + goldMod + dragMod + dragTraitMod + soulMod + terrainMod + elderMod + baronMod + featsMod + petalsMod + underdogGritMod + ultMod + visionMod + tacticMod + antiHealMod + mentalMod + itemPatchMod + drillMod) * (0.65 + 0.35 * aliveRatio);
 }
 
 function startLiveRiftGame() {
@@ -21703,10 +22334,11 @@ function startLiveRiftGame() {
       x: .10, y: .90, tx: .10, ty: .90,
       lastSeenX: .10, lastSeenY: .90, lastSeenSec: -99,
       hp: bHp, maxHp: bHp, alive: true, respawn: 0, lvl: 1, xp: 0,
-      k: 0, d: 0, a: 0, cs: 0, gold: 500, dmg: 0,
+      k: 0, d: 0, a: 0, cs: 0, gold: 500, spentGold: 500, dmg: 0,
       buildOrder: buildUnitLoadout(bCh, i, M.draft.buildPlan || 'standard'),
-      itemsBuilt: 0, trinket: 'stealth_ward', supQuestDone: false, farsightCd: 0, revealedUntil: 0,
-      totemCharges: 2, totemRechargeTimer: 0, supWardCharges: 0, controlStock: i === 4 ? 1 : 0, recallTask: null,
+      itemsBuilt: i === 4 ? 1 : 0, trinket: 'stealth_ward', supQuestDone: false, farsightCd: 0, revealedUntil: 0,
+      totemCharges: 1, totemRechargeTimer: 0, supWardCharges: 0, controlStock: i === 4 ? 1 : 0, recallTask: null,
+      bloomTask: null, sweepTask: null,
       spells: bSpells, spellCd: [0, 0],
       ultCd: 0, ultMaxCd: bUlt, baseUltMaxCd: bUlt,
       defItem: null, defItemCd: 0,
@@ -21720,10 +22352,11 @@ function startLiveRiftGame() {
       x: .90, y: .10, tx: .90, ty: .10,
       lastSeenX: .90, lastSeenY: .10, lastSeenSec: -99,
       hp: rHp, maxHp: rHp, alive: true, respawn: 0, lvl: 1, xp: 0,
-      k: 0, d: 0, a: 0, cs: 0, gold: 500, dmg: 0,
+      k: 0, d: 0, a: 0, cs: 0, gold: 500, spentGold: 500, dmg: 0,
       buildOrder: buildUnitLoadout(rCh, i, 'standard'),
-      itemsBuilt: 0, trinket: 'stealth_ward', supQuestDone: false, farsightCd: 0, revealedUntil: 0,
-      totemCharges: 2, totemRechargeTimer: 0, supWardCharges: 0, controlStock: i === 4 ? 1 : 0, recallTask: null,
+      itemsBuilt: i === 4 ? 1 : 0, trinket: 'stealth_ward', supQuestDone: false, farsightCd: 0, revealedUntil: 0,
+      totemCharges: 1, totemRechargeTimer: 0, supWardCharges: 0, controlStock: i === 4 ? 1 : 0, recallTask: null,
+      bloomTask: null, sweepTask: null,
       spells: rSpells, spellCd: [0, 0],
       ultCd: 0, ultMaxCd: rUlt, baseUltMaxCd: rUlt,
       defItem: null, defItemCd: 0,
@@ -21980,7 +22613,8 @@ function setLiveVisionZone(vz) {
     defense: '🛡️ Phòng Thủ Rừng Nhà'
   };
   const walker = orderUnitToWard('blue', vz, false);
-  toast(`Ưu tiên cắm mắt: ${vLbl[vz] || vz}${walker ? ` (${walker.p.name} đang di chuyển ra cắm!)` : ''}`, '#38BDF8');
+  const waitSec = !walker ? getShortestTotemRechargeSec('blue') : 0;
+  toast(`Ưu tiên cắm mắt: ${vLbl[vz] || vz}${walker ? ` (${walker.p.name} đang di chuyển ra cắm!)` : (waitSec > 0 ? ` — ⏳ Mắt Vật Tổ đang hồi (${waitSec}s), chờ hồi mắt!` : ' — Chưa có tướng còn điểm mắt!')}`, walker ? '#38BDF8' : '#F97316');
   updateControlButtons();
 }
 
@@ -22166,7 +22800,7 @@ function orderUnitToWardBush(bush, isControl = false) {
     .filter(u => u.side === 'blue' && u.alive && !u.recallTask && (u.idx !== 4 || supAllowed))
     .sort((a, b) => Math.hypot(a.x - bush.x, a.y - bush.y) - Math.hypot(b.x - bush.x, b.y - bush.y));
   const wardCapable = eligible.filter(u => isControl
-    ? ((u.controlStock || 0) > 0 || u.gold >= VISION_RULES.CONTROL_WARD_COST) && getUnitWardCounts('blue', u.idx).control < VISION_RULES.MAX_CONTROL_PER_PLAYER
+    ? (u.controlStock || 0) > 0 && getUnitWardCounts('blue', u.idx).control < VISION_RULES.MAX_CONTROL_PER_PLAYER
     : unitHasWardCharge(u, false));
   const fallbackCapable = eligible.filter(u => unitHasWardCharge(u, isControl));
   const walker = wardCapable[0] || fallbackCapable[0];
@@ -22174,9 +22808,12 @@ function orderUnitToWardBush(bush, isControl = false) {
     const supDry = L.units.find(u => u.side === 'blue' && u.idx === 4 && u.alive && !u.recallTask && u.supQuestDone && (u.supWardCharges || 0) <= 0);
     if (supDry && !isControl) {
       triggerSupportWardRecall(supDry, 'hết mắt Đá Tỏa Sáng');
-      toast('🏠 Hỗ Trợ đã hết mắt — đang biến về nhà sạc lại Đá Tỏa Sáng!', '#F97316');
+      toast('🏠 Hỗ Trợ đã hết mắt Đá Tỏa Sáng — đang biến về nhà nạp lại mắt!', '#F97316');
     } else {
-      toast(isControl ? '⚠️ Không có tướng gần đó đủ vàng/Mắt Tím để cắm!' : '⚠️ Các tướng quanh bụi đều đang hết điểm Mắt Vật Tổ (tối đa 2 điểm)!', '#F97316');
+      const waitSec = !isControl ? getShortestTotemRechargeSec('blue') : 0;
+      toast(isControl
+        ? '⚠️ Không có tướng gần đó mang sẵn Mắt Tím (cần Biến Về nhà để mua Mắt Tím)!'
+        : (waitSec > 0 ? `⏳ Mắt Vật Tổ đang hồi (sớm nhất còn ${waitSec}s) — không thể cắm liên tục!` : '⚠️ Các tướng quanh bụi đều đang hết điểm mắt!'), '#F97316');
     }
     return null;
   }
@@ -23482,13 +24119,14 @@ function castChampSkill(side, roleIdx, skillId, targetChoice = null, opts = {}) 
     const atkGrp = [...new Set([u, ...allies, ...(jgl && Math.hypot(jgl.x - tPos.x, jgl.y - tPos.y) < 0.35 ? [jgl] : [])])];
 
     if (enemies.length) {
-      const powerBonus = (5.2 + (sk.saveAlly ? 1.4 : 0)) * mastScale;
+      const powerBonus = (3.6 + (sk.saveAlly ? 1.0 : 0)) * mastScale * (opts.isAuto ? 0.65 : 1.0);
       const res = simulateTeamfight(
         tPos.x, tPos.y,
         side === 'blue' ? atkGrp : enemies,
         side === 'blue' ? enemies : atkGrp,
         `${u.ch.name} ${sk.name} đảo ${bestLane.toUpperCase()}`,
-        side === 'blue' ? powerBonus : -powerBonus
+        side === 'blue' ? powerBonus : -powerBonus,
+        { maxDeaths: opts.isAuto ? 1 : 2 }
       );
       const won = res.winner === side;
       if (won) {
@@ -23550,13 +24188,14 @@ function castChampSkill(side, roleIdx, skillId, targetChoice = null, opts = {}) 
       const fb = killUnit(target, u, nearbyAllies, pullX, pullY);
       addLiveLog(`${fb ? '🩸 CHIẾN CÔNG ĐẦU! ' : ''}${sk.icon}${autoTag} [${u.ch.name} • ${sk.name}] ${u.p.name} (${myTeam.short}) ${actVerb} & bốc hơi ${target.p.name} (${target.ch.name})!`, side === 'blue' ? '#F97316' : '#E84057');
     } else if (nearbyAllies.length >= 2) {
-      const bonus = (saveRes.saved ? 2.4 : 6.2) * mastScale;
+      const bonus = (saveRes.saved ? 1.8 : 4.0) * mastScale * (opts.isAuto ? 0.65 : 1.0);
       const res = simulateTeamfight(
         pullX, pullY,
         side === 'blue' ? nearbyAllies : nearbyDefs,
         side === 'blue' ? nearbyDefs : nearbyAllies,
         `${u.ch.name} ${sk.name} ${sk.kick ? 'đá về' : 'kéo bắt'} ${target.p.name}`,
-        side === 'blue' ? bonus : -bonus
+        side === 'blue' ? bonus : -bonus,
+        { maxDeaths: opts.isAuto ? 1 : 2 }
       );
       addLiveLog(`${sk.icon}${autoTag} [${u.ch.name} • ${sk.name}] ${u.p.name} (${myTeam.short}) ${actVerb} ${target.p.name} (${target.ch.name}) về giữa đội hình — ${res.winner === side ? 'hạ gục ngoạn mục!' : 'nhưng đối thủ kịp phản công cứu nguy!'}`, side === 'blue' ? '#F97316' : '#E84057');
     } else {
@@ -23648,13 +24287,14 @@ function castChampSkill(side, roleIdx, skillId, targetChoice = null, opts = {}) 
 
     const nearbyAllies = L.units.filter(x => x.side === side && x.alive && (x === u || Math.hypot(x.x - target.x, x.y - target.y) <= 0.38));
     if (nearbyAllies.length >= 2) {
-      const ccBonus = ((sk.aoe ? 5.6 + Math.min(3, hitTargets.length) * 0.9 : 5.4) - (saveRes.saved ? 2.6 : 0)) * mastScale;
+      const ccBonus = ((sk.aoe ? 3.8 + Math.min(3, hitTargets.length) * 0.6 : 3.5) - (saveRes.saved ? 1.8 : 0)) * mastScale * (opts.isAuto ? 0.65 : 1.0);
       const res = simulateTeamfight(
         target.x, target.y,
         side === 'blue' ? nearbyAllies : hitTargets,
         side === 'blue' ? hitTargets : nearbyAllies,
         `${u.ch.name} ${sk.name} CC cứng`,
-        side === 'blue' ? ccBonus : -ccBonus
+        side === 'blue' ? ccBonus : -ccBonus,
+        { maxDeaths: opts.isAuto ? 1 : 2 }
       );
       addLiveLog(`${sk.icon}${autoTag} [${u.ch.name} • ${sk.name}] ${u.p.name} (${myTeam.short}) tung CC cứng khóa ${sk.aoe ? `${hitTargets.length} tướng địch` : target.p.name} — ${res.winner === side ? 'mở giao tranh thắng áp đảo!' : 'gây sát thương lớn nhưng địch kịp rút lui!'}`, side === 'blue' ? '#818CF8' : '#E84057');
     } else {
@@ -23727,7 +24367,8 @@ function castChampSkill(side, roleIdx, skillId, targetChoice = null, opts = {}) 
           side === 'blue' ? nearbyAllies : [target],
           side === 'blue' ? [target] : nearbyAllies,
           `${u.ch.name} ${sk.name} làm choáng mở giao tranh`,
-          side === 'blue' ? 5.2 * mastScale : -5.2 * mastScale
+          (side === 'blue' ? 3.6 * mastScale : -3.6 * mastScale) * (opts.isAuto ? 0.65 : 1.0),
+          { maxDeaths: 1 }
         );
         addLiveLog(`${sk.icon}${autoTag} [${u.ch.name} • ${sk.name}] ${u.p.name} bắn trúng ${target.p.name} làm choáng 3 giây — đồng đội ập vào ${res.winner === side ? 'hạ gục ngoạn mục!' : 'ép mất phép bổ trợ!'}`, side === 'blue' ? '#38BDF8' : '#FB7185');
       } else {
@@ -24221,6 +24862,56 @@ function updateControlButtons() {
 
   const wardBtn = $('tCard_send_ward');
   const sweepBtn = $('tCard_sweep');
+  const oracleHolders = L.units.filter(u => u.side === 'blue' && u.alive && u.trinket === 'oracle_lens');
+  if (sweepBtn) {
+    if (!oracleHolders.length) {
+      sweepBtn.disabled = true;
+      const sub = sweepBtn.querySelector('.cd-tag');
+      if (sub) sub.textContent = '(Cần Máy Quét)';
+      sweepBtn.title = 'Quét mắt chỉ có hiệu lực khi có tuyển thủ cầm Máy Quét Oracle (Rừng đổi ở 03:30, SP đổi ở 07:30)!';
+    } else {
+      sweepBtn.title = `Chọn khu vực quét mắt bằng Máy Quét Oracle (${oracleHolders.map(u => `${ROLES[u.idx]} ${u.p.name}`).join(', ')})`;
+    }
+  }
+  const sweepMenuEl = $('sweepZoneMenu');
+  if (sweepMenuEl) {
+    const showMenu = !!L.sweepMenuOpen && oracleHolders.length > 0 && !L.ended && !L.keyMoment;
+    sweepMenuEl.classList.toggle('hidden', !showMenu);
+    if (showMenu) {
+      const zoneKeys = ['top_river', 'bot_river', 'tp_top', 'tp_bot'];
+      sweepMenuEl.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-1 mb-1" style="font-size:10.5px;">
+          <span class="text-gold"><b>📡 Chọn khu vực quét mắt</b> (chỉ người cầm 🔴 Máy Quét mới quét được):</span>
+          <button class="btn btn-sm btn-ghost" style="padding:1px 6px;font-size:10px;" onclick="toggleSweepZoneMenu()">✕</button>
+        </div>
+        <div class="flex flex-wrap gap-1">
+          ${zoneKeys.map(zk => {
+            const z = SWEEP_ZONES[zk];
+            const runner = getSweepUnitForZone('blue', zk);
+            const rLbl = runner ? `${ROLES[runner.idx]} ${runner.p.name}` : 'Chưa có';
+            return `<button class="btn btn-sm btn-cyan" style="font-size:10.5px;padding:3px 8px;" ${!runner ? 'disabled' : ''} onclick="executeTargetedSweep('${zk}')" title="${escHtml(z.label)} — ${escHtml(rLbl)} cầm Máy Quét chạy ra quét">${z.short} <span class="text-gold" style="font-size:9.5px;">(${escHtml(ROLES[runner?.idx] || '—')})</span></button>`;
+          }).join('')}
+        </div>`;
+    }
+  }
+  const recallBtn = $('btnTeamRecall');
+  if (recallBtn) {
+    const aliveBlue = L.units.filter(u => u.side === 'blue' && u.alive);
+    const avgHpPct = aliveBlue.length ? Math.round((aliveBlue.reduce((s, u) => s + (u.hp / Math.max(1, u.maxHp)), 0) / aliveBlue.length) * 100) : 100;
+    const pendingItems = aliveBlue.reduce((s, u) => s + getPendingItemsCount(u), 0);
+    const supU = aliveBlue.find(u => u.idx === 4);
+    const supLowWard = supU && supU.supQuestDone && (supU.supWardCharges || 0) <= 0;
+    const recCd = Math.max(0, Math.ceil((L.teamRecallCd || 0) - L.sec));
+    const isRecallingAll = aliveBlue.length > 0 && aliveBlue.every(u => !!u.recallTask);
+    recallBtn.disabled = L.ended || !!L.keyMoment || recCd > 0 || !aliveBlue.length;
+    const cues = [];
+    if (avgHpPct < 80) cues.push(`HP ${avgHpPct}%`);
+    if (pendingItems > 0) cues.push(`🛒${pendingItems} đồ`);
+    if (supLowWard) cues.push('📘SP hết mắt');
+    const cueStr = isRecallingAll ? ' (Đang về...)' : (recCd > 0 ? ` (CD ${recCd}s)` : (cues.length ? ` (${cues.join(' · ')})` : ' (0⚡)'));
+    recallBtn.innerHTML = `🏠 Toàn Đội Biến Về<span class="cd-tag" style="color:${cues.length ? '#FDE047' : '#94A3B8'};">${cueStr}</span>`;
+    recallBtn.classList.toggle('tcard-nudge', !recallBtn.disabled && (avgHpPct < 68 || pendingItems >= 2 || supLowWard));
+  }
   if (wardBtn && nudgeWard && !wardBtn.disabled) wardBtn.classList.add('tcard-nudge');
   if (sweepBtn && nudgeSweep && !sweepBtn.disabled) sweepBtn.classList.add('tcard-nudge');
 }
@@ -24450,11 +25141,15 @@ function renderLiveMatchShell() {
                   <span class="text-muted"> · </span>
                   <span id="tacStageLabel" class="text-muted">Đầu trận · Đi đường & Gank</span>
                 </div>
-                <button id="btnToggleAllCards" class="coach-tac-toggle" onclick="toggleShowAllTacCards()">Hiện tất cả (10)</button>
+                <div class="flex items-center gap-1">
+                  <button id="btnTeamRecall" class="btn btn-sm" style="padding:2px 8px;font-size:10.5px;border-color:#38BDF8;color:#E0F2FE;background:rgba(56,189,248,0.16);" onclick="orderTeamRecall()" title="Toàn đội biến về Bệ Đá Cổ hồi 100% HP, mua trang bị bằng vàng đã farm và nạp đầy Mắt Đá Tỏa Sáng cho Hỗ Trợ trước giao tranh / mục tiêu!">🏠 Toàn Đội Biến Về <span class="cd-tag">(0⚡)</span></button>
+                  <button id="btnToggleAllCards" class="coach-tac-toggle" onclick="toggleShowAllTacCards()">Hiện tất cả (10)</button>
+                </div>
               </div>
+              <div id="sweepZoneMenu" class="card hidden mb-2" style="padding:6px 8px;border-color:rgba(244,63,94,0.55);background:rgba(244,63,94,0.10);"></div>
               <div class="coach-tac-grid">
                 <button id="tCard_send_ward" class="btn btn-sm" onclick="useTacticalCard('send_ward',15)" title="Cử Hỗ Trợ/Rừng trực tiếp đi bộ ra cắm Mắt Kiểm Soát vào vùng ưu tiên">👁️ Cử Cắm Mắt <span class="cd-tag text-cyan">(15đ)</span></button>
-                <button id="tCard_sweep" class="btn btn-sm btn-cyan" onclick="useTacticalCard('sweep',20)" title="Quét Oracle phá mắt địch trong vùng ưu tiên & lộ tướng núp bụi">📡 Quét Phá Mắt <span class="cd-tag">(20đ)</span></button>
+                <button id="tCard_sweep" class="btn btn-sm btn-cyan" onclick="toggleSweepZoneMenu()" title="Chọn khu vực quét mắt bằng Máy Quét Oracle (Sông Trên / Sông Dưới / Bụi chống TP Top & Bot) — chỉ có hiệu lực khi có người cầm Máy Quét!">📡 Quét Phá Mắt <span class="cd-tag">(20đ)</span></button>
                 <button id="tCard_gank" class="btn btn-sm" onclick="useTacticalCard('gank',25)" title="Gank cánh — phá sạch mắt bụi địch trước để tỉ lệ thành công cao nhất">🎯 Gank Cánh <span class="cd-tag text-cyan">(25đ)</span><span class="tcard-cue"></span></button>
                 <button id="tCard_tp_gank" class="btn btn-sm btn-cyan" onclick="useTacticalCard('tp_gank',35)" title="TOP/MID Dịch Chuyển hoặc đảo cùng Rừng xuống cánh địch dâng cao tạo pha 4v2/5v2">🌀 TP Gank <span class="cd-tag">(35đ)</span></button>
                 <button id="tCard_swap" class="btn btn-sm" onclick="useTacticalCard('swap',30)">🔄 Đảo Trụ <span class="cd-tag text-cyan">(30đ)</span></button>
@@ -24521,6 +25216,8 @@ function bindRiftCanvasInteraction() {
   const findHit = (pt) => {
     const L = M?.live;
     if (!L) return null;
+    const hitBloom = (L.blooms || []).find(b => b.alive && Math.hypot(pt.x - b.x, pt.y - b.y) <= 0.042);
+    if (hitBloom) return { type: 'bloom', item: hitBloom };
     const hitSc = (L.scuttles || []).find(sc => sc.alive && Math.hypot(pt.x - sc.x, pt.y - sc.y) <= 0.045);
     if (hitSc) return { type: 'scuttle', item: hitSc };
     const hitBush = getBushAtPoint(pt.x, pt.y, 0.016);
@@ -24533,11 +25230,13 @@ function bindRiftCanvasInteraction() {
     const hit = findHit(toLogical(e));
     L.hoveredBushId = hit?.type === 'bush' ? hit.item.id : null;
     c.style.cursor = hit ? 'pointer' : 'default';
-    c.title = hit?.type === 'scuttle'
-      ? `🦀 ${hit.item.label} — Bấm để cử Rừng ra ăn/tranh lấy Miếu Tầm Nhìn 90s`
-      : hit?.type === 'bush'
-        ? `🌿 ${hit.item.label} — Bấm trái: Cắm Mắt (Shift+Bấm: Mắt Tím) · Bấm phải: Rừng Núp Bụi Bắt Lẻ`
-        : '';
+    c.title = hit?.type === 'bloom'
+      ? `🌸 Hoa Soi Sáng (${hit.item.label}) — Bấm để cử Rừng/SP chạy ra đập kích hoạt!`
+      : hit?.type === 'scuttle'
+        ? `🦀 ${hit.item.label} — Bấm để cử Rừng ra ăn/tranh lấy Miếu Tầm Nhìn 90s`
+        : hit?.type === 'bush'
+          ? `🌿 ${hit.item.label} — Bấm trái: Cắm Mắt (Shift+Bấm: Mắt Tím) · Bấm phải: Rừng Núp Bụi Bắt Lẻ`
+          : '';
   });
   c.addEventListener('mouseleave', () => {
     if (M?.live) M.live.hoveredBushId = null;
@@ -24552,7 +25251,10 @@ function bindRiftCanvasInteraction() {
       if (L.bushMenu) closeBushPopover();
       return;
     }
-    if (hit.type === 'scuttle') {
+    if (hit.type === 'bloom') {
+      if (L.bushMenu) closeBushPopover();
+      triggerScryerBloom('blue', hit.item.id);
+    } else if (hit.type === 'scuttle') {
       if (L.bushMenu) closeBushPopover();
       orderScuttleContest(hit.item.id);
     } else if (hit.type === 'bush') {
@@ -24816,7 +25518,7 @@ function spendCombatCooldowns(units, ultChance = 0.78, flashChance = 0.30) {
   });
 }
 
-function simulateTeamfight(x, y, blueGroup, redGroup, contextLabel, bonusBlue = 0) {
+function simulateTeamfight(x, y, blueGroup, redGroup, contextLabel, bonusBlue = 0, fightOpts = {}) {
   const L = M.live;
   const bAlive = blueGroup.filter(u => u.alive);
   const rAlive = redGroup.filter(u => u.alive);
@@ -24834,18 +25536,25 @@ function simulateTeamfight(x, y, blueGroup, redGroup, contextLabel, bonusBlue = 
   const min = L.sec / 60;
   const bReadyUlts = bAlive.filter(u => u.lvl >= 6 && u.ultCd <= 0).length;
   const rReadyUlts = rAlive.filter(u => u.lvl >= 6 && u.ultCd <= 0).length;
-  const ultFightDiff = (bReadyUlts - rReadyUlts) * 1.45;
+  // Không cộng dồn quá mạnh vì getStagePower đã tính ultMod và aliveRatio — giữ sự giằng co thực tế của LMHT!
+  const ultFightDiff = (bReadyUlts - rReadyUlts) * 0.48;
   const bSpellBon = calcSummonerSpellCombatBonus(bAlive, rAlive, L.analysis.red.comp.id);
   const rSpellBon = calcSummonerSpellCombatBonus(rAlive, bAlive, L.analysis.blue.comp.id);
-  const spellDiff = clamp(bSpellBon - rSpellBon, -4.5, 4.5);
+  const spellDiff = clamp(bSpellBon - rSpellBon, -2.8, 2.8);
   const bReadyDefItems = bAlive.filter(u => u.defItem && (u.defItemCd || 0) <= 0).length;
   const rReadyDefItems = rAlive.filter(u => u.defItem && (u.defItemCd || 0) <= 0).length;
-  const defItemDiff = (bReadyDefItems - rReadyDefItems) * 0.85;
+  const defItemDiff = (bReadyDefItems - rReadyDefItems) * 0.55;
   const bShieldSum = bAlive.reduce((s, u) => s + ((u.shieldUntil > L.sec && u.shield > 0) ? u.shield : 0), 0);
   const rShieldSum = rAlive.reduce((s, u) => s + ((u.shieldUntil > L.sec && u.shield > 0) ? u.shield : 0), 0);
-  const shieldDiff = clamp((bShieldSum - rShieldSum) / 260, -4.5, 4.5);
+  const shieldDiff = clamp((bShieldSum - rShieldSum) / 320, -2.8, 2.8);
 
-  const headcountDiff = (bAlive.length - rAlive.length) * 3.2;
+  // Trạng thái HP trước giao tranh: đội thấp máu sẽ yếu hơn rõ rệt (khuyến khích bấm Toàn Đội Biến Về hồi máu trước combat/mục tiêu!)
+  const bAvgHp = bAlive.reduce((s, u) => s + clamp((u.hp || 0) / Math.max(1, u.maxHp || 1000), 0.1, 1), 0) / bAlive.length;
+  const rAvgHp = rAlive.reduce((s, u) => s + clamp((u.hp || 0) / Math.max(1, u.maxHp || 1000), 0.1, 1), 0) / rAlive.length;
+  const bHpMod = (bAvgHp - 0.85) * 7.5;
+  const rHpMod = (rAvgHp - 0.85) * 7.5;
+
+  const headcountDiff = (bAlive.length - rAlive.length) * 1.9;
   // Symmetric Eclipse Fog Zone combat vision edge (whichever side controls vision inside the Fog Zone gets +1.2 ambush power!)
   let fogCombatDiff = 0;
   if (L.eraId === 'eclipse_fog' && L.eraMod?.fogZone) {
@@ -24857,9 +25566,12 @@ function simulateTeamfight(x, y, blueGroup, redGroup, contextLabel, bonusBlue = 
       else if (rFzW > bFzW) fogCombatDiff = -1.2;
     }
   }
-  const bPow = getStagePower('blue') + headcountDiff + bonusBlue + fogCombatDiff + ultFightDiff + spellDiff + defItemDiff + shieldDiff + (Math.random() * 14 - 7);
-  const rPow = getStagePower('red') + (Math.random() * 14 - 7);
-  const diff = bPow - rPow;
+  const bBasePow = getStagePower('blue') + bHpMod + headcountDiff + bonusBlue + fogCombatDiff + ultFightDiff + spellDiff + defItemDiff + shieldDiff;
+  const rBasePow = getStagePower('red') + rHpMod;
+  const rawEdge = bBasePow - rBasePow;
+  // Lợi thế vượt quá 7 điểm giảm dần biên độ để đội kém 2 OVR vẫn có thể giao tranh ăn miếng trả miếng & lật kèo!
+  const scaledEdge = Math.sign(rawEdge) * (Math.abs(rawEdge) <= 7 ? Math.abs(rawEdge) : 7 + (Math.abs(rawEdge) - 7) * 0.45);
+  const diff = scaledEdge + (Math.random() * 24 - 12) - (Math.random() * 14 - 7);
   const blueWins = diff >= 0;
   const margin = Math.abs(diff);
 
@@ -24886,9 +25598,10 @@ function simulateTeamfight(x, y, blueGroup, redGroup, contextLabel, bonusBlue = 
 
   const winTeam = blueWins ? bAlive : rAlive;
   const loseTeam = blueWins ? rAlive : bAlive;
-  const maxLoseCap = min < 20 ? Math.min(3, loseTeam.length) : loseTeam.length;
-  const loseDeaths = clamp(Math.round(1 + margin / 6.5 + Math.random() * 1.1), 1, maxLoseCap);
-  const winDeaths = margin > 15 ? 0 : clamp(Math.round((margin < 5 ? 1.3 : 0.6) + Math.random() * 0.9), 0, Math.max(0, Math.min(winTeam.length - 1, loseDeaths)));
+  const optMaxCap = fightOpts?.maxDeaths ? Math.min(fightOpts.maxDeaths, loseTeam.length) : loseTeam.length;
+  const maxLoseCap = Math.min(optMaxCap, min < 16 ? Math.min(2, loseTeam.length) : min < 22 ? Math.min(3, loseTeam.length) : loseTeam.length);
+  const loseDeaths = clamp(Math.round(0.85 + margin / 13.5 + Math.random() * 0.8), 1, Math.max(1, maxLoseCap));
+  const winDeaths = margin > 22 ? 0 : clamp(Math.round((margin < 9 ? 1.15 : 0.6) + Math.random() * 0.85), 0, Math.max(0, Math.min(winTeam.length - 1, loseDeaths)));
 
   const pickKiller = (arr) => {
     const weighted = [...arr].sort((a, b) => ((b.idx === 2 || b.idx === 3 ? 12 : b.idx === 1 ? 8 : 3) + Math.random() * 10) - ((a.idx === 2 || a.idx === 3 ? 12 : a.idx === 1 ? 8 : 3) + Math.random() * 10));
@@ -25664,46 +26377,20 @@ function useTacticalCard(type, cost) {
     const walker = orderUnitToWard('blue', targetZone, wantControl);
     if (!walker) {
       L.energy = Math.min(L.maxEnergy, L.energy + resolvedCost);
-      return toast('Hỗ Trợ / Rừng đang bận di chuyển cắm mắt hoặc đang hồi sinh!', '#F97316');
+      const waitSec = !wantControl ? getShortestTotemRechargeSec('blue') : 0;
+      return toast(wantControl
+        ? '⚠️ Chưa có tướng mang sẵn Mắt Tím — hãy bấm Biến Về để mua Mắt Tím tại Bệ Đá Cổ!'
+        : (waitSec > 0 ? `⏳ Mắt Vật Tổ đang hồi (${waitSec}s) hoặc SP cần Biến Về nạp mắt!` : 'Hỗ Trợ / đồng đội đang hết điểm mắt hoặc đang hồi sinh!'), '#F97316');
     }
     L.cardCd.send_ward = L.sec + 25;
     if (walker.wardTask) {
       addLiveLog(`👁️ HLV cử ${walker.p.name} (${ROLES[walker.idx]}) đi bộ ra ${zNames[targetZone] || targetZone} cắm ${wantControl ? '💎 Mắt Tím (75G)' : '🟡 Mắt Vật Tổ / Đá Tỏa Sáng'}!`, '#38BDF8');
     }
   } else if (type === 'sweep') {
-    // 🔴 Máy Quét Oracle Radar Sweep — reveals & destroys enemy wards in target vision zone!
-    L.cardCd.sweep = L.sec + 45;
-    const targetZone = L.visionZone || 'dragon';
-    const ctr = getZoneCenter('blue', targetZone);
-    const oracleHolders = bAlive.filter(u => u.trinket === 'oracle_lens');
-    const sweepR = oracleHolders.length >= 2 ? 0.31 : (oracleHolders.length === 1 ? 0.28 : 0.25);
-    L.sweeps.push({ side: 'blue', x: ctr.x, y: ctr.y, r: sweepR, startAt: L.sec, until: L.sec + 10 });
-    L.fx.push({ type: 'ring', x: ctr.x, y: ctr.y, r: 8, maxR: 75, color: '#FACC15', a: 1 });
-    L.blueSweepBuffUntil = L.sec + 45;
-
-    // Destroy all Red wards inside the swept radar radius!
-    const foundRedWards = L.wards.filter(w => w.side === 'red' && w.expiresAt > L.sec && Math.hypot(w.x - ctr.x, w.y - ctr.y) <= sweepR);
-    if (foundRedWards.length) {
-      L.wards = L.wards.filter(w => !foundRedWards.includes(w));
-      const goldGain = foundRedWards.length * 30;
-      L.bVision += foundRedWards.length * 4;
-      L.energy = Math.min(L.maxEnergy, L.energy + 4);
-      awardTeamGold('blue', goldGain, (oracleHolders.length ? oracleHolders : [bUnits[4], bUnits[1]]).filter(u => u.alive));
-      foundRedWards.forEach(w => L.fx.push({ type: 'ring', x: w.x, y: w.y, r: 4, maxR: 22, color: '#E84057', a: 1 }));
-    }
-    // Dispatch Support/Jungler to physically walk & place a fresh Control Ward in that zone!
-    const walker = orderUnitToWard('blue', targetZone, true);
-    // Expose any Red champions hiding inside the swept zone
-    const spotted = rUnits.filter(u => u.alive && Math.hypot(u.x - ctr.x, u.y - ctr.y) <= sweepR);
-    spotted.forEach(u => { u.lastSeenX = u.x; u.lastSeenY = u.y; u.lastSeenSec = L.sec; u.revealedUntil = Math.max(u.revealedUntil || 0, L.sec + 6); });
-    const zLbl = zNames[targetZone] || targetZone;
-    const sweepBy = oracleHolders.length ? ` (${oracleHolders.map(u => ROLES[u.idx]).join('+')} Máy Quét)` : '';
-    const walkNote = walker && walker.wardTask ? ` • ${walker.p.name} đang ra cắm 💎 Mắt Tím` : '';
-    if (foundRedWards.length) {
-      addLiveLog(`🔴 QUÉT ORACLE${sweepBy} (${zLbl})! Phá hủy ${foundRedWards.length} mắt của ${M.red.short} (+${foundRedWards.length * 30}G, +4⚡)${walkNote}${spotted.length ? ` • Phát hiện ${spotted.map(u => u.p.name).join(', ')}!` : '!'}`, '#0AC8B9');
-    } else {
-      addLiveLog(`🔴 QUÉT ORACLE${sweepBy} (${zLbl})! Khu vực sạch mắt địch${walkNote}${spotted.length ? ` • Lộ dấu ${spotted.map(u => u.p.name).join(', ')}!` : ' (+Tầm nhìn 45s).'}`, '#38BDF8');
-    }
+    // Hoàn lại năng lượng tạm thời & mở chọn khu vực quét chuyên biệt (bắt buộc có Máy Quét Oracle!)
+    L.energy = Math.min(L.maxEnergy, L.energy + resolvedCost);
+    toggleSweepZoneMenu();
+    return;
   } else if (type === 'gank') {
     L.cardCd.gank = L.sec + 65;
     const jgl = bUnits[1];
@@ -26409,13 +27096,26 @@ function liveMatchTick() {
   if (L.redAI.sweepTimer <= 0) {
     L.redAI.sweepTimer = randInt(68, 96);
     const bWards = L.wards.filter(w => w.side === 'blue' && w.expiresAt > L.sec);
-    if (bWards.length && L.units.some(u => u.side === 'red' && (u.idx === 4 || u.idx === 1) && u.alive)) {
+    // Đối xứng chuẩn LMHT: Đội Đỏ CHỈ được quét mắt khi có người đang cầm Máy Quét Oracle & chạy ra quét!
+    const redOracleHolders = L.units.filter(u => u.side === 'red' && u.alive && u.trinket === 'oracle_lens' && !u.recallTask && !u.sweepTask);
+    if (bWards.length && redOracleHolders.length && !L.activePlay) {
       const victimWard = bWards[randInt(0, bWards.length - 1)];
-      L.wards = L.wards.filter(w => w !== victimWard);
-      L.rVision += 3;
-      L.redSweepBuffUntil = L.sec + 45;
-      L.sweeps.push({ side: 'red', x: victimWard.x, y: victimWard.y, r: 0.20, startAt: L.sec, until: L.sec + 6 });
-      addLiveLog(`🔴 ${M.red.short} dùng Máy Quét phá hủy 1 mắt của ${M.blue.short} — cẩn thận pha gank/phục kích sắp tới!`, '#FDA4AF');
+      const isTopWard = (victimWard.x + victimWard.y) < 0.95;
+      const redSweeper = (isTopWard
+        ? redOracleHolders.find(u => u.idx === 1)
+        : redOracleHolders.find(u => u.idx === 4)) || redOracleHolders[0];
+      if (redSweeper) {
+        redSweeper.sweepTask = {
+          zoneId: isTopWard ? 'top_river' : 'bot_river',
+          label: isTopWard ? 'Sông Trên' : 'Sông Dưới',
+          x: victimWard.x,
+          y: victimWard.y,
+          r: 0.22,
+          antiTpLane: null,
+          startedAt: L.sec
+        };
+        redSweeper.state = 'sweep';
+      }
     }
   }
 
@@ -26487,6 +27187,11 @@ function liveMatchTick() {
         u.alive = true;
         u.hp = u.maxHp;
         u.state = 'lane';
+        u.recallTask = null;
+        u.bloomTask = null;
+        u.sweepTask = null;
+        // Hồi sinh tại Bệ Đá Cổ: tự động mua đồ bằng vàng có sẵn & nạp đầy Mắt Đá Tỏa Sáng cho SP!
+        performBaseShopAndRefill(u, { fromRespawn: true });
       }
       return;
     }
@@ -26571,38 +27276,43 @@ function liveMatchTick() {
     const oceanBonusRegen = oceanStacks > 0 ? oceanStacks * 5 * getHealReductionMult(u.side) : 0;
     u.hp = Math.min(u.maxHp, u.hp + step * (14 * hpRegenMult + oceanBonusRegen));
 
-    // 🟡 Authentic Totem Ward Recharge (max 2 charges) + Laner/Support Control Ward restock (max 2 carried)
+    // 🟡 Authentic LoL Stealth Ward Recharge: tối đa 2 điểm cộng dồn, thời gian nạp lại 210–90s giảm dần theo cấp TB của trận!
     if ((u.trinket || 'stealth_ward') === 'stealth_ward') {
       const maxTotem = VISION_RULES.MAX_TOTEM_CHARGES || 2;
-      if ((u.totemCharges ?? maxTotem) < maxTotem) {
-        const chargeDur = clamp(125 - (u.lvl || 1) * 3, 75, 125);
+      if ((u.totemCharges ?? 1) < maxTotem) {
+        const chargeDur = getStealthWardRechargeSec();
         u.totemRechargeTimer = (u.totemRechargeTimer || 0) + step;
         if (u.totemRechargeTimer >= chargeDur) {
-          u.totemRechargeTimer = 0;
+          u.totemRechargeTimer -= chargeDur;
           u.totemCharges = Math.min(maxTotem, (u.totemCharges || 0) + 1);
+          if (u.totemCharges >= maxTotem) u.totemRechargeTimer = 0;
         }
       } else {
         u.totemRechargeTimer = 0;
       }
     }
-    // Laners buy ~1 Control Ward periodically to control vision; Support recharges & buys up to 2 at base!
-    if (min >= 3.2 && L.tickCount % 64 === (u.idx * 9 + (u.side === 'red' ? 4 : 0))) {
-      if (!isSup && (u.controlStock || 0) < 1 && u.gold >= 260) {
-        u.controlStock = 1;
-        u.gold = Math.max(0, u.gold - 75);
-      } else if (isSup && !u.supQuestDone && (u.controlStock || 0) < 1 && u.gold >= 220) {
-        u.controlStock = 1;
-        u.gold = Math.max(0, u.gold - 75);
-      }
-    }
+    // Mắt Tím & Trang Bị KHÔNG tự mua giữa đường — bắt buộc Biến Về Bệ Đá Cổ (hoặc hồi sinh) mới mua được!
     if (isSup && u.supQuestDone && (u.supWardCharges || 0) <= 0 && !u.recallTask && !L.activePlay && !L.keyMoment) {
       triggerSupportWardRecall(u, 'hết mắt Đá Tỏa Sáng');
+    }
+    // Tự động Biến Về hợp lý: Đội Đỏ tự về khi thấp máu / đủ tiền mua đồ lớn; Đội Xanh tự về nếu quá thấp máu (<28%) ngoài giao tranh (hoặc dùng nút Toàn Đội Biến Về!)
+    if (!u.recallTask && !u.sweepTask && !u.bloomTask && !L.activePlay && !L.keyMoment) {
+      const hpRatio = (u.hp || 0) / Math.max(1, u.maxHp || 1000);
+      const pendingCnt = getPendingItemsCount(u);
+      const unspent = Math.max(0, (u.gold || 0) - (u.spentGold || 500));
+      if (u.side === 'red') {
+        if (hpRatio < 0.36 || (pendingCnt >= 1 && unspent >= 1050 && L.tickCount % 16 === u.idx * 3)) {
+          startUnitRecall(u, hpRatio < 0.36 ? 'thấp máu' : 'về mua trang bị mới', { silent: true });
+        }
+      } else if (hpRatio < 0.28) {
+        startUnitRecall(u, 'quá thấp máu (<28% HP)');
+      }
     }
 
     // Auto-upgrade Trinkets chuẩn meta LMHT hiện tại:
     // - TOP (0): Giữ Mắt Vật Tổ (stealth_ward) suốt trận để kiểm soát cánh đẩy lẻ & mắt TP
     // - JGL (1): Đổi sớm sang Máy Quét Oracle (oracle_lens) từ 03:30 để phá mắt đi gank
-    // - SUP (4): Xong nhiệm vụ Hỗ Trợ (~07:30) nhận Đá Tỏa Sáng (3-4 mắt xanh, hết phải về nhà sạc) & đổi sang Máy Quét Oracle
+    // - SUP (4): Xong nhiệm vụ Hỗ Trợ (~07:30) nhận Đá Tỏa Sáng (3-4 mắt xanh, hết phải về nhà nạp!) & đổi sang Máy Quét Oracle
     // - MID (2): Lv9 (~10:30) — Sát Thủ/Đảo cánh đổi Máy Quét Oracle; Pháp Sư/Xạ Thủ đổi Thấu Kính Viễn Thị
     // - ADC (3): Lv9 (~11:00) — Đổi sang Thấu Kính Viễn Thị (farsight) soi hang mục tiêu từ xa an toàn
     const prevTrinket = u.trinket;
@@ -26613,7 +27323,7 @@ function liveMatchTick() {
       u.supWardCharges = getUnitMaxSupWards(u);
       u.trinket = 'oracle_lens';
       if (u.side === 'blue') {
-        addLiveLog(`📘 ${u.p.name} (SUP) hoàn thành Nhiệm Vụ Hỗ Trợ (${u.supWardCharges} Mắt Đá Tỏa Sáng — hết phải về nhà sạc!) & đổi sang 🔴 Máy Quét Oracle!`, '#0AC8B9');
+        addLiveLog(`📘 ${u.p.name} (SUP) hoàn thành nâng cấp Mắt Đá Tỏa Sáng (${u.supWardCharges} mắt — hết bắt buộc phải biến về nhà nạp!) & đổi sang 🔴 Máy Quét Oracle!`, '#0AC8B9');
       }
     } else if (u.idx === 2 && (u.lvl >= 9 || min >= 10.5) && u.trinket === 'stealth_ward') {
       const isRoamAssassin = u.ch.style === 'mid_assassin' || u.ch.comp === 'snowball' || u.ch.style === 'bruiser';
@@ -26626,38 +27336,7 @@ function liveMatchTick() {
       if (tInfo) addLiveLog(`${tInfo.icon} ${u.p.name} (${ROLES[u.idx]}) đã đổi phụ kiện sang ${tInfo.name}!`, tInfo.color);
     }
 
-    // Real 6-Item Build Progression (Support Quest, Boots + 4-5 Full Legendaries)
-    const order = u.buildOrder && u.buildOrder.length ? u.buildOrder : u.ch.items;
-    let cumCost = 0;
-    let newItems = 0;
-    for (let k = 0; k < Math.min(6, order.length); k++) {
-      const id = order[k];
-      const cost = getEffectiveItemCost(id, G.patch);
-      cumCost += cost;
-      if (u.gold >= cumCost) newItems = k + 1;
-      else break;
-    }
-    if (newItems > u.itemsBuilt) {
-      const prev = u.itemsBuilt;
-      u.itemsBuilt = newItems;
-      u.spikeTicks = 32;
-      for (let k = prev; k < newItems; k++) {
-        const itObj = BASE_ITEMS.find(x => x.id === order[k]);
-        if (itObj && itObj.role !== 'Boots') {
-          addLiveLog(`✨ ${u.p.name} (${u.side === 'blue' ? M.blue.short : M.red.short}) hoàn thành ${itObj.name}!`, u.side === 'blue' ? '#FACC15' : '#FDA4AF');
-        }
-      }
-    }
-    // ⏳/💎 Unlock Clutch Defensive Item (Zhonya's Hourglass for AP / QSS for AD) at Mid-Late Game!
-    if (!u.defItem && min >= 13 && u.itemsBuilt >= 3) {
-      u.defItem = getUnitDefItemType(u);
-      u.defItemCd = 0;
-      if (u.side === 'blue') {
-        const lbl = u.defItem === 'zhonya' ? '⏳ Đồng Hồ Cát Zhonya (tự kích hoạt né dồn sát thương!)' : '💎 Khăn Giải Thuật QSS (tự giải CC cứng / kéo!)';
-        addLiveLog(`🛡️ ${u.p.name} (${u.ch.name}) đã hoàn thiện ${lbl}`, u.defItem === 'zhonya' ? '#FACC15' : '#38BDF8');
-      }
-    }
-    // Red AI Authentic Counter-Items: Anti-Heal vs Blue heavy healers & late-game GA on fed Red carry
+    // Red AI Authentic Counter-Items (chỉ kích hoạt khi về nhà / đủ vàng)
     if (u.side === 'red' && !L.redAntiHeal && min >= 14 && getSideHealSustainCount('blue') >= 2) {
       L.redAntiHeal = true;
       L.units.filter(r => r.side === 'red' && (r.idx === 2 || r.idx === 3)).forEach(r => { r.gold = Math.max(0, r.gold - 250); });
@@ -26671,8 +27350,10 @@ function liveMatchTick() {
     }
     if (u.spikeTicks > 0) u.spikeTicks--;
 
-    // Abandon stale wardTask if stuck for >42s
+    // Abandon stale tasks if stuck too long
     if (u.wardTask && L.sec - u.wardTask.startedAt > 42) u.wardTask = null;
+    if (u.bloomTask && L.sec - u.bloomTask.startedAt > 36) u.bloomTask = null;
+    if (u.sweepTask && L.sec - u.sweepTask.startedAt > 36) u.sweepTask = null;
 
     // Compute dynamic map destination (tx, ty)
     let moveLerp = (riftEl === 'cloud' || riftEl === 'hextech') ? 0.128 : 0.11;
@@ -26689,14 +27370,18 @@ function liveMatchTick() {
     );
 
     if (u.recallTask && !unitInPlaySquad) {
-      // 🏠 Support (or unit) recalls back to Base Fountain to recharge Sightstone & buy Control Wards!
+      // 🏠 Biến về Bệ Đá Cổ hồi 100% HP, mua trang bị & nạp mắt Đá Tỏa Sáng cho SP!
       u.wardTask = null;
+      u.bloomTask = null;
+      u.sweepTask = null;
       u.tx = u.side === 'blue' ? 0.08 : 0.92;
       u.ty = u.side === 'blue' ? 0.92 : 0.08;
       u.state = 'recall';
-      moveLerp = 0.22;
+      moveLerp = 0.24;
     } else if (handledByActivePlay) {
       u.wardTask = null;
+      u.bloomTask = null;
+      u.sweepTask = null;
       if (u.side === 'blue' && L.activePlay.choice === 'push_group') {
         const pushLn = (L.activePlay.pushLanes && L.activePlay.pushLanes[0]) || L.activePlay.crossLane || 'mid';
         const tp = laneCoord(pushLn, clampLanePush(pushLn, L.lanePush[pushLn] + 0.08));
@@ -26731,6 +27416,18 @@ function liveMatchTick() {
         u.ty = clamp(L.activePlay.y + Math.sin(ang) * 0.055, 0.08, 0.92);
         moveLerp = 0.15;
       }
+    } else if (u.sweepTask) {
+      // 📡 Tướng cầm Máy Quét Oracle chạy ra khu vực được chỉ định để quét mắt!
+      u.tx = u.sweepTask.x;
+      u.ty = u.sweepTask.y;
+      u.state = 'sweep';
+      moveLerp = 0.17;
+    } else if (u.bloomTask) {
+      // 🌸 Rừng / Hỗ Trợ chạy ra tận vị trí Hoa Soi Sáng để đập kích hoạt!
+      u.tx = u.bloomTask.x;
+      u.ty = u.bloomTask.y;
+      u.state = 'bloom';
+      moveLerp = 0.17;
     } else if (u.wardTask) {
       // Champion physically walks out to the ward coordinate!
       u.tx = u.wardTask.x;
@@ -26892,46 +27589,87 @@ function liveMatchTick() {
     u.x = clamp(u.x + (u.tx - u.x) * moveLerp + (Math.random() - 0.5) * 0.004, 0.05, 0.95);
     u.y = clamp(u.y + (u.ty - u.y) * moveLerp + (Math.random() - 0.5) * 0.004, 0.05, 0.95);
 
-    // 🏠 Base Fountain Arrival: Recharge Support Sightstone + Totem + Buy up to 2 Control Wards!
+    // 🏠 Base Fountain Arrival: Hồi 100% HP + Mua Trang Bị + Nạp Mắt Đá Tỏa Sáng SP + Mua Mắt Tím!
     if (u.recallTask) {
       const fx = u.side === 'blue' ? 0.08 : 0.92;
       const fy = u.side === 'blue' ? 0.92 : 0.08;
-      if (Math.hypot(u.x - fx, u.y - fy) <= 0.095 || (L.sec - (u.recallTask.startedAt || 0)) >= 22) {
+      if (Math.hypot(u.x - fx, u.y - fy) <= 0.105 || (L.sec - (u.recallTask.startedAt || 0)) >= 14) {
+        const wasTeamBatch = !!u.recallTask.isTeamRecall;
         u.recallTask = null;
         u.state = 'lane';
-        u.hp = u.maxHp;
-        if (u.idx === 4 && u.supQuestDone) u.supWardCharges = getUnitMaxSupWards(u);
-        u.totemCharges = VISION_RULES.MAX_TOTEM_CHARGES || 2;
-        const maxCtrl = VISION_RULES.MAX_CONTROL_STOCK || 2;
-        let bought = 0;
-        while ((u.controlStock || 0) < maxCtrl && u.gold >= 75) {
-          u.controlStock = (u.controlStock || 0) + 1;
-          u.gold -= 75;
-          bought++;
-        }
-        if (u.side === 'blue') {
-          addLiveLog(`🏠 ${u.p.name} (${ROLES[u.idx]}) đã về Bệ Đá Cổ sạc đầy ${u.idx === 4 && u.supQuestDone ? `${u.supWardCharges} Mắt Đá Tỏa Sáng` : '2 Mắt Vật Tổ'}${bought ? ` + mua ${bought} 💎 Mắt Tím (túi ${u.controlStock}/${maxCtrl})` : ''}!`, '#38BDF8');
+        const shopRes = performBaseShopAndRefill(u, { teamRecallBatch: wasTeamBatch });
+        if (wasTeamBatch && u.side === 'blue') {
+          const stillRecalling = L.units.some(x => x.side === 'blue' && x.alive && x.recallTask?.isTeamRecall);
+          if (!stillRecalling && L.teamRecallBatchActive) {
+            L.teamRecallBatchActive = false;
+            addLiveLog(`✅ [SẴN SÀNG GIAO TRANH!] Toàn đội ${M.blue.short} đã hồi đầy 100% HP, hoàn tất mua đồ & nạp mắt tại Bệ Đá Cổ!`, '#22C55E');
+          }
         }
       }
     }
 
-    // Arrival check: ONLY place ward once the champion physically reaches the spot!
-    if (u.wardTask && Math.hypot(u.x - u.wardTask.x, u.y - u.wardTask.y) < 0.052) {
+    // 📡 Arrival check: Tướng cầm Máy Quét Oracle tới khu vực quét mới kích hoạt quét mắt!
+    if (u.sweepTask && Math.hypot(u.x - u.sweepTask.x, u.y - u.sweepTask.y) < 0.068) {
+      completeUnitSweepArrival(u);
+    }
+
+    // 🌸 Arrival check: Tướng chạy tới tận Hoa Soi Sáng mới đập kích hoạt!
+    if (u.bloomTask) {
+      const targetBloom = (L.blooms || []).find(b => b.id === u.bloomTask.bloomId);
+      if (!targetBloom || !targetBloom.alive) {
+        u.bloomTask = null;
+        u.state = 'lane';
+      } else if (Math.hypot(u.x - targetBloom.x, u.y - targetBloom.y) < 0.058) {
+        const bid = targetBloom.id;
+        u.bloomTask = null;
+        u.state = 'lane';
+        activateScryerBloomHit(u.side, bid, u);
+      }
+    }
+
+    // Arrival check: ONLY place ward once the champion physically reaches cast range (tầm đặt 625 = 0.052) AND still holds a charge!
+    if (u.wardTask && Math.hypot(u.x - u.wardTask.x, u.y - u.wardTask.y) <= (VISION_RULES.STEALTH_WARD_CAST_RANGE || 0.052)) {
       const task = u.wardTask;
       u.wardTask = null;
       u.state = 'lane';
-      const w = placeWardAtPoint(u.side, task.zone, task.x, task.y, task.control, u, { isFlank: !!task.isFlank, wardType: task.wardType });
-      if (w && u.side === 'blue') {
-        if (task.isFlank) {
-          if (L.splitPush) L.splitPush.flankWardId = w.id;
-          addLiveLog(`👁️ [MẮT BỌC HẬU TP SẴN SÀNG!] ${u.p.name} đã cài thành công Mắt Bọc Hậu sau lưng địch (140s) — Sẵn sàng bấm 🌀 TP Bọc Hậu 5v4!`, '#C084FC');
-        } else {
-          const wName = w.control
-            ? `💎 Mắt Tím (còn ${u.controlStock || 0}/${VISION_RULES.MAX_CONTROL_STOCK || 2})`
-            : (u.idx === 4 && u.supQuestDone ? `📘 Mắt Đá Tỏa Sáng (còn ${u.supWardCharges || 0}/${getUnitMaxSupWards(u)})` : `🟡 Mắt Vật Tổ (còn ${u.totemCharges || 0}/2)`);
-          const capNote = w.replacedOld ? (w.control ? ' (thay Mắt Tím cũ • tối đa 1/người)' : ' (thay mắt cũ • tối đa 3/người)') : '';
-          addLiveLog(`👁️ ${u.p.name} (${ROLES[u.idx]}) đã cắm ${wName} tại ${zNames[task.zone] || task.zone}${capNote}!`, w.control ? '#F472B6' : '#38BDF8');
+      if (!task.isFlank && task.wardType !== 'farsight' && !unitHasWardCharge(u, task.control)) {
+        // Hết điểm mắt khi chạy tới nơi — tuyệt đối không cho cắm miễn phí!
+      } else {
+        const w = placeWardAtPoint(u.side, task.zone, task.x, task.y, task.control, u, { isFlank: !!task.isFlank, wardType: task.wardType });
+        if (w && u.side === 'blue') {
+          if (task.isFlank) {
+            if (L.splitPush) L.splitPush.flankWardId = w.id;
+            addLiveLog(`👁️ [MẮT BỌC HẬU TP SẴN SÀNG!] ${u.p.name} đã cài thành công Mắt Bọc Hậu sau lưng địch (140s) — Sẵn sàng bấm 🌀 TP Bọc Hậu 5v4!`, '#C084FC');
+          } else {
+            const wName = w.control
+              ? `💎 Mắt Tím (4 máu · còn ${u.controlStock || 0}/${VISION_RULES.MAX_CONTROL_STOCK || 2})`
+              : (u.idx === 4 && u.supQuestDone
+                ? `📘 Mắt Đá Tỏa Sáng (${w.duration}s · 3 máu · còn ${u.supWardCharges || 0}/${getUnitMaxSupWards(u)})`
+                : `🟡 Mắt Vật Tổ (${w.duration}s · 3 máu · còn ${u.totemCharges || 0}/2)`);
+            const capNote = w.replacedOld ? (w.control ? ' (thay Mắt Tím cũ • tối đa 1/người)' : ` (đạt giới hạn ${getMaxStealthPerPlayer()} mắt/người → tự xóa mắt cũ nhất)`) : '';
+            addLiveLog(`👁️ ${u.p.name} (${ROLES[u.idx]}) đã cắm ${wName} tại ${zNames[task.zone] || task.zone}${capNote}!`, w.control ? '#F472B6' : '#38BDF8');
+          }
         }
+      }
+    }
+  });
+
+  // ⚔️ Cơ chế 3 Máu & Hiện Rõ 3s Đầu Của Mắt Vật Tổ:
+  // Khi mắt đang hiện rõ (3s đầu trước khi tàng hình, hoặc bị lộ bởi Máy Quét/Mắt Tím/Hoa Soi Sáng), tướng địch đứng gần sẽ đánh thường trừ đúng 1 máu/đòn!
+  const wardSnapshot = [...L.wards];
+  wardSnapshot.forEach(wd => {
+    if (!L.wards.includes(wd) || wd.expiresAt <= L.sec) return;
+    const enemySide = wd.side === 'blue' ? 'red' : 'blue';
+    if (!isWardVisibleToSide(wd, enemySide)) return;
+    const hitters = L.units.filter(u => u.side === enemySide && u.alive && !u.recallTask && Math.hypot(u.x - wd.x, u.y - wd.y) <= 0.082);
+    for (let hi = 0; hi < hitters.length; hi++) {
+      if (!L.wards.includes(wd)) break;
+      const killed = damageWardByBasicAttack(wd, hitters[hi], 1);
+      if (killed) {
+        if (hitters[hi].side === 'blue') {
+          addLiveLog(`👁️ ${hitters[hi].p.name} (${ROLES[hitters[hi].idx]}) đánh hạ ${wd.control ? '💎 Mắt Tím' : '🟡 Mắt Vật Tổ'} của ${M.red.short} (+30G)!`, '#0AC8B9');
+        }
+        break;
       }
     }
   });
@@ -27371,22 +28109,24 @@ function liveMatchTick() {
     });
   }
 
-  // ⚡ 2) Opportunistic Combat & Scout Skills (Red AI authentic plays + Blue Auto-enabled Hook/Assassin/CC/Scout; TP/Roam stays Manual by default!)
-  L.aiSkillTimer = (L.aiSkillTimer ?? 26) - step;
+  // ⚡ 2) Opportunistic Combat & Scout Skills (Balanced cooldown so auto-skills don't create 80-kill clown fiestas!)
+  L.aiSkillTimer = (L.aiSkillTimer ?? 46) - step;
   if (L.aiSkillTimer <= 0 && !L.activePlay && !L.keyMoment) {
-    L.aiSkillTimer = randInt(22, 34);
+    L.aiSkillTimer = randInt(44, 66);
     const findReadySkill = (side, onlyAutoOn = false) => {
       const cands = [];
-      L.units.filter(u => u.side === side && u.alive).forEach(u => {
+      L.units.filter(u => u.side === side && u.alive && !u.recallTask).forEach(u => {
         (CHAMP_SKILLS[u.ch.id] || []).forEach(sk => {
           const key = getChampSkillKey(side, u.idx, sk.id);
+          // Trước phút 5.5 chỉ tự dùng kỹ năng soi tầm nhìn, không tự mở giao tranh giết người liên tục!
+          if (min < 5.5 && sk.kind !== 'vision_scout') return;
           if (min >= (sk.unlockMin || 0) && (L.champSkillCd?.[key] || 0) <= 0) {
             if (onlyAutoOn) {
               if (!isChampSkillAutoEnabled(side, u.idx, sk)) return;
-              if (sk.kind === 'ally_save' || sk.kind === 'global_heal') return; // Reserved for emergency/reactive saves!
+              if (sk.kind === 'ally_save' || sk.kind === 'global_heal') return;
               cands.push({ u, sk });
             } else {
-              if (sk.kind === 'ally_save' || sk.kind === 'global_heal') return; // Reserved for reactive saves!
+              if (sk.kind === 'ally_save' || sk.kind === 'global_heal') return;
               cands.push({ u, sk });
             }
           }
@@ -27396,10 +28136,10 @@ function liveMatchTick() {
     };
     const redPick = findReadySkill('red', false);
     const bluePick = findReadySkill('blue', true);
-    if (redPick && Math.random() < 0.58) {
+    if (redPick && Math.random() < 0.34) {
       castChampSkill('red', redPick.u.idx, redPick.sk.id, null, { isAuto: true });
     }
-    if (bluePick && Math.random() < 0.58) {
+    if (bluePick && Math.random() < 0.34) {
       castChampSkill('blue', bluePick.u.idx, bluePick.sk.id, null, { isAuto: true });
     }
   }
@@ -27613,16 +28353,17 @@ function liveMatchTick() {
           const duelMuEdge = lane === 'top' ? (muArr[0]?.edge || 0) : lane === 'mid' ? (muArr[2]?.edge || 0) : (((muArr[3]?.edge || 0) + (muArr[4]?.edge || 0)) * 0.5);
           const bSpellDuel = calcSummonerSpellCombatBonus(bLane, rLane, L.analysis.red.comp.id) * 2.2;
           const rSpellDuel = calcSummonerSpellCombatBonus(rLane, bLane, L.analysis.blue.comp.id) * 2.2;
-          const bScore = bLane.reduce((s, u) => s + u.p.stats.lan + u.p.stats.mec + u.itemsBuilt * 10 + getChampRoleLanePowerMod(u.ch, ROLES[u.idx]), 0) / bLane.length + (L.analysis.blue.early - L.analysis.red.early) * 0.5 + laneAggroBonus + duelMuEdge * 0.85 + bSpellDuel;
-          const rScore = rLane.reduce((s, u) => s + u.p.stats.lan + u.p.stats.mec + u.itemsBuilt * 10 + getChampRoleLanePowerMod(u.ch, ROLES[u.idx]), 0) / rLane.length + rSpellDuel;
-          const bWin = Math.random() < clamp(0.5 + (bScore - rScore) * 0.025, 0.22, 0.82);
+          const bScore = bLane.reduce((s, u) => s + u.p.stats.lan + u.p.stats.mec + u.itemsBuilt * 5 + getChampRoleLanePowerMod(u.ch, ROLES[u.idx]), 0) / bLane.length + (L.analysis.blue.early - L.analysis.red.early) * 0.35 + laneAggroBonus + duelMuEdge * 0.65 + bSpellDuel;
+          const rScore = rLane.reduce((s, u) => s + u.p.stats.lan + u.p.stats.mec + u.itemsBuilt * 5 + getChampRoleLanePowerMod(u.ch, ROLES[u.idx]), 0) / rLane.length + rSpellDuel;
+          const bWin = Math.random() < clamp(0.5 + (bScore - rScore) * 0.015, 0.28, 0.72);
           const killer = bWin ? bLane[0] : rLane[0];
           const vic = bWin ? rLane[0] : bLane[0];
           const vicHasFlash = (vic.spellCd?.[0] || 0) <= 0;
           const flashCdVal = getEffectiveSpellCd(vic.spells?.[0] || 'flash');
           // If Blue pushes Aggro without a lane bush ward, enemy Top/Mid can TP-flank behind or Jungler punishes!
-          const redFlankWard = L.wards.some(w => w.side === 'red' && w.expiresAt > L.sec && Math.hypot(w.x - pos.x, w.y - pos.y) < 0.24);
-          const enemyTpUnit = min >= 5.5 ? L.units.find(u => u.side === 'red' && (u.idx === 0 || u.idx === 2) && u.lane !== lane && u.alive && getUnitTpSlotIdx(u) >= 0 && u.spellCd[getUnitTpSlotIdx(u)] <= 0) : null;
+          const antiTpProtected = (lane === 'top' && (L.antiTpTopUntil || 0) > L.sec) || (lane === 'bot' && (L.antiTpBotUntil || 0) > L.sec);
+          const redFlankWard = !antiTpProtected && L.wards.some(w => w.side === 'red' && w.expiresAt > L.sec && Math.hypot(w.x - pos.x, w.y - pos.y) < 0.24);
+          const enemyTpUnit = (!antiTpProtected && min >= 5.5) ? L.units.find(u => u.side === 'red' && (u.idx === 0 || u.idx === 2) && u.lane !== lane && u.alive && getUnitTpSlotIdx(u) >= 0 && u.spellCd[getUnitTpSlotIdx(u)] <= 0) : null;
           if (isBlueAggroLane && (!hasLaneBushWard('blue', lane) || redFlankWard) && enemyTpUnit && Math.random() < 0.24) {
             const tpIdx = getUnitTpSlotIdx(enemyTpUnit);
             enemyTpUnit.spellCd[tpIdx] = getEffectiveSpellCd('teleport');
@@ -27845,20 +28586,28 @@ function updateLiveHudAndBoard() {
     const rCnt = getTeamWardCounts('red');
     const visSrc = getBlueVisionSources();
     const walkingWarder = L.units.find(u => u.side === 'blue' && u.alive && u.wardTask);
-    const recallingSup = L.units.find(u => u.side === 'blue' && u.alive && u.recallTask);
+    const walkingSweeper = L.units.find(u => u.side === 'blue' && u.alive && u.sweepTask);
+    const walkingBloomer = L.units.find(u => u.side === 'blue' && u.alive && u.bloomTask);
+    const recallingUnits = L.units.filter(u => u.side === 'blue' && u.alive && u.recallTask);
     const missingRed = L.fogOfWar
       ? L.units.filter(u => u.side === 'red' && u.alive && (u.revealedUntil || 0) <= L.sec && !isPointVisibleToBlue(u.x, u.y, visSrc, true)).map(u => ROLES[u.idx])
       : [];
     const activeBlueShrines = (L.scuttleShrines || []).filter(sh => sh.side === 'blue' && sh.expiresAt > L.sec);
-    const missHtml = recallingSup
-      ? `<span style="color:#FBBF24;">🏠 <b>${recallingSup.p.name}</b> đang về nhà sạc mắt & mua Mắt Tím...</span>`
-      : walkingWarder
-        ? `<span class="text-cyan">🚶 <b>${walkingWarder.p.name}</b> đang ra cắm ${walkingWarder.wardTask.control ? 'Mắt Tím' : 'Mắt'}${walkingWarder.wardTask.bushLabel ? ` (${walkingWarder.wardTask.bushLabel})` : ''}...</span>`
-        : L.fogOfWar
-          ? (missingRed.length
-            ? `<span class="text-orange">⚠️ Mất dấu: <b>${missingRed.join(', ')}</b></span>`
-            : `<span class="text-green">✅ Đã thấy đủ 5 địch</span>`)
-          : `<span class="text-gold">👁️ Góc nhìn Khán Giả</span>`;
+    const missHtml = recallingUnits.length > 1
+      ? `<span style="color:#FBBF24;">🏠 <b>${recallingUnits.length} thành viên</b> đang biến về hồi HP & mua đồ...</span>`
+      : recallingUnits.length === 1
+        ? `<span style="color:#FBBF24;">🏠 <b>${recallingUnits[0].p.name}</b> đang về nhà hồi máu/mua đồ/nạp mắt...</span>`
+        : walkingSweeper
+          ? `<span style="color:#FB7185;">📡 <b>${walkingSweeper.p.name}</b> đang chạy ra quét ${escHtml(walkingSweeper.sweepTask.label)}...</span>`
+          : walkingBloomer
+            ? `<span class="text-cyan">🌸 <b>${walkingBloomer.p.name}</b> đang chạy ra đập Hoa Soi Sáng...</span>`
+            : walkingWarder
+              ? `<span class="text-cyan">🚶 <b>${walkingWarder.p.name}</b> đang ra cắm ${walkingWarder.wardTask.control ? 'Mắt Tím' : 'Mắt'}${walkingWarder.wardTask.bushLabel ? ` (${walkingWarder.wardTask.bushLabel})` : ''}...</span>`
+              : L.fogOfWar
+                ? (missingRed.length
+                  ? `<span class="text-orange">⚠️ Mất dấu: <b>${missingRed.join(', ')}</b></span>`
+                  : `<span class="text-green">✅ Đã thấy đủ 5 địch</span>`)
+                : `<span class="text-gold">👁️ Góc nhìn Khán Giả</span>`;
 
     // Hoa Soi Sáng (Scryer's Bloom) readiness
     const blooms = L.blooms || [];
@@ -27867,23 +28616,32 @@ function updateLiveHudAndBoard() {
     const nextBlueBloom = blooms.filter(b => !b.alive && b.side === 'blue').sort((a, b) => a.respawnAt - b.respawnAt)[0];
     const nextBloomSec = nextBlueBloom ? Math.max(0, Math.ceil(nextBlueBloom.respawnAt - L.sec)) : 0;
     const bloomBtnHtml = readyAnyBlooms.length
-      ? `<button class="btn btn-sm" style="padding:2px 7px;font-size:10.5px;border-color:#38BDF8;color:#E0F2FE;background:rgba(56,189,248,0.16);" ${L.ended || !!L.keyMoment ? 'disabled' : ''} onclick="triggerScryerBloom('blue')" title="Đập Hoa Soi Sáng (miễn phí 0⚡) quét hình quạt dài làm lộ tướng địch & phá mắt địch quanh hang mục tiêu!">🌸 Đập Hoa Soi Sáng (${readyBlueBlooms.length || readyAnyBlooms.length})</button>`
+      ? `<button class="btn btn-sm" style="padding:2px 7px;font-size:10.5px;border-color:#38BDF8;color:#E0F2FE;background:rgba(56,189,248,0.16);" ${L.ended || !!L.keyMoment ? 'disabled' : ''} onclick="triggerScryerBloom('blue')" title="Cử Rừng/SP chạy ra tận nơi đập Hoa Soi Sáng (0⚡) để quét hình quạt dài làm lộ tướng & phá mắt địch!">${walkingBloomer ? `🌸 ${escHtml(walkingBloomer.p.name)} đang chạy...` : `🌸 Cử Đập Hoa (${readyBlueBlooms.length || readyAnyBlooms.length})`}</button>`
       : `<span class="text-muted font-num" style="font-size:10.5px;" title="Hoa Soi Sáng mọc từ 03:05 và hồi sinh mỗi ~3.5 phút">🌸 Hoa: ${Math.floor(nextBloomSec / 60)}:${(nextBloomSec % 60).toString().padStart(2, '0')}</span>`;
 
-    // Compact 5-role trinket & ward-charge inventory line (Totem /2, Sightstone /max, Control Wards /2)
+    // Compact 5-role trinket & ward-charge inventory line (Totem /2 + recharge timer, Sightstone /max, Control Wards /2, Pending Shop Items)
+    const curTotemRecharge = getStealthWardRechargeSec();
+    const curTotemDur = getStealthWardDurationSec();
     const blueRoleTrinkets = L.units.filter(u => u.side === 'blue').sort((a, b) => a.idx - b.idx).map(u => {
       const ti = TRINKET_INFO[u.trinket || 'stealth_ward'] || TRINKET_INFO.stealth_ward;
+      const isTotem = (u.trinket || 'stealth_ward') === 'stealth_ward';
+      const totemLeftSec = (isTotem && (u.totemCharges ?? 1) < (VISION_RULES.MAX_TOTEM_CHARGES || 2))
+        ? Math.max(1, Math.ceil(curTotemRecharge - (u.totemRechargeTimer || 0)))
+        : 0;
       const chargeTxt = (u.idx === 4 && u.supQuestDone)
         ? `📘${u.supWardCharges || 0}/${getUnitMaxSupWards(u)}`
-        : ((u.trinket || 'stealth_ward') === 'stealth_ward' ? `${u.totemCharges ?? 2}/2` : '');
+        : (isTotem ? `${u.totemCharges ?? 1}/2${totemLeftSec > 0 ? `<span class="text-muted">(${totemLeftSec}s)</span>` : ''}` : '');
       const ctrlTxt = (u.controlStock || 0) > 0 ? `💎${u.controlStock}` : '';
-      const recIcon = u.recallTask ? '🏠' : '';
-      return `<span title="${ROLES[u.idx]} ${escHtml(u.p.name)}: ${ti.name}${u.idx === 4 && u.supQuestDone ? ` + Đá Tỏa Sáng (${u.supWardCharges || 0}/${getUnitMaxSupWards(u)} mắt, hết về nhà sạc)` : ''} · Mắt Tím trong túi: ${u.controlStock || 0}/${VISION_RULES.MAX_CONTROL_STOCK || 2}">${ROLES[u.idx]} ${ti.icon}${chargeTxt}${ctrlTxt}${recIcon}</span>`;
+      const pendIt = getPendingItemsCount(u);
+      const shopIcon = pendIt > 0 ? `<span style="color:#FDE047;">🛒${pendIt}</span>` : '';
+      const recIcon = u.recallTask ? '🏠' : (u.sweepTask ? '📡' : (u.bloomTask ? '🌸' : ''));
+      const totemTip = isTotem ? ` (${u.totemCharges ?? 1}/2 điểm • hồi ${curTotemRecharge}s • tồn tại ${curTotemDur}s • 3 máu • tầm 625)` : '';
+      return `<span title="${ROLES[u.idx]} ${escHtml(u.p.name)}: ${ti.name}${totemTip}${u.idx === 4 && u.supQuestDone ? ` + Đá Tỏa Sáng (${u.supWardCharges || 0}/${getUnitMaxSupWards(u)} mắt, hết bắt buộc biến về nạp)` : ''} · Mắt Tím: ${u.controlStock || 0}/${VISION_RULES.MAX_CONTROL_STOCK || 2}${pendIt > 0 ? ` · Đủ tiền mua +${pendIt} trang bị khi Biến Về!` : ''}">${ROLES[u.idx]} ${ti.icon}${chargeTxt}${ctrlTxt}${shopIcon}${recIcon}</span>`;
     }).join('<span class="text-muted"> · </span>');
 
     const maxStealthPerP = getMaxStealthPerPlayer(L.eraId);
     const maxTeamStealth = maxStealthPerP * 5;
-    const wardTitle = `Giới hạn tầm nhìn${L.eraId === 'eclipse_fog' ? ' (Kỷ nguyên Đêm Mù)' : ' chuẩn LMHT'}: Tối đa ${maxStealthPerP} Mắt Xanh/người (đội tối đa ${maxTeamStealth}) · Tối đa ${VISION_RULES.MAX_CONTROL_PER_PLAYER} Mắt Tím/người (đội tối đa ${VISION_RULES.MAX_TEAM_CONTROL}, 75G, vĩnh viễn tới khi bị phá) · Thấu Kính Viễn Thị đặt xa không tính vào giới hạn mắt xanh.`;
+    const wardTitle = `Mắt Vật Tổ chuẩn LMHT: 90–120s (${curTotemDur}s hiện tại) · 3 máu (mỗi đòn đánh thường -1 máu) · 2 điểm cộng dồn (hồi 210–90s, hiện tại ${curTotemRecharge}s) · tầm đặt 625 · tối đa ${maxStealthPerP} Mắt Tàng Hình/người (cắm thứ ${maxStealthPerP + 1} tự xóa mắt cũ nhất) · Mắt Tím tối đa ${VISION_RULES.MAX_CONTROL_PER_PLAYER}/người (75G, 4 máu).`;
     vBar.innerHTML = `
       <div style="width:100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;">
         <div class="flex flex-wrap items-center gap-2" title="${wardTitle}">
@@ -28360,11 +29118,7 @@ function drawLiveRift() {
 
   // 1.5 Ward Vision Illumination Halos (Stealth / Control / Farsight / Flank)
   activeWards.forEach(wd => {
-    const redRevealed = wd.side === 'red' && (!L.fogOfWar
-      || (wd.revealedUntil || 0) > L.sec
-      || wd.wardType === 'farsight'
-      || L.sweeps.some(sw => sw.side === 'blue' && sw.until > L.sec && Math.hypot(sw.x - wd.x, sw.y - wd.y) <= sw.r)
-      || activeWards.some(bw => bw.side === 'blue' && bw.control && Math.hypot(bw.x - wd.x, bw.y - wd.y) <= bw.r));
+    const redRevealed = wd.side === 'red' && (!L.fogOfWar || isWardVisibleToSide(wd, 'blue'));
     if (wd.side === 'red' && !redRevealed) return;
     const wx = mx(wd.x, wd.y), wy = my(wd.x, wd.y), wr = wd.r * w;
     const g = ctx.createRadialGradient(wx, wy, 2, wx, wy, wr);
@@ -28632,15 +29386,12 @@ function drawLiveRift() {
 
   // 3.8 Draw Ward Beacons (Stealth / Control / Farsight / Flank) + Active Oracle Sweeper Radar Pulses!
   activeWards.forEach(wd => {
-    const redRevealed = wd.side === 'red' && (!L.fogOfWar
-      || (wd.revealedUntil || 0) > L.sec
-      || wd.wardType === 'farsight'
-      || L.sweeps.some(sw => sw.side === 'blue' && sw.until > L.sec && Math.hypot(sw.x - wd.x, sw.y - wd.y) <= sw.r)
-      || activeWards.some(bw => bw.side === 'blue' && bw.control && Math.hypot(bw.x - wd.x, bw.y - wd.y) <= bw.r));
+    const redRevealed = wd.side === 'red' && (!L.fogOfWar || isWardVisibleToSide(wd, 'blue'));
     if (wd.side === 'red' && !redRevealed) return;
     const wx = mx(wd.x, wd.y), wy = my(wd.x, wd.y);
     const isPermanent = wd.control || wd.wardType === 'farsight';
     const lifeRatio = isPermanent ? 1 : clamp((wd.expiresAt - L.sec) / (wd.duration || 120), 0, 1);
+    const isFadingIn = !isPermanent && L.sec < (wd.stealthAt || 0);
     ctx.save();
     if (wd.isFlank) {
       // Glowing Violet TP Flank Ward Beacon!
@@ -28660,7 +29411,7 @@ function drawLiveRift() {
       ctx.textAlign = 'center';
       ctx.fillText('TP MẮT', wx, wy + 16);
     } else if (wd.wardType === 'farsight') {
-      // 🔵 Thấu Kính Viễn Thị: 4-point cyan star beacon (permanent until broken)
+      // 🔵 Thấu Kính Viễn Thị: 4-point cyan star beacon (1 máu, tồn tại tới khi bị phá)
       ctx.strokeStyle = wd.side === 'blue' ? '#38BDF8' : '#FDA4AF';
       ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.arc(wx, wy, 6.8, 0, Math.PI * 2); ctx.stroke();
@@ -28670,7 +29421,7 @@ function drawLiveRift() {
       ctx.lineTo(wx, wy + 6); ctx.lineTo(wx - 2, wy + 2); ctx.lineTo(wx - 6, wy); ctx.lineTo(wx - 2, wy - 2);
       ctx.closePath(); ctx.fill();
     } else if (wd.control) {
-      // 💎 Mắt Tím (Control Ward): vibrant magenta double-ring diamond (permanent until broken)
+      // 💎 Mắt Tím (Control Ward): vibrant magenta double-ring diamond (4 máu, tồn tại tới khi bị phá)
       ctx.strokeStyle = '#EC4899';
       ctx.lineWidth = 1.9;
       ctx.beginPath(); ctx.arc(wx, wy, 7.4, 0, Math.PI * 2); ctx.stroke();
@@ -28680,7 +29431,12 @@ function drawLiveRift() {
       ctx.closePath(); ctx.fill();
       ctx.strokeStyle = '#050b14'; ctx.lineWidth = 1; ctx.stroke();
     } else {
-      // 🟡 Mắt Vật Tổ / Đá Tỏa Sáng (Stealth Ward): gold/amber diamond with circular expiry timer
+      // 🟡 Mắt Vật Tổ / Đá Tỏa Sáng (Stealth Ward): 3 máu, hiện rõ 3s đầu rồi tàng hình!
+      if (isFadingIn) {
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(wx, wy, 9.5, 0, Math.PI * 2); ctx.stroke();
+      }
       ctx.strokeStyle = wd.side === 'blue' ? '#FACC15' : '#FB7185';
       ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.arc(wx, wy, 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * lifeRatio); ctx.stroke();
@@ -28689,6 +29445,19 @@ function drawLiveRift() {
       ctx.moveTo(wx, wy - 5.2); ctx.lineTo(wx + 4.2, wy); ctx.lineTo(wx, wy + 5.2); ctx.lineTo(wx - 4.2, wy);
       ctx.closePath(); ctx.fill();
       ctx.strokeStyle = '#050b14'; ctx.lineWidth = 1; ctx.stroke();
+    }
+    // Vẽ thanh máu từng vạch (3 máu cho Mắt Vật Tổ, 4 máu cho Mắt Tím) khi đang hiện rõ, bị lộ hoặc bị mất máu!
+    const wMaxHp = wd.maxHp || (wd.control ? 4 : wd.wardType === 'farsight' ? 1 : 3);
+    const wHp = wd.hp ?? wMaxHp;
+    if (wMaxHp > 1 && (wHp < wMaxHp || isFadingIn || (wd.revealedUntil || 0) > L.sec || wd.control)) {
+      const pipW = 3.2, gap = 1.2;
+      const totalW = wMaxHp * pipW + (wMaxHp - 1) * gap;
+      const startX = wx - totalW / 2;
+      const pipY = wy - 11.5;
+      for (let pi = 0; pi < wMaxHp; pi++) {
+        ctx.fillStyle = pi < wHp ? (wd.side === 'blue' ? '#FDE047' : '#FB7185') : 'rgba(15, 23, 42, 0.8)';
+        ctx.fillRect(startX + pi * (pipW + gap), pipY, pipW, 2.4);
+      }
     }
     ctx.restore();
   });
@@ -28795,6 +29564,33 @@ function drawLiveRift() {
     ctx.setLineDash([]);
     ctx.strokeStyle = u.wardTask.control ? '#F472B6' : '#38BDF8';
     ctx.beginPath(); ctx.arc(tx, ty, 6 + (L.tickCount % 5), 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  });
+  // 📡 Sweeper & 🌸 Scryer's Bloom Runner Path Lines + 🏠 Recall Aura!
+  L.units.filter(u => u.side === 'blue' && u.alive && (u.sweepTask || u.bloomTask || u.recallTask)).forEach(u => {
+    ctx.save();
+    if (u.sweepTask) {
+      const tx = mx(u.sweepTask.x, u.sweepTask.y), ty = my(u.sweepTask.x, u.sweepTask.y);
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.9)';
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([5, 3]);
+      ctx.beginPath(); ctx.moveTo(mx(u.x, u.y), my(u.x, u.y)); ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(tx, ty, 9 + (L.tickCount % 6), 0, Math.PI * 2); ctx.stroke();
+    } else if (u.bloomTask) {
+      const tx = mx(u.bloomTask.x, u.bloomTask.y), ty = my(u.bloomTask.x, u.bloomTask.y);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.92)';
+      ctx.lineWidth = 1.7;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(mx(u.x, u.y), my(u.x, u.y)); ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(tx, ty, 7 + (L.tickCount % 5), 0, Math.PI * 2); ctx.stroke();
+    } else if (u.recallTask) {
+      const ux = mx(u.x, u.y), uy = my(u.x, u.y);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(ux, uy, 11 + (L.tickCount % 5), 0, Math.PI * 2); ctx.stroke();
+    }
     ctx.restore();
   });
 
@@ -29098,6 +29894,20 @@ function endLiveGame(blueWin) {
   const redUnits = L.units.filter(u => u.side === 'red');
   M.lastBlueWin = blueWin;
 
+  // Apply post-game stamina/tilt once & immediately auto-save BO3/BO5 progress in case user exits before clicking Continue!
+  if (M._postGameAppliedGame !== M.gameNum) {
+    M._postGameAppliedGame = M.gameNum;
+    const isFriendlyMatch = !!M.meta.isFriendly;
+    M.blue.roster.slice(0, 5).forEach(p => {
+      p.sta = clamp(p.sta - (isFriendlyMatch ? 3 : 6), 20, 100);
+      if (!isFriendlyMatch) {
+        if (!blueWin) p.tilt = clamp((p.tilt || 0) + 22, 0, 100);
+        else p.tilt = Math.max(0, (p.tilt || 0) - 12);
+      }
+    });
+  }
+  const autoSavedMidSeries = M.winsNeeded >= 2 && savePendingSeriesState({ afterGameEnd: true, blueWin });
+
   const impBadge = importance === 'finals'
     ? `<span class="badge tag-legend">🔥 VÒNG CHUNG KẾT — BOOST CHỈ SỐ MẠNH</span>`
     : importance === 'playoff'
@@ -29178,29 +29988,35 @@ function endLiveGame(blueWin) {
       </div>
 
       <div class="text-center">
+        ${autoSavedMidSeries ? `<div class="text-green mb-2" style="font-size:11px;font-weight:700;">💾 Đã tự động lưu kết quả Ván ${M.gameNum} (${M.meta.format}) — Lỡ thoát game sẽ vào tiếp Ván ${M.gameNum + 1}!</div>` : ''}
         <button class="btn btn-cyan" style="padding:10px 26px;font-size:14px;" onclick="finishSingleGame(${blueWin})">Tiếp Tục →</button>
       </div>
     </div>`;
 }
 
 function finishSingleGame(blueWin) {
+  const finishedGameNum = M.gameNum;
   if (blueWin) M.blueSeries++; else M.redSeries++;
   if (M.meta.fearless) {
     M.draft.bluePicks.forEach(c => { if (c && !M.fearlessLocked.includes(c.id)) M.fearlessLocked.push(c.id); });
     M.draft.redPicks.forEach(c => { if (c && !M.fearlessLocked.includes(c.id)) M.fearlessLocked.push(c.id); });
   }
-  // Fatigue & Tilt update after each real game (Friendly matches drain half stamina & add zero Tilt!)
+  // Fatigue & Tilt update after each real game (skip if already applied during endLiveGame)
   const isFriendlyMatch = !!M.meta.isFriendly;
-  M.blue.roster.slice(0, 5).forEach(p => {
-    p.sta = clamp(p.sta - (isFriendlyMatch ? 3 : 6), 20, 100);
-    if (!isFriendlyMatch) {
-      if (!blueWin) p.tilt = clamp((p.tilt || 0) + 22, 0, 100);
-      else p.tilt = Math.max(0, (p.tilt || 0) - 12);
-    }
-  });
+  if (M._postGameAppliedGame !== finishedGameNum) {
+    M._postGameAppliedGame = finishedGameNum;
+    M.blue.roster.slice(0, 5).forEach(p => {
+      p.sta = clamp(p.sta - (isFriendlyMatch ? 3 : 6), 20, 100);
+      if (!isFriendlyMatch) {
+        if (!blueWin) p.tilt = clamp((p.tilt || 0) + 22, 0, 100);
+        else p.tilt = Math.max(0, (p.tilt || 0) - 12);
+      }
+    });
+  }
 
   const seriesOver = M.blueSeries >= M.winsNeeded || M.redSeries >= M.winsNeeded;
   if (seriesOver) {
+    clearPendingSeriesState();
     const playerWon = M.blueSeries >= M.winsNeeded;
     const isPromoMatch = !!M.meta.isPromotion;
     const importance = getMatchImportance(M.meta.stage);
@@ -29411,6 +30227,7 @@ function finishSingleGame(blueWin) {
   } else {
     M.gameNum++;
     M.lastBlueWin = blueWin;
+    savePendingSeriesState();
     renderIntermissionRoom();
   }
 }
@@ -29464,9 +30281,11 @@ function renderIntermissionRoom() {
             `).join('')}
           </div>` : ''}
         <div class="flex flex-wrap justify-center gap-2">
-          <button class="btn" onclick="M.blue.roster.forEach(p=>p.tilt=0); renderIntermissionRoom(); toast('Đã trấn an tinh thần, xóa toàn bộ Tilt!', '#22C55E');">💬 Trấn An / Giải Tilt Toàn Đội</button>
+          <button class="btn" onclick="M.blue.roster.forEach(p=>p.tilt=0); savePendingSeriesState(); renderIntermissionRoom(); toast('Đã trấn an tinh thần, xóa toàn bộ Tilt!', '#22C55E');">💬 Trấn An / Giải Tilt Toàn Đội</button>
           <button class="btn btn-cyan" onclick="startNewGameDraft()">⚖️ Chọn Pick Trước/Sau & Xoay Đội Hình Ván ${M.gameNum} →</button>
+          <button class="btn btn-ghost" onclick="pauseAndReturnToDashboardFromSeries()" title="Tiến độ loạt trận đã tự lưu — bạn có thể tạm ra ngoài rồi vào tiếp Ván ${M.gameNum}">💾 Lưu & Tạm Thoát</button>
         </div>
+        <div class="text-center text-muted mt-2" style="font-size:10.5px;">💾 Loạt trận ${M.meta.format} đã tự động lưu ở tỉ số ${M.blueSeries}-${M.redSeries} (Ván ${M.gameNum}) — lỡ thoát game vẫn giữ nguyên!</div>
       </div>
     </div>`;
 }
@@ -29561,6 +30380,9 @@ window.onload = async function () {
     $('mainApp').classList.remove('hidden');
     updateTopBar();
     switchTab('dashboard');
+    if (typeof isPendingSeriesValid === 'function' && isPendingSeriesValid(G?.pendingSeries)) {
+      resumePendingSeries();
+    }
   } else {
     renderStartScreen();
   }
