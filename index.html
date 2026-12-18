@@ -1028,6 +1028,7 @@
       <button class="btn btn-sm btn-ghost" onclick="openPatchNotesModal()" title="Xem Ghi chú Bản vá">📜 Patch</button>
       <button class="btn btn-sm btn-ghost" onclick="saveGame(true)" title="Lưu tiến trình">💾</button>
       <button class="btn btn-sm btn-ghost" onclick="confirmReset()" title="Chơi mới">🔄</button>
+      <button id="btnAdvanceDay" class="btn btn-sm btn-ghost" onclick="advanceOneDay()" title="Qua từng ngày (tính chính xác thời gian mở rộng bể tướng & đàm phán 2 ngày)">⏩ +1 Ngày</button>
       <button id="btnAdvanceWeek" class="btn btn-cyan" onclick="handleAdvanceAction()">⚔️ Vào Trận Tuần 1</button>
     </div>
   </header>
@@ -6268,7 +6269,12 @@ function initNewGame(teamId) {
     authenticPoolsVersion: 6,
     transferInbox: { windowKey: '', offers: [], requests: [] },
     week: 1, // 1..47
-    weekSubMatch: 0, // 0 or 1 during Super Weeks (10-team 9-round splits)
+    day: 1, // 1..7 (Thứ 2 .. Chủ Nhật)
+    weekSubMatch: 0, // 0 or 1 (2 matches/week in domestic regular season)
+    weekPlayedDays: [], // days in current week whose match was completed
+    _lastWeekMatchResult: null,
+    pendingNegotiations: [], // PES-style 2-day transfer negotiations
+    negotiationResults: [], // recent resolved PES negotiation outcomes
     phase: 'SPLIT1', // SPLIT1, FIRST_STAND, SPLIT2, MSI, SPLIT3, WORLDS, OFFSEASON
     playerTeamId: playerTeam.id,
     playerRegion: playerTeam.region,
@@ -6424,6 +6430,34 @@ function ensureSaveIntegrity() {
   if (!G.splitArchive || typeof G.splitArchive !== 'object') G.splitArchive = { 1: null, 2: null, 3: null };
   if (!G.intlBrackets || typeof G.intlBrackets !== 'object') G.intlBrackets = { FIRST_STAND: null, MSI: null, WORLDS: null };
   if (typeof G.weekSubMatch !== 'number') G.weekSubMatch = 0;
+  if (typeof G.day !== 'number' || G.day < 1 || G.day > 7) G.day = 1;
+  if (!Array.isArray(G.weekPlayedDays)) G.weekPlayedDays = [];
+  if (!Array.isArray(G.pendingNegotiations)) G.pendingNegotiations = [];
+  if (!Array.isArray(G.negotiationResults)) G.negotiationResults = [];
+  if (typeof G._lastWeekMatchResult === 'undefined') G._lastWeekMatchResult = null;
+  // Migrate legacy week-based p.retrain to precise day-based training & ensure 14-round schedules (2 matches/week)
+  (G.teams || []).forEach(t => (t.roster || []).forEach(p => {
+    if (p && p.retrain && typeof p.retrain.daysLeft !== 'number') {
+      const dLeft = Math.max(1, Math.round((p.retrain.weeksLeft || 1) * 7));
+      const dTot = Math.max(dLeft, Math.round((p.retrain.totalWeeks || p.retrain.weeksLeft || 1) * 7));
+      p.retrain.daysLeft = dLeft;
+      p.retrain.totalDays = dTot;
+    }
+  }));
+  if (G.regionSchedules) {
+    REGIONS.forEach(r => {
+      const sch = G.regionSchedules[r.id];
+      if (Array.isArray(sch) && sch.length > 0 && sch.length < 14) {
+        const ext = [...sch];
+        let k = 0;
+        while (ext.length < 14) {
+          ext.push(sch[k % sch.length].map(([a, b]) => [b, a]));
+          k++;
+        }
+        G.regionSchedules[r.id] = ext;
+      }
+    });
+  }
   if (G.customLogoUrl && G.playerTeamId && !AssetDB.cache[`teams:${G.playerTeamId}`]) {
     AssetDB.cache[`teams:${G.playerTeamId}`] = G.customLogoUrl;
     AssetDB.preloadCanvasImg(`teams:${G.playerTeamId}`, G.customLogoUrl);
@@ -7689,6 +7723,12 @@ async function startCustomClubCareer(launchMatchNow = false) {
     tp: 600,
     ap: 3,
     maxAp: 3,
+    day: 1,
+    weekSubMatch: 0,
+    weekPlayedDays: [],
+    _lastWeekMatchResult: null,
+    pendingNegotiations: [],
+    negotiationResults: [],
     teams: allTeams,
     freeAgents,
     legendsPool,
@@ -7936,9 +7976,10 @@ function updateTopBar() {
   $('topPatchTag').textContent = 'Patch ' + G.patch.version + (curEra ? ` • ${isPbeEra ? 'PBE: ' : ''}${curEra.icon} ${curEra.short}` : '');
   $('topPatchTag').title = curEra ? `${isPbeEra ? '[Tiền Mùa Giải PBE] ' : ''}${curEra.name}: ${curEra.desc}` : '';
   const ph = getPhaseInfo(G.week);
+  const curDayLabel = (typeof DAY_NAMES !== 'undefined' && DAY_NAMES[G.day || 1]) ? DAY_NAMES[G.day || 1] : 'Thứ 2';
   $('topSeasonWeek').textContent = (G.promotion && G.promotion.active)
     ? `Mùa ${G.season} • Vòng Tranh Slot Thăng Hạng ${G.playerRegion}`
-    : `Mùa ${G.season} • Tuần ${G.week}/47 • ${ph.label}`;
+    : `Mùa ${G.season} • T${G.week}/47 • ${curDayLabel} • ${ph.label}`;
   $('topOvr').textContent = calcTeamOvr(team);
   $('topMetaFit').textContent = calcMetaFit(team, G.patch) + '%';
 
@@ -7950,34 +7991,50 @@ function updateTopBar() {
   const navTB = $('navTransferBadge');
   if (navTB) {
     const tw = getTransferWindowInfo();
+    const negCnt = (G.pendingNegotiations || []).length;
     if (tw.open) {
       if (typeof refreshTransferInboxIfNeeded === 'function') refreshTransferInboxIfNeeded(false, true);
       const inboxCnt = ((G.transferInbox?.offers?.length || 0) + (G.transferInbox?.requests?.length || 0));
-      navTB.textContent = inboxCnt > 0 ? `MỞ • 📩${inboxCnt}` : 'MỞ';
+      navTB.textContent = negCnt > 0 ? `MỞ • ⏳${negCnt}` : inboxCnt > 0 ? `MỞ • 📩${inboxCnt}` : 'MỞ';
       navTB.className = 'badge tier-A';
       navTB.style.cssText = 'font-size:9px;margin-left:auto;background:rgba(34,197,94,0.22);border-color:#22C55E;color:#4ADE80;';
     } else {
-      navTB.textContent = tw.short;
+      navTB.textContent = negCnt > 0 ? `⏳${negCnt}` : tw.short;
       navTB.className = 'badge tier-D';
       navTB.style.cssText = 'font-size:9px;margin-left:auto;';
     }
   }
 
-  const nextMatch = getPlayerScheduledMatch();
+  const todayMatch = typeof getMatchScheduledToday === 'function' ? getMatchScheduledToday() : null;
+  const pendingS = (typeof isPendingSeriesValid === 'function' && isPendingSeriesValid(G?.pendingSeries)) ? G.pendingSeries : null;
   const btn = $('btnAdvanceWeek');
-  if (G.promotion && G.promotion.active) {
+  const dayBtn = $('btnAdvanceDay');
+  if (dayBtn) {
+    dayBtn.disabled = !!(pendingS || (G.promotion && G.promotion.active) || todayMatch);
+    dayBtn.title = todayMatch ? `Hôm nay (${curDayLabel}) có trận đấu — hãy đấu trước khi qua ngày` : 'Qua 1 ngày (tiến độ luyện tướng & đàm phán 2 ngày)';
+  }
+  if (pendingS) {
+    const opp = getTeam(pendingS.redId);
+    btn.textContent = `▶️ Tiếp Tục ${pendingS.meta?.format || 'BO'} vs ${opp ? opp.short : 'Đối thủ'} (${pendingS.blueSeries}-${pendingS.redSeries})`;
+  } else if (G.promotion && G.promotion.active) {
+    const nextMatch = getPlayerScheduledMatch();
     const opp = nextMatch ? getTeam(nextMatch.oppId) : null;
     btn.textContent = `🔥 Đấu BO5 Thăng Hạng vs ${opp ? opp.short : G.promotion.targetTeamShort}`;
-  } else if (G.week === 47) {
-    btn.textContent = `🚀 Sang Mùa ${G.season + 1}`;
-  } else if (isTransferWindowOpen()) {
-    btn.textContent = `⏩ Qua Tuần ${G.week + 1} (Chuyển Nhượng)`;
-  } else if (nextMatch) {
-    const opp = getTeam(nextMatch.oppId);
-    const swTag = nextMatch.isSuperWeek ? ` [SW ${nextMatch.subIdx + 1}/2]` : '';
-    btn.textContent = `⚔️ Đấu ${nextMatch.format} vs ${opp.short}${swTag}`;
+  } else if (todayMatch) {
+    const opp = getTeam(todayMatch.oppId);
+    btn.textContent = `⚔️ Đấu ${todayMatch.format} vs ${opp ? opp.short : 'Đối thủ'} (Hôm nay)`;
   } else {
-    btn.textContent = `🏕️ Bootcamp / Qua Tuần ${G.week + 1}`;
+    const stop = typeof getNextCalendarStopInfo === 'function' ? getNextCalendarStopInfo() : { days: 1, reason: `Tuần ${G.week + 1}`, kind: 'week' };
+    if (stop.kind === 'negotiation') {
+      btn.textContent = `⏭️ Qua ${stop.days} ngày (KQ Đàm Phán)`;
+    } else if (stop.kind === 'match' && stop.match) {
+      const opp = getTeam(stop.match.oppId);
+      btn.textContent = `⏭️ Tới Trận vs ${opp ? opp.short : 'Đối thủ'} (+${stop.days}d)`;
+    } else if (G.week === 47 && stop.days <= 7) {
+      btn.textContent = `🚀 Sang Mùa ${G.season + 1} (+${stop.days}d)`;
+    } else {
+      btn.textContent = `⏭️ Qua Nhanh (+${stop.days}d • ${stop.reason})`;
+    }
   }
 }
 
@@ -8010,94 +8067,111 @@ function isRegularSeasonWeek(week = (G ? G.week : 1)) {
   return (week >= 1 && week <= 7) || (week >= 15 && week <= 21) || (week >= 30 && week <= 36);
 }
 
+const DAY_NAMES = ['', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'CN'];
+const DAY_SHORT = ['', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+
+function getAbsDay(season = (G ? G.season : 2026), week = (G ? G.week : 1), day = (G ? G.day : 1)) {
+  return ((season - 1) * 47 + (week - 1)) * 7 + (day - 1);
+}
+
+function fromAbsDay(absDay) {
+  const safe = Math.max(0, Math.floor(absDay));
+  const day = (safe % 7) + 1;
+  const totalWeeks = Math.floor(safe / 7);
+  const week = (totalWeeks % 47) + 1;
+  const season = Math.floor(totalWeeks / 47) + 1;
+  return { season, week, day };
+}
+
 function getRegionSplitFormat(regionId, splitNum) {
   if (regionId === 'LCK') {
     if (splitNum === 1) {
       return {
-        mode: 'lck_cup', totalRounds: 7, superWeeks: [],
+        mode: 'lck_cup', totalRounds: 14, superWeeks: [0, 1, 2, 3, 4, 5, 6],
         groups: [
           { key: 'baron', name: '🐉 Group Baron (5 Đội)', color: '#A855F7', poCut: 3 },
           { key: 'elder', name: '🔥 Group Elder (5 Đội)', color: '#F59E0B', poCut: 3 }
         ],
-        badge: '📊 2 Bảng Baron & Elder (Đấu chéo 5 trận + 2 trận Play-In/Super Week • Chốt sau Vòng 7)',
-        seedNote: 'Bảng Thắng (tổng trận thắng cao hơn): Top 3 vào Playoffs (#1–#2 Bye BK) • Bảng Thua: Top 2 + #4 Bảng Thắng tranh suất Tứ Kết (Hạng 5 Bảng Thua bị loại sớm)'
+        badge: '📊 2 Bảng Baron & Elder (14 vòng • TB 2 trận/tuần: Thứ 4 & Thứ 7 • Chốt sau Tuần 7)',
+        seedNote: 'Bảng Thắng (tổng trận thắng cao hơn): Top 3 vào Playoffs (#1–#2 Bye BK) • Bảng Thua: Top 2 + #4 Bảng Thắng tranh suất Tứ Kết'
       };
     }
     if (splitNum === 2) {
       return {
-        mode: 'single_rr_9', totalRounds: 9, superWeeks: [3, 6],
+        mode: 'single_rr_14', totalRounds: 14, superWeeks: [0, 1, 2, 3, 4, 5, 6],
         groups: null,
-        badge: '📊 10 Đội Vòng Tròn 1 Lượt Đủ 9/9 Đối Thủ (Super Week W4 & W7)',
+        badge: '📊 10 Đội Vòng Bảng 14 Trận (TB 2 trận/tuần: Thứ 4 & Thứ 7 • 7 tuần)',
         seedNote: 'Top 6 vào Playoffs BO5 • #1 & #2 Bye Bán Kết • Top 2 dự MSI'
       };
     }
     return {
-      mode: 'lck_legend_rise', totalRounds: 7, superWeeks: [],
+      mode: 'lck_legend_rise', totalRounds: 14, superWeeks: [0, 1, 2, 3, 4, 5, 6],
       groups: [
         { key: 'legend', name: '👑 Legend Group (Top 5 từ Split 2)', color: '#F59E0B', poCut: 4 },
         { key: 'rise', name: '⚔️ Rise Group (Bottom 5 từ Split 2)', color: '#38BDF8', poCut: 2 }
       ],
-      badge: '📊 Legend (Top 5) & Rise (Bottom 5) • 7 Vòng Phân Tầng (Chốt sau Vòng 7)',
+      badge: '📊 Legend (Top 5) & Rise (Bottom 5) • 14 Vòng Phân Tầng (TB 2 trận/tuần)',
       seedNote: 'Top 4 Legend Group vào thẳng Playoffs (#1–#2 Bye BK) + Top 2 Rise Group vào Tứ Kết Playoffs'
     };
   }
   if (regionId === 'LPL') {
     if (splitNum === 1) {
       return {
-        mode: 'lpl_groups_ab', totalRounds: 7, superWeeks: [],
+        mode: 'lpl_groups_ab', totalRounds: 14, superWeeks: [0, 1, 2, 3, 4, 5, 6],
         groups: [
           { key: 'A', name: '⚔️ Bảng A (7 Đội)', color: '#E84057', poCut: 3 },
           { key: 'B', name: '🛡️ Bảng B (7 Đội)', color: '#0AC8B9', poCut: 3 }
         ],
-        badge: '📊 14 Đội chia 2 Bảng × 7 Đội (Đủ 6/6 đối thủ trong bảng + 1 trận Chéo Bảng)',
+        badge: '📊 14 Đội chia 2 Bảng × 7 Đội (14 vòng • TB 2 trận/tuần: Thứ 4 & Thứ 7)',
         seedNote: 'Top 3 Bảng A + Top 3 Bảng B vào Playoffs Top 6 (#1A & #1B Bye Bán Kết) • Solo 1v1 Chọn Bên'
       };
     }
     return {
-      mode: 'lpl_ascend_nirvana', totalRounds: 7, superWeeks: [],
+      mode: 'lpl_ascend_nirvana', totalRounds: 14, superWeeks: [0, 1, 2, 3, 4, 5, 6],
       groups: [
         { key: 'ascend', name: '🔥 Group Ascend — Bảng Đăng Phong (Top 7)', color: '#F59E0B', poCut: 4 },
         { key: 'nirvana', name: '🌑 Group Nirvana — Bảng Niết Bàn (7 Đội)', color: '#94A3B8', poCut: 2 }
       ],
-      badge: '📊 14 Đội: Ascend (7) & Nirvana (7) • Đủ 6/6 đối thủ cùng bảng + Knights\' Rivals',
+      badge: '📊 14 Đội: Ascend (7) & Nirvana (7) • 14 vòng 2 lượt (TB 2 trận/tuần)',
       seedNote: 'Top 4 Ascend vào thẳng Playoffs (#1–#2 Bye BK) • #5–#7 Ascend & Top Nirvana tranh 2 vé vớt Knights\' Rivals'
     };
   }
   if (regionId === 'LEC') {
     return {
-      mode: 'single_rr_9', totalRounds: 9, superWeeks: [3, 6],
+      mode: 'single_rr_14', totalRounds: 14, superWeeks: [0, 1, 2, 3, 4, 5, 6],
       groups: null,
-      badge: `📊 10 Đội Vòng Tròn 1 Lượt ${splitNum === 1 ? 'BO1' : 'BO3'} Đủ 9/9 Đối Thủ (Super Week W4 & W7)`,
+      badge: `📊 10 Đội Vòng Bảng ${splitNum === 1 ? 'BO1' : 'BO3'} 14 Trận (TB 2 trận/tuần: Thứ 4 & Thứ 7)`,
       seedNote: 'Top 6 vào Playoffs Full Hard Fearless (#1 & #2 Bye Bán Kết)'
     };
   }
   if (regionId === 'LCP' && splitNum === 3) {
     return {
-      mode: 'lcp_contender_breakout', totalRounds: 7, superWeeks: [],
+      mode: 'lcp_contender_breakout', totalRounds: 14, superWeeks: [0, 1, 2, 3, 4, 5, 6],
       groups: [
         { key: 'contender', name: '🔥 Nhóm Contender (Top 4 từ Split 2)', color: '#F59E0B', poCut: 4 },
         { key: 'breakout', name: '⚡ Nhóm Breakout (Bottom 4 từ Split 2)', color: '#0AC8B9', poCut: 2 }
       ],
-      badge: '📊 Contender (4) & Breakout (4) • 6 trận 2 lượt + Vòng 7 Phân Hạng',
+      badge: '📊 Contender (4) & Breakout (4) • 14 vòng (TB 2 trận/tuần: Thứ 4 & Thứ 7)',
       seedNote: 'Cả 4 đội Contender (#1–#4) + Top 2 Breakout (#5–#6) vào Playoffs Top 6 tranh vé CKTG'
     };
   }
   return {
-    mode: 'single_rr_7', totalRounds: 7, superWeeks: [],
+    mode: 'double_rr_14', totalRounds: 14, superWeeks: [0, 1, 2, 3, 4, 5, 6],
     groups: null,
-    badge: '📊 8 Đội Vòng Tròn 1 Lượt Đủ 7/7 Đối Thủ (Chốt sau Vòng 7)',
+    badge: '📊 8 Đội Vòng Tròn 2 Lượt Đi-Về (14 trận • TB 2 trận/tuần: Thứ 4 & Thứ 7)',
     seedNote: 'Top 6 vào Playoffs BO5 Full Hard Fearless (#1 & #2 Bye Bán Kết)'
   };
 }
 
 function getWeekRoundIndices(regionId, splitNum, rel) {
-  const fmt = getRegionSplitFormat(regionId, splitNum);
-  if (fmt.totalRounds === 9) {
-    if (rel === 3) return [3, 4]; // Super Week 1 (W4 / W18 / W33)
-    if (rel === 6) return [7, 8]; // Super Week 2 (W7 / W21 / W36)
-    return [rel < 3 ? rel : rel + 1];
-  }
-  return [rel];
+  const safeRel = clamp(rel || 0, 0, 6);
+  return [safeRel * 2, safeRel * 2 + 1]; // Average 2 matches/week (Day 3 = Thứ 4, Day 6 = Thứ 7)
+}
+
+function getWeekMatchDaysForWeek(week = (G ? G.week : 1)) {
+  if (isRegularSeasonWeek(week)) return [3, 6]; // Thứ 4 & Thứ 7 (2 matches/week)
+  if ((week >= 13 && week <= 14) || (week >= 28 && week <= 29) || (week >= 45 && week <= 47)) return []; // Transfer windows
+  return [6]; // Playoffs / International single series on Thứ 7
 }
 
 // Pair two odd-sized groups (5+5 or 7+7) into exact round-robin rounds where the bye team of Group A faces the bye team of Group B (ZERO idle weeks!)
@@ -8190,7 +8264,7 @@ function setupAllRegionsForSplit(splitNum, preserveExistingStandings = false) {
     let schedule = null;
 
     if (fmt.mode === 'lck_cup') {
-      // Snake Draft: #1,#4,#5,#8,#9 -> Baron; #2,#3,#6,#7,#10 -> Elder
+      // Snake Draft: #1,#4,#5,#8,#9 -> Baron; #2,#3,#6,#7,#10 -> Elder (14 rounds: 2x cross-group + positional)
       const baron = [], elder = [];
       orderedIds.forEach((id, idx) => {
         const pair = Math.floor(idx / 2);
@@ -8198,14 +8272,14 @@ function setupAllRegionsForSplit(splitNum, preserveExistingStandings = false) {
         if (goBaron && baron.length < 5) baron.push(id); else elder.push(id);
       });
       groupMap = { baron, elder };
-      schedule = buildLckCupRounds(baron, elder);
+      const base7 = buildLckCupRounds(baron, elder);
+      schedule = [...base7, ...base7.map(ms => ms.map(([a, b]) => [b, a]))];
     } else if (fmt.mode === 'lck_legend_rise') {
       const legend = orderedIds.slice(0, 5);
       const rise = orderedIds.slice(5, 10);
       groupMap = { legend, rise };
-      schedule = buildDualOddGroupRounds(legend, rise, 7);
+      schedule = buildDualOddGroupRounds(legend, rise, 14);
     } else if (fmt.mode === 'lpl_groups_ab') {
-      // Snake draft into Group A (7) & Group B (7)
       const gA = [], gB = [];
       orderedIds.forEach((id, idx) => {
         const pair = Math.floor(idx / 2);
@@ -8213,24 +8287,31 @@ function setupAllRegionsForSplit(splitNum, preserveExistingStandings = false) {
         if (goA && gA.length < 7) gA.push(id); else gB.push(id);
       });
       groupMap = { A: gA, B: gB };
-      schedule = buildDualOddGroupRounds(gA, gB, 7);
+      schedule = buildDualOddGroupRounds(gA, gB, 14);
     } else if (fmt.mode === 'lpl_ascend_nirvana') {
       const ascend = orderedIds.slice(0, 7);
       const nirvana = orderedIds.slice(7, 14);
       groupMap = { ascend, nirvana };
-      schedule = buildDualOddGroupRounds(ascend, nirvana, 7);
+      schedule = buildDualOddGroupRounds(ascend, nirvana, 14);
     } else if (fmt.mode === 'lcp_contender_breakout') {
       const contender = orderedIds.slice(0, 4);
       const breakout = orderedIds.slice(4, 8);
       groupMap = { contender, breakout };
-      schedule = buildDualEven4GroupRounds(contender, breakout);
+      const base7 = buildDualEven4GroupRounds(contender, breakout);
+      schedule = [...base7, ...base7.map(ms => ms.map(([a, b]) => [b, a]))];
     } else {
-      // Full Single Round-Robin (8 teams = 7 rounds; 10 teams = 9 rounds)
-      schedule = buildRoundRobin(orderedIds);
+      // Double Round-Robin / 14-round league schedule (2 matches/week over 7 regular-season weeks)
+      const baseRR = buildRoundRobin(orderedIds);
+      const full14 = [];
+      for (let i = 0; i < 14; i++) {
+        const src = baseRR[i % baseRR.length];
+        full14.push(i < baseRR.length ? src : src.map(([a, b]) => [b, a]));
+      }
+      schedule = full14;
     }
 
     G.regionGroups[splitNum][r.id] = groupMap;
-    if (!preserveExistingStandings || !G.regionSchedules[r.id]?.length) {
+    if (!preserveExistingStandings || !G.regionSchedules[r.id]?.length || G.regionSchedules[r.id].length < 14) {
       G.regionSchedules[r.id] = schedule;
     }
   });
@@ -8949,61 +9030,61 @@ function advanceWorldsBracket(week, playerWon, sB, sR, lastOppId) {
   }
 }
 
-function getPlayerScheduledMatch() {
-  // Custom Club Promotion Play-In Match (MUST win BO5 against weakest league team to enter!)
-  if (G.promotion && G.promotion.active) {
+function getPlayerMatchForWeekSlot(w, subIdx = 0) {
+  if (!G) return null;
+  if (G.promotion && G.promotion.active && w === G.week) {
     return {
       oppId: G.promotion.targetTeamId,
       format: 'BO5',
       fearless: true,
       isPromotion: true,
       isIntl: false,
+      matchDay: G.day || 1,
+      subIdx: 0,
       stage: `TRẬN TRANH SLOT THĂNG HẠNG ${G.playerRegion} (BO5)`,
       ruleNote: `Đánh bại ${G.promotion.targetTeamShort} (đội yếu nhất ${G.playerRegion}) để chiếm suất chính thức vào giải đấu!`
     };
   }
-  const w = G.week;
   const reg = G.playerRegion;
   const sched = G.regionSchedules[reg] || [];
   const totalRounds = Math.max(1, sched.length);
   const isLpl = reg === 'LPL';
 
-  // Helper for Regional Regular Season (7–9 rounds depending on region format, with Super Weeks for 10-team RR) + Playoff Weeks (2 weeks)
   const resolveRegionalWeek = (splitNum, startW) => {
     const sp = getRegionSplitMeta(reg, splitNum);
     const regFmt = getRegionSplitFormat(reg, splitNum);
-    const rel = w - startW; // 0..6 = regular season weeks, 7 = playoffs semi/qf, 8 = final/3rd
+    const rel = w - startW;
     if (rel <= 6) {
       const roundIndices = getWeekRoundIndices(reg, splitNum, rel);
-      const subIdx = clamp(G.weekSubMatch || 0, 0, roundIndices.length - 1);
-      const rIdx = roundIndices[subIdx];
-      const isSuperWeek = roundIndices.length > 1;
+      const safeSub = clamp(subIdx, 0, roundIndices.length - 1);
+      const rIdx = roundIndices[safeSub];
+      const matchDay = safeSub === 0 ? 3 : 6; // Thứ 4 & Thứ 7
       const ms = sched[rIdx % totalRounds] || [];
       const m = ms.find(x => x[0] === G.playerTeamId || x[1] === G.playerTeamId);
       if (!m) return null;
       const fmt = sp.regFmt;
       const fearless = fmt !== 'BO1';
-      let ruleNote = isLpl ? 'LPL Solo 1v1 Chọn Bên + Full Fearless' : (fmt === 'BO1' ? 'Vòng Bảng BO1 LEC Winter (10 đội đủ 9 trận)' : 'Full Hard Fearless Draft');
-      if (regFmt.mode === 'lck_cup') ruleNote = 'LCK Cup: Group Baron vs Group Elder (Đấu chéo 5v5 + Play-In • Full Fearless)';
-      else if (regFmt.mode === 'lck_legend_rise') ruleNote = 'LCK Split 3: Nhóm Legend (Top 5) & Rise (Bottom 5) • Full Fearless';
-      else if (regFmt.mode === 'lpl_groups_ab') ruleNote = 'LPL Split 1 (14 đội): 2 Bảng A & B + Solo 1v1 Chọn Bên • Full Fearless';
-      else if (regFmt.mode === 'lpl_ascend_nirvana') ruleNote = 'LPL (14 đội): Bảng Đăng Phong (Ascend) & Niết Bàn (Nirvana) + Solo 1v1 Chọn Bên';
-      else if (regFmt.mode === 'lcp_contender_breakout') ruleNote = 'LCP Split 3: Nhóm Contender (Top 4) & Breakout (Bottom 4) • Full Fearless';
-      else if (isSuperWeek) ruleNote = `⚡ Super Week (2 trận/tuần để đấu đủ 9/9 đối thủ) • ${ruleNote}`;
+      let ruleNote = isLpl ? 'LPL Solo 1v1 Chọn Bên + Full Fearless' : (fmt === 'BO1' ? 'Vòng Bảng BO1 LEC Winter (2 trận/tuần)' : 'Full Hard Fearless Draft (2 trận/tuần)');
+      if (regFmt.mode === 'lck_cup') ruleNote = 'LCK Cup: Group Baron vs Group Elder • 2 trận/tuần (Thứ 4 & Thứ 7)';
+      else if (regFmt.mode === 'lck_legend_rise') ruleNote = 'LCK Split 3: Legend & Rise Group • 2 trận/tuần (Thứ 4 & Thứ 7)';
+      else if (regFmt.mode === 'lpl_groups_ab') ruleNote = 'LPL Split 1 (14 đội): 2 Bảng A & B + Solo 1v1 Chọn Bên';
+      else if (regFmt.mode === 'lpl_ascend_nirvana') ruleNote = 'LPL (14 đội): Đăng Phong & Niết Bàn + Solo 1v1 Chọn Bên';
+      else if (regFmt.mode === 'lcp_contender_breakout') ruleNote = 'LCP Split 3: Contender & Breakout • Full Fearless';
       return {
         oppId: m[0] === G.playerTeamId ? m[1] : m[0],
         format: fmt,
         fearless,
-        stage: `${sp.name} — Vòng ${rIdx + 1}/${regFmt.totalRounds}${isSuperWeek ? ` ⚡ Super Week (${subIdx + 1}/2)` : ''}`,
+        stage: `${sp.name} — Vòng ${rIdx + 1}/${regFmt.totalRounds} (${DAY_NAMES[matchDay]})`,
         isIntl: false,
-        isSuperWeek,
-        subIdx,
+        isSuperWeek: true,
+        subIdx: safeSub,
+        matchDay,
         roundNum: rIdx + 1,
         totalRounds: regFmt.totalRounds,
         ruleNote
       };
     }
-    // Playoff Weeks (rel === 7 or 8): sync directly with Regional Playoff Bracket!
+    if (subIdx > 0) return null;
     const poM = getPlayerRegionalPlayoffMatch(splitNum, rel === 7 ? 'semi' : 'final');
     if (poM && poM.oppId) {
       const stage = poM.isGrandFinal ? `Chung Kết ${sp.name}` : `${poM.label} ${sp.name}`;
@@ -9013,56 +9094,43 @@ function getPlayerScheduledMatch() {
         fearless: true,
         stage,
         isIntl: false,
+        subIdx: 0,
+        matchDay: 6,
         ruleNote: isLpl ? 'LPL Solo 1v1 Chọn Bên + Full Fearless' : (splitNum === 3 ? `Full Fearless (${getRegionWorldsSeeds(reg)} suất CKTG)` : 'Playoffs Full Hard Fearless Draft')
       };
     }
-    return null; // Eliminated from Playoffs -> Bootcamp week!
+    return null;
   };
 
   if (w >= 1 && w <= 9) return resolveRegionalWeek(1, 1);
   if (w >= 15 && w <= 23) return resolveRegionalWeek(2, 15);
   if (w >= 30 && w <= 38) return resolveRegionalWeek(3, 30);
 
-  // Tháng 3 (W10–12): First Stand (8 Đội: 6 Vô địch KV + Á quân LCK & LPL)
+  if (subIdx > 0) return null;
+
   if (w >= 10 && w <= 12 && G.international && G.international.type === 'FIRST_STAND' && G.international.playerIn) {
     const oppId = G.international.opps[w - 10];
     if (oppId) {
       return {
-        oppId,
-        format: w === 10 ? 'BO3' : 'BO5',
-        fearless: true,
+        oppId, format: w === 10 ? 'BO3' : 'BO5', fearless: true,
         stage: w === 12 ? 'Chung Kết First Stand' : w === 11 ? 'Bán Kết First Stand (BO5)' : 'First Stand — Vòng Bảng (8 Đội • 6 KV)',
-        isIntl: true,
+        isIntl: true, subIdx: 0, matchDay: 6,
         ruleNote: 'Full Hard Fearless • Vô địch giành đặc cách vào thẳng Vòng Nhánh MSI'
       };
     }
   }
-  // Tháng 7 (W24–27): MSI Quốc Tế (11 Đội — Toàn giải BO5 Full Hard Fearless!)
   if (w >= 24 && w <= 27 && G.international && G.international.type === 'MSI' && G.international.playerIn) {
     const oppId = G.international.opps[w - 24];
     if (oppId) {
       const hasBye = !!G.international.hasMsiBye;
-      const stage = w === 27
-        ? 'Chung Kết MSI (BO5 Fearless)'
-        : w === 26
-          ? 'MSI — Bán Kết Nhánh Thắng/Thua'
-          : w === 25
-            ? 'MSI — Tứ Kết Vòng Nhánh 8 Đội'
-            : (hasBye ? 'MSI — Trận Giữ Nhịp (Đặc cách Bye Play-In)' : 'MSI — Vòng Khởi Động Play-In (5 Đội → 2 Vé)');
+      const stage = w === 27 ? 'Chung Kết MSI (BO5 Fearless)' : w === 26 ? 'MSI — Bán Kết Nhánh Thắng/Thua' : w === 25 ? 'MSI — Tứ Kết Vòng Nhánh 8 Đội' : (hasBye ? 'MSI — Trận Giữ Nhịp (Đặc cách Bye Play-In)' : 'MSI — Vòng Khởi Động Play-In (5 Đội → 2 Vé)');
       return {
-        oppId,
-        format: 'BO5',
-        fearless: true,
-        stage,
-        isIntl: true,
+        oppId, format: 'BO5', fearless: true, stage, isIntl: true, subIdx: 0, matchDay: 6,
         msiByeBonus: w === 24 && hasBye,
-        ruleNote: w === 24 && hasBye
-          ? 'Đặc cách miễn Play-In MSI (+1.8 lợi thế chuẩn bị & chọn bên) • BO5 Full Fearless'
-          : 'MSI 11 Đội (6 KV) • BO5 Full Hard Fearless • Vô địch vào thẳng CKTG'
+        ruleNote: w === 24 && hasBye ? 'Đặc cách miễn Play-In MSI (+1.8 lợi thế chuẩn bị & chọn bên) • BO5 Full Fearless' : 'MSI 11 Đội (6 KV) • BO5 Full Hard Fearless • Vô địch vào thẳng CKTG'
       };
     }
   }
-  // Tháng 11 (W39–44): CKTG Worlds (19 Đội • 6 Khu Vực)
   if (w >= 39 && w <= 44 && G.international && G.international.type === 'WORLDS' && G.international.playerIn) {
     const oppId = G.international.opps[w - 39];
     if (oppId) {
@@ -9070,32 +9138,236 @@ function getPlayerScheduledMatch() {
       const isKnockout = w >= 42;
       const fmt = (isKnockout || isPlayInS4) ? 'BO5' : (w === 41 ? 'BO3' : 'BO1');
       const fearless = fmt !== 'BO1';
-      const st = isPlayInS4
-        ? 'CKTG Play-In (5 Đội tranh 2 vé Swiss)'
-        : w === 44
-          ? 'CHUNG KẾT THẾ GIỚI (WORLDS)'
-          : w === 43
-            ? 'Bán Kết CKTG Worlds'
-            : w === 42
-              ? 'Tứ Kết CKTG Worlds'
-              : w === 41
-                ? 'CKTG Swiss — Vòng Phân Hạng/Loại (BO3)'
-                : `CKTG Swiss — Vòng ${w - 38} (16 Đội)`;
+      const st = isPlayInS4 ? 'CKTG Play-In (5 Đội tranh 2 vé Swiss)' : w === 44 ? 'CHUNG KẾT THẾ GIỚI (WORLDS)' : w === 43 ? 'Bán Kết CKTG Worlds' : w === 42 ? 'Tứ Kết CKTG Worlds' : w === 41 ? 'CKTG Swiss — Vòng Phân Hạng/Loại (BO3)' : `CKTG Swiss — Vòng ${w - 38} (16 Đội)`;
       return {
-        oppId,
-        format: fmt,
-        fearless,
-        stage: st,
-        isIntl: true,
-        ruleNote: isPlayInS4
-          ? 'Trận BO5 Full Fearless sinh tử Vòng Play-In (5 đội tranh 2 vé vào Swiss 16 đội)!'
-          : fearless
-            ? 'CKTG 19 Đội (6 KV) • Full Hard Fearless Draft'
-            : 'Vòng Swiss BO1 (Cấm/Chọn Tiêu Chuẩn — 3 thắng vào Knockout)'
+        oppId, format: fmt, fearless, stage: st, isIntl: true, subIdx: 0, matchDay: 6,
+        ruleNote: isPlayInS4 ? 'Trận BO5 Full Fearless sinh tử Vòng Play-In!' : fearless ? 'CKTG 19 Đội (6 KV) • Full Hard Fearless Draft' : 'Vòng Swiss BO1 (3 thắng vào Knockout)'
       };
     }
   }
   return null;
+}
+
+// Match scheduled for TODAY (unplayed), or null if today has no unplayed match
+function getMatchScheduledToday() {
+  if (!G) return null;
+  if (G.promotion && G.promotion.active) return getPlayerMatchForWeekSlot(G.week, 0);
+  const curDay = G.day || 1;
+  const played = Array.isArray(G.weekPlayedDays) ? G.weekPlayedDays : [];
+  if (played.includes(curDay)) return null;
+  const days = getWeekMatchDaysForWeek(G.week);
+  const slotIdx = days.indexOf(curDay);
+  if (slotIdx === -1) return null;
+  return getPlayerMatchForWeekSlot(G.week, slotIdx);
+}
+
+// Next upcoming unplayed match (today or later this week, or in the next week)
+function getPlayerScheduledMatch() {
+  if (!G) return null;
+  if (G.promotion && G.promotion.active) return getPlayerMatchForWeekSlot(G.week, 0);
+  const todayM = getMatchScheduledToday();
+  if (todayM) return { ...todayM, isToday: true, daysUntil: 0 };
+  const curDay = G.day || 1;
+  const played = Array.isArray(G.weekPlayedDays) ? G.weekPlayedDays : [];
+  const days = getWeekMatchDaysForWeek(G.week);
+  for (let i = 0; i < days.length; i++) {
+    if (days[i] >= curDay && !played.includes(days[i])) {
+      const m = getPlayerMatchForWeekSlot(G.week, i);
+      if (m) return { ...m, isToday: days[i] === curDay, daysUntil: days[i] - curDay };
+    }
+  }
+  // Look ahead into next week (if regular season)
+  if (G.week < 47) {
+    const nxtW = G.week + 1;
+    const nxtDays = getWeekMatchDaysForWeek(nxtW);
+    if (nxtDays.length) {
+      const m = getPlayerMatchForWeekSlot(nxtW, 0);
+      if (m) return { ...m, isToday: false, isNextWeek: true, daysUntil: (7 - curDay) + nxtDays[0] };
+    }
+  }
+  return null;
+}
+
+function getNextCalendarStopInfo() {
+  if (!G) return { days: 1, reason: 'Ngày tiếp theo', kind: 'day' };
+  if (G.promotion && G.promotion.active) return { days: 0, reason: 'Trận BO5 Thăng Hạng', kind: 'match' };
+  const todayM = getMatchScheduledToday();
+  if (todayM) return { days: 0, reason: todayM.stage, kind: 'match', match: todayM };
+
+  const curAbs = getAbsDay(G.season, G.week, G.day || 1);
+  let best = { days: 1, reason: 'Ngày tiếp theo', kind: 'day' };
+
+  // Scan up to 14 days ahead for next match, PES negotiation resolution, or end of week (transfer/bootcamp)
+  for (let offset = 1; offset <= 14; offset++) {
+    const dt = fromAbsDay(curAbs + offset);
+    const negHit = (G.pendingNegotiations || []).find(n => n.status === 'pending' && (n.daysLeft === offset || n.resolveAbsDay === curAbs + offset));
+    if (negHit) {
+      return { days: offset, reason: `KQ Đàm phán: ${negHit.targetName}`, kind: 'negotiation', neg: negHit };
+    }
+    const mDays = getWeekMatchDaysForWeek(dt.week);
+    const sIdx = mDays.indexOf(dt.day);
+    if (sIdx !== -1 && dt.season === G.season) {
+      const played = dt.week === G.week ? (G.weekPlayedDays || []) : [];
+      if (!played.includes(dt.day)) {
+        const m = getPlayerMatchForWeekSlot(dt.week, sIdx);
+        if (m) {
+          const opp = getTeam(m.oppId);
+          return { days: offset, reason: `Trận vs ${opp ? opp.short : 'Đối thủ'} (${DAY_NAMES[dt.day]})`, kind: 'match', match: m };
+        }
+      }
+    }
+    if (dt.week !== G.week && dt.day === 1) {
+      // If we are in a transfer or bootcamp week with no matches/negotiations, stop at Monday of next week
+      if (isTransferWindowOpen() || !getWeekMatchDaysForWeek(G.week).length) {
+        return { days: offset, reason: dt.season > G.season ? `Sang Mùa ${dt.season}` : `Sang Tuần ${dt.week} (T2)`, kind: 'week' };
+      }
+    }
+  }
+  return best;
+}
+
+// Tick daily systems by 1 day: personal training (champion pool / playstyle) + PES 2-day transfer negotiations
+function tickDailySystems(silent = false) {
+  const team = getPlayerTeam();
+  const completedRetrains = [];
+  if (team && Array.isArray(team.roster)) {
+    team.roster.forEach(p => {
+      if (!p || !p.retrain) return;
+      const doneMsg = completePlayerRetrainStep(p, 1);
+      if (doneMsg) completedRetrains.push(doneMsg);
+    });
+  }
+  const resolvedNegs = (typeof tickPendingNegotiationsOneDay === 'function') ? tickPendingNegotiationsOneDay() : [];
+  if (!silent && completedRetrains.length) {
+    toast(`✅ Hoàn tất giáo án: ${completedRetrains.join(' • ')}!`, '#22C55E');
+  }
+  return { completedRetrains, resolvedNegs };
+}
+
+function advanceOneDay(opts = {}) {
+  if (!G) return { stopped: true };
+  if (typeof isPendingSeriesValid === 'function' && isPendingSeriesValid(G?.pendingSeries)) {
+    resumePendingSeries();
+    return { stopped: true, reason: 'pending_series' };
+  }
+  if (G.promotion && G.promotion.active) {
+    const pm = getPlayerMatchForWeekSlot(G.week, 0);
+    if (pm) startMatchEngine(pm);
+    return { stopped: true, reason: 'promotion' };
+  }
+  const todayM = getMatchScheduledToday();
+  if (todayM && !opts.allowOnMatchDay) {
+    if (!opts.silent) toast(`⚔️ Hôm nay (${DAY_NAMES[G.day]}) có lịch thi đấu: ${todayM.stage}! Hãy vào trận trước khi qua ngày.`, '#F59E0B');
+    return { stopped: true, reason: 'match_today', match: todayM };
+  }
+
+  let weekRolled = false;
+  let tickRes = { completedRetrains: [], resolvedNegs: [] };
+
+  if ((G.day || 1) < 7) {
+    G.day = (G.day || 1) + 1;
+    tickRes = tickDailySystems(!!opts.silent);
+  } else {
+    // Rolling past Chủ Nhật (Day 7) -> finalize current week & enter Week+1 Day 1 (Thứ 2)
+    tickRes = tickDailySystems(!!opts.silent);
+    const lres = G._lastWeekMatchResult || { playerWon: true, blueScore: null, redScore: null };
+    const prevWeek = G.week;
+    // Bootcamp bonus if non-transfer week and player had no match at all this week
+    if (!isTransferWindowOpen() && !(G.weekPlayedDays && G.weekPlayedDays.length)) {
+      const team = getPlayerTeam();
+      if (team) {
+        team.roster.slice(0, 5).forEach(p => {
+          p.stats.mec = clamp(p.stats.mec + 1, 1, 99);
+          p.stats.mac = clamp(p.stats.mac + 1, 1, 99);
+          p.ovr = calcPlayerOvr(p);
+        });
+        G.tp += 120;
+        if (!opts.silent) toast('🏕️ Hoàn thành tuần Bootcamp Quốc Tế! +1 MEC, +1 MAC toàn đội & +120 TP!', '#0AC8B9');
+      }
+    }
+    finalizeCurrentWeekAndAdvance(lres.playerWon, lres.blueScore, lres.redScore, { fromDailyRoll: true, silent: !!opts.silent });
+    weekRolled = true;
+    // Auto-resolve any remaining pending negotiations if a transfer window just closed!
+    if ((prevWeek === 14 || prevWeek === 29 || prevWeek === 47) && typeof resolveAllRemainingNegotiationsAtDeadline === 'function') {
+      const deadlineRes = resolveAllRemainingNegotiationsAtDeadline();
+      if (deadlineRes.length) tickRes.resolvedNegs.push(...deadlineRes);
+    }
+  }
+
+  if (!opts.skipRender) {
+    saveGame();
+    updateTopBar();
+    switchTab(currentTab);
+    if (tickRes.resolvedNegs.length && typeof openNegotiationResultsModal === 'function') {
+      openNegotiationResultsModal(tickRes.resolvedNegs);
+    }
+  }
+  return { stopped: false, weekRolled, ...tickRes };
+}
+
+function fastForwardToNextEvent() {
+  if (!G) return;
+  if (typeof isPendingSeriesValid === 'function' && isPendingSeriesValid(G?.pendingSeries)) {
+    resumePendingSeries();
+    return;
+  }
+  if (G.promotion && G.promotion.active) {
+    handleAdvanceAction();
+    return;
+  }
+  const todayM = getMatchScheduledToday();
+  if (todayM) {
+    startMatchEngine(todayM);
+    return;
+  }
+
+  const startWeek = G.week;
+  const startSeason = G.season;
+  const allCompletedRetrains = [];
+  const allResolvedNegs = [];
+  let steps = 0;
+  let stopReason = '';
+
+  for (let i = 0; i < 14; i++) {
+    const gmEl = $('genericModal');
+    const prevModalOpen = !!(gmEl && !gmEl.classList.contains('hidden'));
+    const step = advanceOneDay({ skipRender: true, silent: true });
+    if (step.stopped) break;
+    steps++;
+    if (step.completedRetrains?.length) allCompletedRetrains.push(...step.completedRetrains);
+    if (step.resolvedNegs?.length) allResolvedNegs.push(...step.resolvedNegs);
+
+    // Stop immediately on PES negotiation result!
+    if (allResolvedNegs.length) { stopReason = 'negotiation'; break; }
+    // Stop immediately on Match Day!
+    if (getMatchScheduledToday()) { stopReason = 'match'; break; }
+    // Stop if a major modal opened (e.g., Patch Notes or End-of-Season Ceremony)
+    const nowModalOpen = !!(gmEl && !gmEl.classList.contains('hidden'));
+    if (!prevModalOpen && nowModalOpen) { stopReason = 'modal'; break; }
+    // Stop at start of new week during transfer/offseason or season change
+    if (step.weekRolled && (isTransferWindowOpen() || G.season !== startSeason || (G.week !== startWeek && !getWeekMatchDaysForWeek(G.week).length))) {
+      stopReason = 'week';
+      break;
+    }
+  }
+
+  saveGame();
+  updateTopBar();
+  switchTab(currentTab);
+
+  if (allCompletedRetrains.length) {
+    toast(`✅ Hoàn tất giáo án (${steps} ngày): ${allCompletedRetrains.join(' • ')}!`, '#22C55E');
+  } else if (steps > 0 && stopReason === 'match') {
+    const m = getMatchScheduledToday();
+    const opp = m ? getTeam(m.oppId) : null;
+    toast(`⏭️ Đã qua ${steps} ngày → Tới ngày thi đấu (${DAY_NAMES[G.day]}): vs ${opp ? opp.short : 'Đối thủ'}!`, '#0AC8B9');
+  } else if (steps > 0 && !allResolvedNegs.length && stopReason !== 'modal') {
+    toast(`⏭️ Đã qua ${steps} ngày → Tuần ${G.week}/47 (${DAY_NAMES[G.day]}).`, '#0AC8B9');
+  }
+
+  if (allResolvedNegs.length && typeof openNegotiationResultsModal === 'function') {
+    openNegotiationResultsModal(allResolvedNegs);
+  }
 }
 
 function handleAdvanceAction() {
@@ -9103,22 +9375,47 @@ function handleAdvanceAction() {
     resumePendingSeries();
     return;
   }
-  const m = getPlayerScheduledMatch();
-  if (m) {
-    startMatchEngine(m);
-  } else {
-    // Only give International Bootcamp bonus during international weeks when not qualified (not during Transfer Window weeks)
-    if (!isTransferWindowOpen()) {
-      const team = getPlayerTeam();
-      team.roster.slice(0, 5).forEach(p => {
-        p.stats.mec = clamp(p.stats.mec + 1, 1, 99);
-        p.stats.mac = clamp(p.stats.mac + 1, 1, 99);
-        p.ovr = calcPlayerOvr(p);
-      });
-      G.tp += 120;
-      toast('Hoàn thành tuần Bootcamp Quốc Tế! +1 MEC, +1 MAC toàn đội & +120 TP!', '#0AC8B9');
-    }
-    advanceWeek(true);
+  if (G.promotion && G.promotion.active) {
+    const pm = getPlayerMatchForWeekSlot(G.week, 0);
+    if (pm) startMatchEngine(pm);
+    return;
+  }
+  const todayM = getMatchScheduledToday();
+  if (todayM) {
+    startMatchEngine(todayM);
+    return;
+  }
+  fastForwardToNextEvent();
+}
+
+// Called right after the player finishes a match (replaces jumping straight to next week!)
+function onMatchCompleted(playerWon = true, lastScoreBlue = null, lastScoreRed = null) {
+  const team = getPlayerTeam();
+  const curDay = G.day || 3;
+  const lastOppId = G.weekResults?.[G.week]?.oppId || getMatchScheduledToday()?.oppId || null;
+  G.weekPlayedDays = Array.isArray(G.weekPlayedDays) ? G.weekPlayedDays : [];
+  if (!G.weekPlayedDays.includes(curDay)) G.weekPlayedDays.push(curDay);
+  G._lastWeekMatchResult = { playerWon, blueScore: lastScoreBlue, redScore: lastScoreRed, oppId: lastOppId };
+
+  if (isRegularSeasonWeek(G.week)) {
+    const slotIdx = curDay <= 4 ? 0 : 1;
+    // Simulate this sub-round across all 6 regions immediately so BXH updates right after the match!
+    simulateBackgroundMatchesAndTelemetry(true, slotIdx);
+    G.weekSubMatch = Math.max(G.weekSubMatch || 0, slotIdx + 1);
+    team.roster.forEach(p => {
+      p.sta = clamp(p.sta + 7 + team.facilities.house * 2, 20, 100);
+      p.tilt = Math.max(0, (p.tilt || 0) - 10);
+      p.statUpgradeUndo = [];
+    });
+  }
+
+  // Advance 1 day cleanly past match day (e.g. Day 3 -> Day 4, or Day 6 -> Day 7) so training ticks accurately!
+  const step = advanceOneDay({ allowOnMatchDay: true, skipRender: true, silent: false });
+  saveGame();
+  updateTopBar();
+  switchTab(currentTab);
+  if (step.resolvedNegs?.length && typeof openNegotiationResultsModal === 'function') {
+    openNegotiationResultsModal(step.resolvedNegs);
   }
 }
 
@@ -12603,33 +12900,36 @@ function simulateRegionRound(regionId, splitNum, roundIdx) {
   });
 }
 
-function simulateBackgroundMatchesAndTelemetry(onlyPlayerSubRound = false) {
+function simulateBackgroundMatchesAndTelemetry(onlySingleSubRound = false, forcedSlotIdx = null) {
   const tel = G.telemetry[G.patch.version];
   if (!tel) return;
 
-  // 1. Simulate official fixtures across ALL 5 regions (including 2-round Super Weeks for 10-team RR!)
+  // 1. Simulate official fixtures across ALL 6 regions (2 matches/week in regular season!)
   if (isRegularSeasonWeek(G.week)) {
     const splitNum = getCurrentSplitNum(G.week);
     const startW = splitNum === 1 ? 1 : splitNum === 2 ? 15 : 30;
     const rel = G.week - startW;
-    if (onlyPlayerSubRound) {
-      const myRounds = getWeekRoundIndices(G.playerRegion, splitNum, rel);
-      simulateRegionRound(G.playerRegion, splitNum, myRounds[0]);
-      return;
-    }
-    REGIONS.forEach(r => {
-      const rIdxs = getWeekRoundIndices(r.id, splitNum, rel);
-      if (r.id === G.playerRegion) {
-        const subIdx = clamp(G.weekSubMatch || 0, 0, rIdxs.length - 1);
-        simulateRegionRound(r.id, splitNum, rIdxs[subIdx]);
-      } else {
-        rIdxs.forEach(rIdx => simulateRegionRound(r.id, splitNum, rIdx));
+    if (onlySingleSubRound) {
+      const sIdx = typeof forcedSlotIdx === 'number' ? forcedSlotIdx : clamp(G.weekSubMatch || 0, 0, 1);
+      REGIONS.forEach(r => {
+        const rIdxs = getWeekRoundIndices(r.id, splitNum, rel);
+        if (rIdxs[sIdx] !== undefined) simulateRegionRound(r.id, splitNum, rIdxs[sIdx]);
+      });
+    } else {
+      // Safety catch-up for any sub-rounds not yet simulated this week
+      const doneCount = G.weekSubMatch || 0;
+      for (let sIdx = doneCount; sIdx < 2; sIdx++) {
+        REGIONS.forEach(r => {
+          const rIdxs = getWeekRoundIndices(r.id, splitNum, rel);
+          if (rIdxs[sIdx] !== undefined) simulateRegionRound(r.id, splitNum, rIdxs[sIdx]);
+        });
       }
-    });
+    }
   }
 
-  // 2. Simulate 12 background telemetry games across all 6 Tier-1 regions for Meta Hub
-  for (let i = 0; i < 12; i++) {
+  // 2. Simulate background telemetry games across all 6 Tier-1 regions for Meta Hub
+  const telGames = onlySingleSubRound ? 6 : 12;
+  for (let i = 0; i < telGames; i++) {
     const reg = REGIONS[i % REGIONS.length].id;
     const regTeams = G.teams.filter(t => t.region === reg);
     if (regTeams.length < 2) continue;
@@ -12639,7 +12939,6 @@ function simulateBackgroundMatchesAndTelemetry(onlyPlayerSubRound = false) {
     const pB = calcTeamOvr(tB) + calcMetaFit(tB, G.patch) * 0.2 + randInt(-6, 6);
     const aWin = pA >= pB;
 
-    // Record telemetry
     tel.totalGames++;
     if (!tel.regions[reg]) tel.regions[reg] = { g: 0, w: 0 };
     tel.regions[reg].g++;
@@ -12679,58 +12978,23 @@ function simulateBackgroundMatchesAndTelemetry(onlyPlayerSubRound = false) {
 }
 
 function advanceWeek(playerWonLast = true, lastScoreBlue = null, lastScoreRed = null) {
-  const team = getPlayerTeam();
-  const lastOppId = G.weekResults?.[G.week]?.oppId || getPlayerScheduledMatch()?.oppId || null;
+  return finalizeCurrentWeekAndAdvance(playerWonLast, lastScoreBlue, lastScoreRed, { fromDailyRoll: false });
+}
 
-  // Handle Super Week Match 1/2 for 10-team 9-round leagues (LCK Split 2 & LEC Split 1-3)
-  if (isRegularSeasonWeek(G.week)) {
-    const spNum = getCurrentSplitNum(G.week);
-    const startW = spNum === 1 ? 1 : spNum === 2 ? 15 : 30;
-    const myRounds = getWeekRoundIndices(G.playerRegion, spNum, G.week - startW);
-    if (myRounds.length > 1 && (G.weekSubMatch || 0) === 0) {
-      simulateBackgroundMatchesAndTelemetry(true);
-      team.roster.forEach(p => {
-        p.sta = clamp(p.sta + 8 + team.facilities.house * 2, 20, 100);
-        p.tilt = Math.max(0, p.tilt - 10);
-        p.statUpgradeUndo = [];
-      });
-      G.weekSubMatch = 1;
-      saveGame();
-      updateTopBar();
-      switchTab(currentTab);
-      const nxt = getPlayerScheduledMatch();
-      const nxtOpp = nxt ? getTeam(nxt.oppId) : null;
-      toast(`⚡ Super Week — Đã xong Trận 1/2! Chuẩn bị Trận 2/2${nxtOpp ? ` gặp ${nxtOpp.short}` : ''} ngay trong Tuần ${G.week}!`, '#F59E0B');
-      return;
-    }
-  }
+function finalizeCurrentWeekAndAdvance(playerWonLast = true, lastScoreBlue = null, lastScoreRed = null, opts = {}) {
+  const team = getPlayerTeam();
+  const lastOppId = G._lastWeekMatchResult?.oppId || G.weekResults?.[G.week]?.oppId || getPlayerScheduledMatch()?.oppId || null;
 
   simulateBackgroundMatchesAndTelemetry(false);
   G.weekSubMatch = 0;
+  G.weekPlayedDays = [];
+  G._lastWeekMatchResult = null;
 
-  // Process player retraining progress
+  // Weekly stamina/tilt recovery (retrain is now ticked precisely day-by-day in tickDailySystems!)
   team.roster.forEach(p => {
     p.sta = clamp(p.sta + 10 + team.facilities.house * 4, 20, 100);
-    p.tilt = Math.max(0, p.tilt - 20);
+    p.tilt = Math.max(0, (p.tilt || 0) - 20);
     p.statUpgradeUndo = [];
-    if (p.retrain) {
-      p.retrain.weeksLeft--;
-      if (p.retrain.weeksLeft <= 0) {
-        if (p.retrain.type === 'style') {
-          p.secondaryStyle = p.primaryStyle;
-          p.primaryStyle = p.retrain.target;
-          toast(`✅ ${p.name} đã chuyển hóa thành công lối chơi: ${getPlaystyleObj(p.role, p.primaryStyle).name}!`, '#22C55E');
-        } else if (p.retrain.type === 'champ') {
-          const order = ['C', 'B', 'A', 'S', 'S+'];
-          const cur = p.pool[p.retrain.target] || 'C';
-          const nxt = order[Math.min(order.length - 1, order.indexOf(cur) + 1)];
-          p.pool[p.retrain.target] = nxt;
-          const chName = BASE_CHAMPIONS.find(c => c.id === p.retrain.target)?.name || p.retrain.target;
-          toast(`✅ ${p.name} nâng thông thạo ${chName} lên bậc ${nxt}!`, '#0AC8B9');
-        }
-        p.retrain = null;
-      }
-    }
   });
 
   // Reset AP & settle recurring weekly Merch (Jerseys/Accessories) + Sponsor/Broadcast revenue
@@ -12947,14 +13211,14 @@ function advanceWeek(playerWonLast = true, lastScoreBlue = null, lastScoreRed = 
     recordFinanceEntry('sponsors', leagueGrant + merchBonus, `🤝 Chia sẻ doanh thu giải đấu cuối mùa${merchBonus ? ` + Thưởng ${activeSp.name}` : ''}`, `Trợ cấp Franchise League ${fmtMoney(leagueGrant)}`);
     G.auctionLegends = [...G.legendsPool].sort(() => Math.random() - 0.5).slice(0, 3);
     G.week = 45;
+    G.day = 1;
+    G.weekPlayedDays = [];
     G.nextSeasonEra = pickRandomNextSeasonEra(G.seasonEra || 'standard_2026', G.seasonEraHistory || ['standard_2026'], G.season + 1);
     const nextEraObj = getSeasonRules(G.nextSeasonEra);
     applyNewPatch(G.season, 12, false);
     processEndOfSeasonAwardsAndContracts();
-    toast(`🔮 TIỀN MÙA GIẢI ${G.season + 1} (PBE W45–47): Kỷ nguyên năm tới sẽ là ${nextEraObj.icon} ${nextEraObj.name}! Thử nghiệm ngay tại Cúp Giao Hữu & Retrain -25% tuần!`, '#FACC15');
-    saveGame();
-    updateTopBar();
-    switchTab(currentTab);
+    toast(`🔮 TIỀN MÙA GIẢI ${G.season + 1} (PBE W45–47): Kỷ nguyên năm tới sẽ là ${nextEraObj.icon} ${nextEraObj.name}! Thử nghiệm ngay tại Cúp Giao Hữu & Retrain -25% thời gian!`, '#FACC15');
+    if (!opts.fromDailyRoll) { saveGame(); updateTopBar(); switchTab(currentTab); }
     return;
   } else if (G.week === 45) {
     // Off-Season Wave 2 (W45 -> W46): AI Contenders & Balanced clubs actively sign FAs, upgrade weak links & pull buyouts!
@@ -13079,22 +13343,26 @@ function advanceWeek(playerWonLast = true, lastScoreBlue = null, lastScoreRed = 
     // Natural career curve: aging, youth progression, veteran decline, Legend prime3 & stat resets
     applyOffseasonPlayerAgingAndProgression(team);
 
+    G.day = 1;
+    G.weekPlayedDays = [];
     applyNewPatch(G.season, 1);
-    saveGame();
-    updateTopBar();
-    switchTab(currentTab);
+    if (!opts.fromDailyRoll) { saveGame(); updateTopBar(); switchTab(currentTab); }
     return;
   }
 
   G.week++;
+  G.day = 1;
+  G.weekPlayedDays = [];
   G.weeklyTacticDrill = null;
   // 12 Monthly Patches per Season: Regular Season & Playoffs of 2-month Splits use separate patches, plus Intl & Transfer-Month Friendly patches
   if (MONTHLY_PATCH_WEEKS[G.week]) {
     applyNewPatch(G.season, MONTHLY_PATCH_WEEKS[G.week]);
   }
-  saveGame();
-  updateTopBar();
-  switchTab(currentTab);
+  if (!opts.fromDailyRoll) {
+    saveGame();
+    updateTopBar();
+    switchTab(currentTab);
+  }
 }
 
 function applyNewPatch(season, sub, showModal = true) {
@@ -13255,21 +13523,22 @@ function getWeekFixturePreview(w) {
     isFinals = rel === 8;
     if (rel <= 6) {
       const rIdxs = getWeekRoundIndices(reg, splitNum, rel);
-      const isSw = rIdxs.length > 1;
+      const hasTwo = rIdxs.length > 1;
+      const opp1 = findRegionalOpp(rIdxs[0]);
+      const opp2 = hasTwo ? findRegionalOpp(rIdxs[1]) : null;
       const activeSub = (w === G.week) ? clamp(G.weekSubMatch || 0, 0, rIdxs.length - 1) : 0;
-      opp = findRegionalOpp(rIdxs[activeSub]);
-      const opp2 = isSw ? findRegionalOpp(rIdxs[1]) : null;
-      stage = isSw
-        ? `${sp.name} — Vòng ${rIdxs[0] + 1}&${rIdxs[1] + 1}/${regFmt.totalRounds} ⚡ Super Week`
+      opp = activeSub === 1 && opp2 ? opp2 : opp1;
+      stage = hasTwo
+        ? `${sp.name} — Vòng ${rIdxs[0] + 1} & ${rIdxs[1] + 1}/${regFmt.totalRounds} (2 trận/tuần)`
         : `${sp.name} — Vòng ${rIdxs[0] + 1}/${regFmt.totalRounds}`;
-      if (rel === 6) milestone = isSw ? `⚡ Super Week chốt Top 6 (đủ 9/9 đối thủ${opp && opp2 ? `: ${opp.short} & ${opp2.short}` : ''})` : `📌 Vòng cuối chốt Top 6 Playoffs (đủ ${regFmt.totalRounds} vòng)`;
-      else if (isSw) milestone = `⚡ Super Week 2 trận/tuần${opp && opp2 ? `: gặp ${opp.short} & ${opp2.short}` : ''}`;
-      else if (regFmt.mode === 'lck_cup') milestone = '🐉🔥 LCK Cup: Đấu chéo Group Baron vs Group Elder';
-      else if (regFmt.mode === 'lck_legend_rise') milestone = '👑⚔️ LCK Split 3: Phân tầng Legend & Rise Group';
-      else if (regFmt.mode === 'lpl_groups_ab') milestone = '⚔️ LPL (14 đội): 2 Bảng A/B + Solo 1v1 Chọn Bên';
-      else if (regFmt.mode === 'lpl_ascend_nirvana') milestone = '🔥🌑 LPL (14 đội): Đăng Phong (Ascend) & Niết Bàn (Nirvana)';
-      else if (regFmt.mode === 'lcp_contender_breakout') milestone = '🔥⚡ LCP Split 3: Nhóm Contender & Breakout';
-      else if (reg === 'LEC' && splitNum === 1) milestone = '⚡ Vòng Bảng BO1 LEC Winter (10 đội đủ 9 trận)';
+      const matchPairStr = hasTwo && opp1 && opp2 ? `T4 vs ${opp1.short} • T7 vs ${opp2.short}` : (opp1 ? `T4 vs ${opp1.short}` : '');
+      if (rel === 6) milestone = `📌 Tuần cuối vòng bảng chốt Top 6 Playoffs (${matchPairStr})`;
+      else if (regFmt.mode === 'lck_cup') milestone = `🐉 LCK Cup (2 trận/tuần): ${matchPairStr}`;
+      else if (regFmt.mode === 'lck_legend_rise') milestone = `👑 LCK Split 3 (2 trận/tuần): ${matchPairStr}`;
+      else if (regFmt.mode === 'lpl_groups_ab') milestone = `⚔️ LPL 2 Bảng A/B: ${matchPairStr}`;
+      else if (regFmt.mode === 'lpl_ascend_nirvana') milestone = `🔥 LPL Đăng Phong/Niết Bàn: ${matchPairStr}`;
+      else if (regFmt.mode === 'lcp_contender_breakout') milestone = `🔥 LCP Split 3: ${matchPairStr}`;
+      else milestone = `📅 2 trận/tuần: ${matchPairStr}`;
     } else if (rel === 7) {
       stage = `Playoffs ${sp.name}`;
       milestone = splitNum === 1
@@ -13341,6 +13610,119 @@ function getWeekFixturePreview(w) {
   return { week: w, month, phase: ph.code, stage, format, opp, isFinals, isIntl, isTransfer, milestone };
 }
 
+function renderRollingCalendarStrip() {
+  if (!G) return '';
+  const team = getPlayerTeam();
+  const curDay = G.day || 1;
+  const absNow = getAbsDay(G.season, G.week, curDay);
+  const todayM = typeof getMatchScheduledToday === 'function' ? getMatchScheduledToday() : null;
+  const pendingS = (typeof isPendingSeriesValid === 'function' && isPendingSeriesValid(G?.pendingSeries)) ? G.pendingSeries : null;
+  const stopInfo = typeof getNextCalendarStopInfo === 'function' ? getNextCalendarStopInfo() : { days: 1, reason: 'Ngày tiếp theo', kind: 'week' };
+  const isPromo = !!(G.promotion && G.promotion.active);
+  const activeRetrains = (team?.roster || []).filter(p => p && p.retrain && (p.retrain.daysLeft || 0) > 0);
+  const activeNegs = G.pendingNegotiations || [];
+
+  const cardsHtml = [];
+  for (let offset = 0; offset < 14; offset++) {
+    const targetAbs = absNow + offset;
+    const dt = fromAbsDay(targetAbs);
+    const mDays = getWeekMatchDaysForWeek(dt.week);
+    const sIdx = mDays.indexOf(dt.day);
+    const isToday = offset === 0;
+    const playedToday = dt.season === G.season && dt.week === G.week && (G.weekPlayedDays || []).includes(dt.day);
+    const matchObj = (sIdx !== -1 && dt.season === G.season && !isPromo) ? getPlayerMatchForWeekSlot(dt.week, sIdx) : null;
+    const opp = matchObj ? getTeam(matchObj.oppId) : null;
+    const negsToday = activeNegs.filter(n => (absNow + (n.daysLeft || 1)) === targetAbs);
+    const retrainsToday = activeRetrains.filter(p => (absNow + (p.retrain.daysLeft || 1)) === targetAbs);
+    const isTwDay = isTransferWindowOpen(dt.week);
+
+    let borderCol = 'rgba(255,255,255,0.09)';
+    let bg = 'rgba(15,23,42,0.68)';
+    if (isToday) {
+      borderCol = todayM ? '#F59E0B' : '#0AC8B9';
+      bg = todayM ? 'rgba(245,158,11,0.16)' : 'rgba(10,200,185,0.14)';
+    } else if (matchObj) {
+      borderCol = 'rgba(232,64,87,0.55)';
+      bg = 'rgba(232,64,87,0.09)';
+    } else if (negsToday.length) {
+      borderCol = 'rgba(10,200,185,0.55)';
+      bg = 'rgba(10,200,185,0.09)';
+    } else if (retrainsToday.length) {
+      borderCol = 'rgba(34,197,94,0.5)';
+      bg = 'rgba(34,197,94,0.08)';
+    }
+
+    let bodyBadge = '';
+    if (matchObj && opp) {
+      bodyBadge += playedToday
+        ? `<div class="badge tier-A" style="font-size:9px;padding:1px 5px;margin-top:3px;">✅ Đã đấu ${escHtml(opp.short)}</div>`
+        : `<div style="margin-top:3px;font-size:10.5px;font-weight:700;color:#FCA5A5;">⚔️ vs ${escHtml(opp.short)}</div><div class="text-muted" style="font-size:9px;">${matchObj.format}</div>`;
+    }
+    if (negsToday.length) {
+      bodyBadge += `<div style="margin-top:3px;font-size:9.5px;font-weight:700;color:#2DD4BF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="Có kết quả đàm phán PES">📩 KQ: ${escHtml(negsToday[0].targetName)}${negsToday.length > 1 ? ` +${negsToday.length - 1}` : ''}</div>`;
+    }
+    if (retrainsToday.length) {
+      const rp = retrainsToday[0];
+      const ch = rp.retrain.type === 'champ' ? BASE_CHAMPIONS.find(c => c.id === rp.retrain.target) : null;
+      bodyBadge += `<div style="margin-top:3px;font-size:9.5px;font-weight:700;color:#4ADE80;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="Hoàn tất giáo án cá nhân">🎭 ${escHtml(rp.name)}: ${escHtml(ch ? ch.name : 'Lối chơi')}</div>`;
+    }
+    if (!bodyBadge) {
+      bodyBadge = isTwDay
+        ? `<div style="margin-top:4px;font-size:9.5px;color:#4ADE80;">🟢 Chợ Mở</div>`
+        : `<div class="text-muted" style="margin-top:4px;font-size:9.5px;">🏋️ Tập luyện</div>`;
+    }
+
+    cardsHtml.push(`
+      <div style="min-width:104px;flex:0 0 104px;border:1px solid ${borderCol};background:${bg};border-radius:8px;padding:7px 8px;display:flex;flex-direction:column;justify-content:space-between;">
+        <div class="flex items-center justify-between gap-1" style="font-size:10px;">
+          <b style="color:${isToday ? '#FDE68A' : '#E2E8F0'};">${DAY_SHORT[dt.day]}</b>
+          <span class="font-num text-muted" style="font-size:9.5px;">${dt.season > G.season ? `M${dt.season}` : `T${dt.week}`}</span>
+        </div>
+        ${isToday ? `<div style="font-size:8.5px;font-weight:700;color:#0AC8B9;letter-spacing:0.4px;">HÔM NAY</div>` : ''}
+        <div style="min-height:28px;">${bodyBadge}</div>
+      </div>`);
+  }
+
+  let ctaLabel = `⏭️ Qua Nhanh (+${stopInfo.days} ngày)`;
+  if (pendingS) ctaLabel = `▶️ Tiếp Tục ${pendingS.meta?.format || 'BO'} (${pendingS.blueSeries}-${pendingS.redSeries})`;
+  else if (isPromo) ctaLabel = '🔥 Đấu BO5 Thăng Hạng';
+  else if (todayM) {
+    const opp = getTeam(todayM.oppId);
+    ctaLabel = `⚔️ Đấu ${todayM.format} vs ${opp ? opp.short : 'Đối thủ'} (Hôm nay)`;
+  } else if (stopInfo.kind === 'negotiation') {
+    ctaLabel = `⏭️ Tới KQ Đàm Phán (+${stopInfo.days}d)`;
+  } else if (stopInfo.kind === 'match' && stopInfo.match) {
+    const opp = getTeam(stopInfo.match.oppId);
+    ctaLabel = `⏭️ Tới Trận vs ${opp ? opp.short : 'Đối thủ'} (+${stopInfo.days}d)`;
+  }
+
+  return `
+    <div class="panel mb-3" style="padding:11px 12px;border-color:rgba(10,200,185,0.38);background:linear-gradient(135deg,rgba(10,24,42,0.94),rgba(12,18,32,0.96));">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <b class="text-gold-bright" style="font-size:13px;">📆 Lịch Cuộn Theo Ngày</b>
+          <span class="badge tier-A" style="font-size:10px;">Mùa ${G.season} • T${G.week}/47 • ${DAY_NAMES[curDay]}</span>
+          ${todayM ? `<span class="badge tier-D" style="font-size:10px;">⚔️ NGÀY THI ĐẤU</span>` : isTransferWindowOpen() ? `<span class="badge" style="font-size:10px;background:rgba(34,197,94,0.2);border-color:#22C55E;color:#4ADE80;">🟢 CHUYỂN NHƯỢNG</span>` : `<span class="text-muted" style="font-size:11px;">Vòng bảng 2 trận/tuần (T4 & T7)</span>`}
+        </div>
+        <div class="flex flex-wrap items-center gap-1">
+          <button class="btn btn-sm btn-ghost" ${(todayM || pendingS || isPromo) ? 'disabled' : ''} onclick="advanceOneDay()" title="Qua từng ngày để chạy tiến độ luyện tướng & đàm phán">⏩ +1 Ngày</button>
+          <button class="btn btn-sm btn-cyan" onclick="handleAdvanceAction()">${ctaLabel}</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:7px;overflow-x:auto;padding-bottom:4px;">
+        ${cardsHtml.join('')}
+      </div>
+      ${(activeRetrains.length || activeNegs.length) ? `
+      <div class="flex flex-wrap items-center gap-3 mt-2 pt-2" style="border-top:1px solid rgba(255,255,255,0.08);font-size:11px;">
+        ${activeRetrains.length ? `<span class="text-green">🎭 <b>Giáo án đang chạy (${activeRetrains.length}):</b> ${activeRetrains.map(p => {
+          const ch = p.retrain.type === 'champ' ? BASE_CHAMPIONS.find(c => c.id === p.retrain.target) : null;
+          return `${escHtml(p.name)} (${escHtml(ch ? ch.name : 'Lối chơi')} • còn ${p.retrain.daysLeft}d)`;
+        }).join(', ')}</span>` : ''}
+        ${activeNegs.length ? `<span class="text-cyan">📨 <b>Đàm phán PES (${activeNegs.length}):</b> ${activeNegs.map(n => `${escHtml(n.targetName)} (còn ${n.daysLeft}d)`).join(', ')}</span>` : ''}
+      </div>` : ''}
+    </div>`;
+}
+
 function renderCalendar(el) {
   const team = getPlayerTeam();
   const tw = getTransferWindowInfo();
@@ -13385,20 +13767,22 @@ function renderCalendar(el) {
     <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
       <div>
         <h2 class="font-title text-gold-bright">📅 Lịch Mùa Giải ${G.season} (12 Tháng), Chuyển Nhượng & MVP</h2>
-        <div class="text-muted" style="font-size:12px;">T1–2 ${sp1.name} (${fmt1.totalRounds}v+PO) • T3 First Stand (8đ) • <b>T4 CN Giữa Mùa</b> • T5–6 ${sp2.name} • T7 MSI (11đ) • <b>T8 CN Cuối Mùa</b> • T9–10 ${sp3.name} • T11 CKTG (19đ) • <b>T12 CN Đầu Mùa</b>.</div>
+        <div class="text-muted" style="font-size:12px;">T1–2 ${sp1.name} (${fmt1.totalRounds}v • 2 trận/tuần + PO) • T3 First Stand • <b>T4 CN Giữa Mùa</b> • T5–6 ${sp2.name} • T7 MSI • <b>T8 CN Cuối Mùa</b> • T9–10 ${sp3.name} • T11 CKTG • <b>T12 CN Đầu Mùa</b>.</div>
       </div>
       <div class="flex gap-2">
         <button class="btn btn-sm btn-ghost" onclick="leagueSubTab='standings';leagueViewTarget=G.playerRegion;switchTab('league')">🏆 BXH & Playoffs</button>
         <button class="btn btn-sm btn-ghost" onclick="leagueSubTab='rules';switchTab('league')">📜 Luật Giải Đấu</button>
         <button class="btn btn-sm btn-ghost" onclick="switchTab('transfers')">🤝 Chuyển Nhượng</button>
-        <button class="btn btn-sm btn-cyan" onclick="handleAdvanceAction()">${winOpen ? '⏩ Qua Tuần Chuyển Nhượng' : '⚔️ Tiếp Tục Mùa Giải'}</button>
+        <button class="btn btn-sm btn-cyan" onclick="handleAdvanceAction()">⏭️ Tiếp Tục Lịch</button>
       </div>
     </div>
+
+    ${renderRollingCalendarStrip()}
 
     <div class="grid grid-4 mb-3">
       <div class="panel text-center">
         <div class="text-muted" style="font-size:10.5px;">THỜI ĐIỂM HIỆN TẠI</div>
-        <div class="font-num text-gold" style="font-size:20px;">Tuần ${G.week}/47</div>
+        <div class="font-num text-gold" style="font-size:19px;">T${G.week}/47 • ${DAY_NAMES[G.day || 1]}</div>
         <div class="text-cyan" style="font-size:11px;">${getWeekMonthLabel(G.week)} • Mùa ${G.season}</div>
       </div>
       <div class="panel text-center" style="${winOpen ? 'border-color:#22C55E;background:rgba(34,197,94,0.08);' : ''}">
@@ -13750,14 +14134,18 @@ function renderDashboard(el) {
     </div>`;
   })() : '';
 
+  const todayM = typeof getMatchScheduledToday === 'function' ? getMatchScheduledToday() : null;
+  const stopInfo = typeof getNextCalendarStopInfo === 'function' ? getNextCalendarStopInfo() : { days: 1, reason: 'Ngày tiếp theo', kind: 'week' };
+
   el.innerHTML = `
   ${pendingSeriesBannerHtml}
   ${promoBannerHtml}
+  ${renderRollingCalendarStrip()}
   <div class="grid grid-2 mb-3">
     <div class="panel-cyan flex-col justify-between gap-3">
       <div>
         <div class="flex items-center justify-between mb-2">
-          <span class="badge ${isPromo ? 'tag-legend' : (winOpen && fw && !nextM) ? 'tier-S' : 'tier-A'}">${isPromo ? '🔥 TRẬN TRANH SLOT THĂNG HẠNG' : (winOpen && fw && !nextM) ? '🏟️ GIẢI GIAO HỮU THÁNG CHUYỂN NHƯỢNG' : 'TRẬN ĐẤU TIẾP THEO'}</span>
+          <span class="badge ${isPromo ? 'tag-legend' : todayM ? 'tier-D' : (winOpen && fw && !nextM) ? 'tier-S' : 'tier-A'}">${isPromo ? '🔥 TRẬN TRANH SLOT THĂNG HẠNG' : todayM ? `⚔️ TRẬN ĐẤU HÔM NAY (${DAY_NAMES[G.day || 1]})` : (winOpen && fw && !nextM) ? '🏟️ GIẢI GIAO HỮU THÁNG CHUYỂN NHƯỢNG' : nextM ? `📅 TRẬN TIẾP THEO (${DAY_NAMES[nextM.matchDay || 3]})` : 'LỊCH HOẠT ĐỘNG TUẦN NÀY'}</span>
           <span class="${resBal.color}" style="font-size:11.5px;font-weight:600;">${resBal.label}</span>
         </div>
         ${nextM ? (() => {
@@ -13785,12 +14173,15 @@ function renderDashboard(el) {
         })() : (friendlyPreviewHtml || `
           <div class="card text-center" style="padding:20px;">
             <div class="text-gold" style="font-size:20px;">${winOpen ? '🟢 ' + tw.name.toUpperCase() : '🏕️ TUẦN TẬP HUẤN BOOTCAMP'}</div>
-            <p class="text-muted mt-1">${winOpen ? tw.desc : 'Đội bạn không tham dự giải quốc tế tuần này — bấm Qua Tuần để nhận thưởng Bootcamp (+1 MEC/MAC & +120 TP)!'}</p>
+            <p class="text-muted mt-1">${winOpen ? tw.desc : 'Đội bạn không tham dự giải quốc tế tuần này — chạy hết tuần để nhận thưởng Bootcamp (+1 MEC/MAC & +120 TP)!'}</p>
           </div>`)}
       </div>
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <span class="text-muted" style="font-size:11.5px;">💡 Còn <b>${G.ap} AP</b> huấn luyện tuần này • Ngoại binh: <b>${countImports(team)}/2</b> • Huyền thoại: <b>${countLegends(team)}/2</b></span>
-        <button class="btn btn-cyan" onclick="handleAdvanceAction()">${pendingS ? `▶️ Tiếp Tục ${pendingS.meta?.format || 'BO'} (${pendingS.blueSeries}-${pendingS.redSeries})` : nextM ? (isPromo ? '🔥 Đấu Thăng Hạng BO5' : '⚔️ Vào Trận Ngay') : '⏩ Qua Tuần'}</button>
+        <span class="text-muted" style="font-size:11.5px;">💡 Còn <b>${G.ap} AP</b> huấn luyện • Ngoại binh: <b>${countImports(team)}/2</b> • Huyền thoại: <b>${countLegends(team)}/2</b></span>
+        <div class="flex gap-1">
+          ${(!todayM && !pendingS && !isPromo) ? `<button class="btn btn-sm btn-ghost" onclick="advanceOneDay()">⏩ +1 Ngày</button>` : ''}
+          <button class="btn btn-cyan" onclick="handleAdvanceAction()">${pendingS ? `▶️ Tiếp Tục ${pendingS.meta?.format || 'BO'} (${pendingS.blueSeries}-${pendingS.redSeries})` : isPromo ? '🔥 Đấu Thăng Hạng BO5' : todayM ? '⚔️ Đấu Trận Hôm Nay' : `⏭️ Qua Nhanh (+${stopInfo.days}d)`}</button>
+        </div>
       </div>
     </div>
 
@@ -13888,7 +14279,7 @@ function renderDashboard(el) {
             <span class="text-muted">STA: <b class="${p.sta < 40 ? 'text-red' : 'text-green'}">${p.sta}%</b> • 👥 <b class="text-gold">${fmtFans(p.fans)}</b></span>
             <span class="${isExp ? 'contract-exp' : 'contract-ok'}" style="font-size:9.5px;">${isExp ? `Hết HĐ ${endS}` : `HĐ ${endS}`}</span>
           </div>
-          ${p.retrain ? `<div class="text-cyan" style="font-size:10px;">⏳ Đang luyện (${p.retrain.weeksLeft} tuần)</div>` : ''}
+          ${p.retrain ? `<div class="text-cyan" style="font-size:10px;">⏳ Đang luyện (còn ${typeof p.retrain.daysLeft === 'number' ? p.retrain.daysLeft : (p.retrain.weeksLeft || 1) * 7} ngày)</div>` : ''}
         </div>`;
       }).join('')}
     </div>
@@ -14403,48 +14794,98 @@ function previewResourceBalanceWithStyle(team, playerIdx, newStyleId) {
   return { status: 'normal', text: '⚖️ Cấu trúc tài nguyên Cân bằng', color: '#94A3B8' };
 }
 
+let retrainChampSort = 'meta'; // 'meta' | 'abc' | 'mastery'
+let retrainChampQuery = '';
+let retrainModalPlayerIdx = 0;
+
+const CHAMP_MASTERY_ORDER = ['NONE', 'C', 'B', 'A', 'S', 'S+'];
+const CHAMP_TIER_TRAIN_BASE_DAYS = {
+  NONE: 4, // Chưa biết -> C
+  C: 6,    // C -> B
+  B: 10,   // B -> A
+  A: 15,   // A -> S
+  S: 22    // S -> S+
+};
+const META_TIER_RANK = { 'S+': 6, 'S': 5, 'A': 4, 'B': 3, 'C': 2, 'D': 1 };
+
+function getChampNextMastery(curGrade) {
+  const key = curGrade && CHAMP_MASTERY_ORDER.includes(curGrade) ? curGrade : 'NONE';
+  const idx = CHAMP_MASTERY_ORDER.indexOf(key);
+  if (idx >= CHAMP_MASTERY_ORDER.length - 1) return null;
+  return CHAMP_MASTERY_ORDER[idx + 1];
+}
+
+function getChampRetrainDays(p, champId, team = getPlayerTeam()) {
+  const cur = p?.pool?.[champId] || 'NONE';
+  if (cur === 'S+') return 0;
+  const base = CHAMP_TIER_TRAIN_BASE_DAYS[cur] || 6;
+  const cBon = team ? getTeamCoachBonuses(team) : { retrainSpeedBonus: 0 };
+  const speedRed = cBon.retrainSpeedBonus || 0;
+  let days = Math.max(2, Math.round(base * (1 - Math.min(0.28, speedRed * 0.12))));
+  const isPreSeason = (G?.week || 1) >= 45 && (G?.week || 1) <= 47;
+  if (isPreSeason) days = Math.max(2, Math.round(days * 0.75));
+  return days;
+}
+
+function getStyleRetrainDays(p, team = getPlayerTeam()) {
+  const cBon = team ? getTeamCoachBonuses(team) : { retrainSpeedBonus: 0 };
+  const speedRed = cBon.retrainSpeedBonus || 0;
+  const base = (p.age <= 22 && (p.adp || 70) >= 75) ? 18 : 28;
+  let days = Math.max(10, base - speedRed * 3);
+  const isPreSeason = (G?.week || 1) >= 45 && (G?.week || 1) <= 47;
+  if (isPreSeason) days = Math.max(7, Math.round(days * 0.75));
+  return days;
+}
+
 function formatRetrainSummary(p) {
   if (!p?.retrain) return null;
   const rt = p.retrain;
-  const done = Math.max(0, (rt.totalWeeks || rt.weeksLeft) - rt.weeksLeft);
-  const pct = Math.min(100, Math.round((done / Math.max(1, rt.totalWeeks || 1)) * 100));
+  const dLeft = typeof rt.daysLeft === 'number' ? rt.daysLeft : Math.max(1, (rt.weeksLeft || 1) * 7);
+  const dTot = typeof rt.totalDays === 'number' ? rt.totalDays : Math.max(dLeft, (rt.totalWeeks || 1) * 7);
+  const done = Math.max(0, dTot - dLeft);
+  const pct = Math.min(100, Math.round((done / Math.max(1, dTot)) * 100));
   if (rt.type === 'style') {
     const stObj = getPlaystyleObj(p.role, rt.target);
     return {
       icon: '🔄',
       label: `Lối chơi: ${stObj.name}`,
-      sub: `${rt.weeksLeft}/${rt.totalWeeks || rt.weeksLeft} tuần còn lại`,
+      sub: `Còn ${dLeft}/${dTot} ngày`,
+      daysLeft: dLeft,
       pct
     };
   }
   const ch = BASE_CHAMPIONS.find(c => c.id === rt.target);
-  const order = ['C', 'B', 'A', 'S', 'S+'];
-  const cur = p.pool[rt.target] || 'C';
-  const nxt = order[Math.min(order.length - 1, order.indexOf(cur) + 1)];
+  const cur = p.pool?.[rt.target] || 'Chưa biết';
+  const nxt = getChampNextMastery(p.pool?.[rt.target] || 'NONE') || 'S+';
   return {
     icon: '🎭',
     champId: ch ? ch.id : rt.target,
     champName: ch ? ch.name : rt.target,
     champColor: ch?.color || '#0AC8B9',
     label: `Tướng: ${ch ? ch.name : rt.target} (${cur} → ${nxt})`,
-    sub: `${rt.weeksLeft}/${rt.totalWeeks || rt.weeksLeft} tuần còn lại`,
+    sub: `Còn ${dLeft}/${dTot} ngày`,
+    daysLeft: dLeft,
     pct
   };
 }
 
-function completePlayerRetrainStep(p, steps = 1) {
+function completePlayerRetrainStep(p, days = 1) {
   if (!p?.retrain) return null;
-  p.retrain.weeksLeft -= steps;
-  if (p.retrain.weeksLeft <= 0) {
+  if (typeof p.retrain.daysLeft !== 'number') {
+    p.retrain.daysLeft = Math.max(1, (p.retrain.weeksLeft || 1) * 7);
+    p.retrain.totalDays = Math.max(p.retrain.daysLeft, (p.retrain.totalWeeks || 1) * 7);
+  }
+  p.retrain.daysLeft -= days;
+  if (p.retrain.daysLeft <= 0) {
     let msg = '';
     if (p.retrain.type === 'style') {
       p.secondaryStyle = p.primaryStyle;
       p.primaryStyle = p.retrain.target;
       msg = `${p.name} hoàn tất lối chơi ${getPlaystyleObj(p.role, p.primaryStyle).name}`;
     } else if (p.retrain.type === 'champ') {
-      const order = ['C', 'B', 'A', 'S', 'S+'];
-      const cur = p.pool[p.retrain.target] || 'C';
-      const nxt = order[Math.min(order.length - 1, order.indexOf(cur) + 1)];
+      const curKey = p.pool?.[p.retrain.target] || 'NONE';
+      const nxt = getChampNextMastery(curKey) || 'S+';
+      p.pool = p.pool || {};
       p.pool[p.retrain.target] = nxt;
       const chName = BASE_CHAMPIONS.find(c => c.id === p.retrain.target)?.name || p.retrain.target;
       msg = `${p.name} nâng ${chName} lên bậc ${nxt}`;
@@ -14465,31 +14906,93 @@ function cancelRetrain(idx) {
   toast(`Đã hủy giáo án đang chạy của ${p.name}.`, '#94A3B8');
 }
 
+function renderRetrainChampList() {
+  const box = $('retrainChampList');
+  if (!box) return;
+  const team = getPlayerTeam();
+  const p = team?.roster?.[retrainModalPlayerIdx];
+  if (!p) return;
+  const query = (retrainChampQuery || '').trim().toLowerCase();
+  const roleChamps = BASE_CHAMPIONS
+    .filter(c => champCanPlayRole(c, p.role))
+    .filter(c => !query || c.name.toLowerCase().includes(query) || c.id.toLowerCase().includes(query));
+
+  const masteryRank = (cid) => CHAMP_MASTERY_ORDER.indexOf(p.pool?.[cid] || 'NONE');
+  const metaRank = (c) => META_TIER_RANK[getChampRoleTier(c, p.role)] || 1;
+
+  roleChamps.sort((a, b) => {
+    if (retrainChampSort === 'abc') {
+      return a.name.localeCompare(b.name);
+    }
+    if (retrainChampSort === 'mastery') {
+      return masteryRank(b.id) - masteryRank(a.id) || metaRank(b) - metaRank(a) || a.name.localeCompare(b.name);
+    }
+    // Default: 'meta'
+    return metaRank(b) - metaRank(a) || masteryRank(b.id) - masteryRank(a.id) || a.name.localeCompare(b.name);
+  });
+
+  box.innerHTML = roleChamps.length ? roleChamps.map(c => {
+    const curRaw = p.pool?.[c.id] || 'NONE';
+    const gr = curRaw === 'NONE' ? 'Chưa biết' : curRaw;
+    const nxt = getChampNextMastery(curRaw);
+    const isMax = !nxt;
+    const days = isMax ? 0 : getChampRetrainDays(p, c.id, team);
+    const gradeCls = gr === 'S+' ? 'tier-Sp' : gr === 'Chưa biết' ? 'tier-D' : `tier-${gr}`;
+    const tier = getChampRoleTier(c, p.role);
+    const hot = (tier === 'S+' || tier === 'S')
+      ? `<span title="Tướng mạnh Meta Patch ${G.patch.version} ở ${p.role} (Tier ${tier})" style="color:#F59E0B;font-size:10px;font-weight:700;">🔥${tier}</span>`
+      : `<span class="text-muted" style="font-size:9.5px;">Meta ${tier}</span>`;
+    return `<button class="btn btn-sm btn-ghost flex items-center gap-2 text-left" style="padding:5px 7px;justify-content:flex-start;width:100%;" ${isMax ? 'disabled' : ''} data-champ="${c.name.toLowerCase()} ${c.id}" title="${isMax ? `${c.name} đã đạt thông thạo tối đa S+` : `Tập ${c.name} (${gr} → ${nxt}): mất ${days} ngày • Meta ${p.role}: Tier ${tier}`}" onclick="startRetrain(${retrainModalPlayerIdx},'champ','${c.id}',${days})">
+      ${renderAsset('champions', c.id, c.name, c.color || '#0AC8B9', 'asset-sm')}
+      <div style="min-width:0;flex:1;">
+        <div class="flex items-center justify-between gap-1">
+          <span style="font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.name}</span>
+          ${hot}
+        </div>
+        <div class="flex items-center justify-between gap-1 mt-1" style="font-size:9.5px;">
+          <span class="badge ${gradeCls}" style="font-size:9px;padding:1px 4px;">${isMax ? 'S+ MAX' : `${gr} → ${nxt}`}</span>
+          <span class="${isMax ? 'text-muted' : days >= 15 ? 'text-gold' : 'text-cyan'} font-num" style="font-weight:700;">${isMax ? 'Tối đa' : `⏱ ${days} ngày`}</span>
+        </div>
+      </div>
+    </button>`;
+  }).join('') : `<div class="text-muted text-center" style="grid-column:1/-1;padding:16px;font-size:11.5px;">Không tìm thấy tướng ${p.role} phù hợp.</div>`;
+}
+
+function setRetrainChampSort(sortMode) {
+  retrainChampSort = sortMode;
+  document.querySelectorAll('[data-retrain-sort]').forEach(b => {
+    const active = b.getAttribute('data-retrain-sort') === sortMode;
+    b.classList.toggle('btn-cyan', active);
+    b.classList.toggle('btn-ghost', !active);
+  });
+  renderRetrainChampList();
+}
+
 function openRetrainModal(idx) {
   const team = getPlayerTeam();
   const p = team.roster[idx];
   if (!p) return;
-  const cBon = getTeamCoachBonuses(team);
-  const speedReduction = cBon.retrainSpeedBonus || 0;
-  const styleWeeks = Math.max(2, (p.age <= 22 && p.adp >= 75 ? 4 : 7) - speedReduction);
+  retrainModalPlayerIdx = idx;
+  retrainChampQuery = '';
+  const styleDays = getStyleRetrainDays(p, team);
   const roleChamps = BASE_CHAMPIONS.filter(c => champCanPlayRole(c, p.role));
-  const champWeeks = Math.max(1, 2 - (speedReduction > 0 ? 1 : 0));
   const mapMeta = G.patch?.mapMeta || { name: '', favor: [], disfavor: [] };
   const isStarter = idx < 5;
   const curBal = getTeamResourceBalance(team);
+  const isPreSeason = (G?.week || 1) >= 45 && (G?.week || 1) <= 47;
 
   openModal(`
     <div class="flex items-center justify-between mb-3">
       <div>
         <h3 class="font-title text-gold">Giáo Án Cá Nhân: ${p.name} (${p.role}${isStarter ? ' • Chính' : ' • Dự bị'})</h3>
-        <div class="text-muted" style="font-size:11px;">Meta Patch ${G.patch.version}: <b class="text-cyan">${mapMeta.name}</b> • Cấu trúc đội hiện tại: <b>${curBal.label}</b></div>
+        <div class="text-muted" style="font-size:11px;">Meta Patch ${G.patch.version}: <b class="text-cyan">${mapMeta.name}</b> • Cấu trúc đội: <b>${curBal.label}</b>${isPreSeason ? ' • <b class="text-green">Tiền Mùa Giải -25% ngày</b>' : ''}</div>
       </div>
       <button class="btn btn-sm btn-ghost" onclick="closeModal()">✖</button>
     </div>
     <div class="grid grid-2">
       <div class="card">
-        <h4 class="text-cyan mb-2">1. Chuyển Hóa Lối Chơi (${styleWeeks} tuần)</h4>
-        <p class="text-muted mb-2" style="font-size:11px;">Tốc độ phụ thuộc Tuổi (${p.age}), ADP (${p.adp}) & HLV Kỹ Năng.</p>
+        <h4 class="text-cyan mb-2">1. Chuyển Hóa Lối Chơi (${styleDays} ngày)</h4>
+        <p class="text-muted mb-2" style="font-size:11px;">Tính theo từng ngày thực tế trên lịch thi đấu. Tốc độ phụ thuộc Tuổi (${p.age}), ADP (${p.adp}) & HLV Kỹ Năng.</p>
         <div class="flex-col gap-2">
           ${PLAYSTYLES[p.role].map(st => {
             const isCur = p.primaryStyle === st.id;
@@ -14509,61 +15012,48 @@ function openRetrainModal(idx) {
                 </div>
               </div>
               ${resPrev ? `<div style="font-size:10.5px;color:${resPrev.color};margin-bottom:5px;">${resPrev.text}</div>` : ''}
-              <button class="btn btn-sm w-full ${isCur ? 'btn-ghost' : 'btn-cyan'}" ${isCur ? 'disabled' : ''} onclick="startRetrain(${idx},'style','${st.id}',${styleWeeks})">
-                ${isCur ? '✓ Đang là lối chơi sở trường' : `Chuyển sang lối chơi này (${styleWeeks}w)`}
+              <button class="btn btn-sm w-full ${isCur ? 'btn-ghost' : 'btn-cyan'}" ${isCur ? 'disabled' : ''} onclick="startRetrain(${idx},'style','${st.id}',${styleDays})">
+                ${isCur ? '✓ Đang là lối chơi sở trường' : `Chuyển sang lối chơi này (${styleDays} ngày)`}
               </button>
             </div>`;
           }).join('')}
         </div>
       </div>
       <div class="card">
-        <h4 class="text-gold mb-2">2. Mở Rộng Bể Tướng (${champWeeks}w/bậc • ${roleChamps.length} tướng ${p.role})</h4>
-        <input type="text" class="w-full mb-2" placeholder="Tìm nhanh tướng ${p.role}..." oninput="filterRetrainChamps(this.value)">
-        <div id="retrainChampList" class="grid grid-2" style="gap:6px;max-height:310px;overflow-y:auto;align-content:flex-start;padding-right:2px;">
-          ${roleChamps.map(c => {
-            const gr = p.pool[c.id] || 'Chưa biết';
-            const isMax = gr === 'S+';
-            const gradeCls = gr === 'S+' ? 'tier-Sp' : gr === 'Chưa biết' ? 'tier-D' : `tier-${gr}`;
-            const tier = getChampRoleTier(c, p.role);
-            const hot = (tier === 'S+' || tier === 'S') ? `<span title="Tướng mạnh Meta Patch ${G.patch.version} ở ${p.role} (Tier ${tier})" style="color:#F59E0B;font-size:10px;">🔥${tier}</span>` : '';
-            return `<button class="btn btn-sm btn-ghost flex items-center gap-2 text-left" style="padding:5px 7px;justify-content:flex-start;width:100%;" ${isMax ? 'disabled' : ''} data-champ="${c.name.toLowerCase()} ${c.id}" title="${isMax ? `${c.name} đã đạt thông thạo tối đa S+` : `Tập ${c.name} (${champWeeks}w/bậc) • Meta ${p.role}: Tier ${tier}${getChampRoles(c).length > 1 ? ` (${formatChampRoleTiersText(c)})` : ''}`}" onclick="startRetrain(${idx},'champ','${c.id}',${champWeeks})">
-              ${renderAsset('champions', c.id, c.name, c.color || '#0AC8B9', 'asset-sm')}
-              <div style="min-width:0;flex:1;">
-                <div class="flex items-center justify-between gap-1">
-                  <span style="font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.name}</span>
-                  ${hot}
-                </div>
-                <div class="flex items-center gap-1 mt-1" style="font-size:9.5px;">
-                  <span class="badge ${gradeCls}" style="font-size:9px;padding:1px 4px;">${gr}</span>
-                  <span class="text-muted">${isMax ? 'Tối đa' : `Tier ${tier}`}</span>
-                </div>
-              </div>
-            </button>`;
-          }).join('')}
+        <div class="flex flex-wrap items-center justify-between gap-1 mb-1">
+          <h4 class="text-gold">2. Mở Rộng Bể Tướng (${roleChamps.length} tướng ${p.role})</h4>
         </div>
+        <div class="text-muted mb-2" style="font-size:10px;">
+          Càng nâng bậc cao càng cần nhiều ngày: <b>→C (4d)</b> • <b>C→B (6d)</b> • <b>B→A (10d)</b> • <b>A→S (15d)</b> • <b>S→S+ (22d)</b>
+        </div>
+        <div class="flex flex-wrap items-center gap-1 mb-2">
+          <button data-retrain-sort="meta" class="btn btn-sm ${retrainChampSort === 'meta' ? 'btn-cyan' : 'btn-ghost'}" style="padding:2px 7px;font-size:10px;" onclick="setRetrainChampSort('meta')">🔥 Meta</button>
+          <button data-retrain-sort="abc" class="btn btn-sm ${retrainChampSort === 'abc' ? 'btn-cyan' : 'btn-ghost'}" style="padding:2px 7px;font-size:10px;" onclick="setRetrainChampSort('abc')">🔤 A–Z</button>
+          <button data-retrain-sort="mastery" class="btn btn-sm ${retrainChampSort === 'mastery' ? 'btn-cyan' : 'btn-ghost'}" style="padding:2px 7px;font-size:10px;" onclick="setRetrainChampSort('mastery')">⭐ Thông Thạo</button>
+          <input type="text" style="flex:1;min-width:110px;padding:3px 7px;font-size:11px;" placeholder="Tìm tướng ${p.role}..." oninput="filterRetrainChamps(this.value)">
+        </div>
+        <div id="retrainChampList" class="grid grid-2" style="gap:6px;max-height:310px;overflow-y:auto;align-content:flex-start;padding-right:2px;"></div>
       </div>
     </div>
   `);
+  renderRetrainChampList();
 }
 
 function filterRetrainChamps(q) {
-  const query = (q || '').trim().toLowerCase();
-  const box = $('retrainChampList');
-  if (!box) return;
-  box.querySelectorAll('button[data-champ]').forEach(btn => {
-    btn.style.display = !query || btn.getAttribute('data-champ').includes(query) ? '' : 'none';
-  });
+  retrainChampQuery = q || '';
+  renderRetrainChampList();
 }
 
-function startRetrain(idx, type, target, weeks) {
-  const p = getPlayerTeam().roster[idx];
+function startRetrain(idx, type, target, days) {
+  const team = getPlayerTeam();
+  const p = team.roster[idx];
   if (!p) return;
-  const isPreSeason = (G?.week || 1) >= 45 && (G?.week || 1) <= 47;
-  const effWeeks = isPreSeason ? Math.max(1, Math.round(weeks * 0.75)) : weeks;
-  p.retrain = { type, target, weeksLeft: effWeeks, totalWeeks: effWeeks };
+  const effDays = Math.max(2, Math.round(days || (type === 'champ' ? getChampRetrainDays(p, target, team) : getStyleRetrainDays(p, team))));
+  p.retrain = { type, target, daysLeft: effDays, totalDays: effDays };
   closeModal(); saveGame(); switchTab(currentTab);
   const sum = formatRetrainSummary(p);
-  toast(`Đã giao giáo án ${sum ? sum.label : ''} (${effWeeks} tuần${isPreSeason ? ' • -25% Tiền Mùa Giải' : ''}) cho ${p.name}!`, '#0AC8B9');
+  const isPreSeason = (G?.week || 1) >= 45 && (G?.week || 1) <= 47;
+  toast(`Đã giao giáo án ${sum ? sum.label : ''} (${effDays} ngày${isPreSeason ? ' • -25% Tiền Mùa Giải' : ''}) cho ${p.name}!`, '#0AC8B9');
 }
 
 // POT & Age-aware realistic stat progression for group training (prevents instant 99-all-stats & includes bench!)
@@ -14607,7 +15097,7 @@ function renderTraining(el) {
     { id: 'scrim_mid', name: 'Scrim Tiêu Chuẩn (Hạng Trung)', desc: `Tăng MAC & TF an toàn • +6% Synergy • +${scaleTp(75 + team.facilities.training * 10)} TP • -${scaleSta(16)}% STA`, icon: '⚔️' },
     { id: 'scrim_top', name: 'Scrim Đội Top / Quốc Tế', desc: `Cơ hội +2 MAC/TF cực cao • +9% Synergy • +${scaleTp(95 + team.facilities.training * 12)} TP • -${scaleSta(24)}% STA (Thua Scrim có thể +7 Tilt)`, icon: '🏆' },
     { id: 'vod', name: 'Phân Tích VOD & Meta', desc: `Tăng MAC & MEN • Xóa Run tay tân binh • +${scaleTp(65 + team.facilities.training * 8)} TP • -${scaleSta(8)}% STA`, icon: '📼' },
-    { id: 'fearless_bootcamp', name: 'Tập Bể Tướng Fearless (Bootcamp)', desc: `Rút ngắn 1 tuần toàn bộ giáo án tập tướng + nâng bậc 1 tướng B/A cho 2–3 trụ cột • +${scaleTp(45 + team.facilities.training * 6)} TP • -${scaleSta(14)}% STA`, icon: '🎭' },
+    { id: 'fearless_bootcamp', name: 'Tập Bể Tướng Fearless (Bootcamp)', desc: `Rút ngắn 3 ngày toàn bộ giáo án tập tướng + nâng bậc 1 tướng B/A cho 2–3 trụ cột • +${scaleTp(45 + team.facilities.training * 6)} TP • -${scaleSta(14)}% STA`, icon: '🎭' },
     { id: 'rest', name: 'Nghỉ Ngơi & Tâm Lý', desc: `+40% STA toàn đội (gồm dự bị) • Xóa sạch Tilt • +4% Synergy`, icon: '☕' }
   ];
 
@@ -14818,7 +15308,7 @@ function runTraining(type) {
       p.rookieNerves = false;
     } else if (type === 'fearless_bootcamp') {
       if (p.retrain && p.retrain.type === 'champ') {
-        const doneMsg = completePlayerRetrainStep(p, 1);
+        const doneMsg = completePlayerRetrainStep(p, 3);
         if (doneMsg) completedRetrains.push(doneMsg);
       }
       if (!isBench && Math.random() < Math.min(0.95, (0.6 + (cBon.champUpgradeBonus || 0)) * intensity.statMult)) {
@@ -14839,7 +15329,7 @@ function runTraining(type) {
       p.tilt = Math.max(0, (p.tilt || 0) - 6);
     } else if (intensity.id === 'crunch') {
       if (p.retrain && type !== 'fearless_bootcamp' && Math.random() < 0.35) {
-        const doneMsg = completePlayerRetrainStep(p, 1);
+        const doneMsg = completePlayerRetrainStep(p, 2);
         if (doneMsg) completedRetrains.push(doneMsg);
       }
       if (p.sta < 40) {
@@ -14992,6 +15482,8 @@ function renderTransfers(el) {
           <button class="btn btn-sm btn-cyan" onclick="switchTab('roster')">✍️ Gia Hạn Đội Nhà</button>
         </div>
       </div>`}
+
+    ${renderPendingNegotiationsPanel('player')}
 
     <div class="subtabs">
       <button class="subtab ${transferSubTab === 'inbox' ? 'active' : ''}" onclick="transferSubTab='inbox';switchTab('transfers')">📩 Đề Nghị & Xin Gia Nhập${inboxTotal > 0 ? ` (${inboxTotal})` : ''}</button>
@@ -15169,9 +15661,11 @@ function renderTransfers(el) {
       </div>
       <div class="grid grid-3">${sortedFA.length ? sortedFA.map(({ p, origIdx }) => {
       const fee = calcFreeAgentFee(p);
-      const locked = !winOpen || capFull;
+      const pendingNeg = findPendingNegotiation('player', p.id);
+      const mkt = evaluateMarketInterest('player', p, null);
+      const locked = !winOpen || capFull || !!pendingNeg;
       const idleYrs = p.faIdleSeasons || 0;
-      return `<div class="panel flex-col justify-between gap-2">
+      return `<div class="panel flex-col justify-between gap-2" style="${pendingNeg ? 'border-color:rgba(10,200,185,0.65);' : mkt.rivals.length >= 2 ? 'border-color:rgba(245,158,11,0.5);' : ''}">
         <div class="flex items-center justify-between" style="cursor:pointer;" onclick="openPlayerProfileModal('${p.id}','free','')" title="Xem hồ sơ chi tiết & tướng tủ">
           <div class="flex items-center gap-2">
             ${renderAsset('players', p.id, p.name, '#0AC8B9', 'asset-sm')}
@@ -15180,6 +15674,8 @@ function renderTransfers(el) {
                 <b>${p.name}</b> <span class="badge tier-A">${p.role}</span>
                 ${p.reincarnatedFrom ? `<span class="badge tier-S" title="Tái sinh từ ${escHtml(p.reincarnatedFrom)}">🌱 Tái Sinh (${escHtml(p.reincarnatedFrom)})</span>` : (p.prevTeamShort ? `<span class="contract-exp">Rời ${p.prevTeamShort}</span>` : '<span class="contract-ok">Tuyển Thủ Tự Do</span>')}
                 ${idleYrs >= 1 ? `<span class="contract-exp" title="Ở Tự Do quá 1–2 mùa không ai ký sẽ tự giải nghệ & tái sinh/thăng hoa">⏳ Tự do ${idleYrs} mùa</span>` : ''}
+                ${mkt.rivals.length ? `<span class="badge" style="font-size:9.5px;background:${mkt.heatColor}22;border-color:${mkt.heatColor};color:${mkt.heatColor};">${mkt.heatIcon} ${mkt.rivals.length} CLB săn</span>` : ''}
+                ${mkt.isMvpHot ? `<span class="badge tier-Sp" style="font-size:9px;">🏅 MVP Hot</span>` : ''}
               </div>
               <div class="text-muted" style="font-size:11px;">${p.originRegion} • ${p.age}t • POT ${p.pot} • ${Object.keys(p.pool || {}).length} tướng tủ</div>
             </div>
@@ -15188,8 +15684,8 @@ function renderTransfers(el) {
         </div>
         <div class="flex gap-1">
           <button class="btn btn-sm btn-ghost" onclick="openPlayerProfileModal('${p.id}','free','')" title="Xem chỉ số & bể tướng">🔍 Hồ sơ</button>
-          <button class="btn btn-sm ${winOpen ? 'btn-cyan' : 'btn-ghost'}" style="flex:1;" ${locked ? 'disabled' : ''} onclick="signFreeAgent(${origIdx}, ${fee})">
-            ${!winOpen ? lockBtnLabel : capFull ? 'Đội hình đầy (10/10)' : `Ký HĐ 2 Mùa (${fmtMoney(fee)})`}
+          <button class="btn btn-sm ${pendingNeg ? 'btn-ghost' : winOpen ? 'btn-cyan' : 'btn-ghost'}" style="flex:1;" ${locked ? 'disabled' : ''} onclick="signFreeAgent(${origIdx}, ${fee})">
+            ${pendingNeg ? `⏳ Đang đàm phán (${pendingNeg.daysLeft}d)` : !winOpen ? lockBtnLabel : capFull ? 'Đội hình đầy (10/10)' : `📨 Đàm Phán (${fmtMoney(fee)})`}
           </button>
         </div>
       </div>`;
@@ -15682,8 +16178,10 @@ function renderExpiringGrid() {
   grid.innerHTML = targets.length ? targets.map(item => {
     const p = item.player;
     const fee = calcBuyoutFeeDetails(p, item.isSub).totalFee;
-    const locked = !winOpen || capFull;
-    return `<div class="panel flex-col justify-between gap-2" style="border-color:rgba(245,158,11,0.45);">
+    const pendingNeg = findPendingNegotiation('player', p.id);
+    const mkt = evaluateMarketInterest('player', p, item.team.id);
+    const locked = !winOpen || capFull || !!pendingNeg;
+    return `<div class="panel flex-col justify-between gap-2" style="border-color:${pendingNeg ? 'rgba(10,200,185,0.65)' : 'rgba(245,158,11,0.45)'};">
       <div class="flex items-center justify-between" style="cursor:pointer;" onclick="openPlayerProfileModal('${p.id}','team','${item.team.id}')" title="Xem hồ sơ chi tiết & tướng tủ">
         <div class="flex items-center gap-2">
           ${renderAsset('players', p.id, p.name, '#F59E0B', 'asset-sm')}
@@ -15691,6 +16189,7 @@ function renderExpiringGrid() {
             <div class="flex flex-wrap items-center gap-1">
               <b>${p.name}</b> <span class="badge tier-S">${p.role}</span>
               <span class="contract-exp">🔥 Hết HĐ ${item.endS}</span>
+              ${mkt.rivals.length ? `<span class="badge" style="font-size:9.5px;background:${mkt.heatColor}22;border-color:${mkt.heatColor};color:${mkt.heatColor};">${mkt.heatIcon} ${mkt.rivals.length} CLB săn</span>` : ''}
             </div>
             <div class="text-muted" style="font-size:11px;">${item.team.short} (${item.team.region}) • ${p.age}t • POT ${p.pot}</div>
           </div>
@@ -15698,12 +16197,12 @@ function renderExpiringGrid() {
         <div class="text-right"><span class="font-num text-gold" style="font-size:18px;">${p.ovr}</span>${formatOvrDeltaBadge(p.lastSeasonOvrDelta)}</div>
       </div>
       <div class="text-muted" style="font-size:10.5px;">
-        ${winOpen ? '🟢 Sẵn sàng đàm phán giá ưu đãi cuối hợp đồng (HĐ mới 2 mùa).' : `👀 Theo dõi mục tiêu — Đợt chuyển nhượng tới: ${tw.nextLabel} (còn ${tw.weeksUntil} tuần).`}
+        ${winOpen ? '🟢 Sẵn sàng gửi đề nghị đàm phán cuối hợp đồng (nhận kết quả sau 2 ngày).' : `👀 Theo dõi mục tiêu — Đợt chuyển nhượng tới: ${tw.nextLabel} (còn ${tw.weeksUntil} tuần).`}
       </div>
       <div class="flex gap-1">
         <button class="btn btn-sm btn-ghost" onclick="openPlayerProfileModal('${p.id}','team','${item.team.id}')">🔍 Hồ sơ</button>
-        <button class="btn btn-sm ${winOpen ? 'btn-cyan' : 'btn-ghost'}" style="flex:1;" ${locked ? 'disabled' : ''} onclick="buyoutPlayer('${item.team.id}','${p.id}',${fee})">
-          ${!winOpen ? `🔒 Mở ${tw.nextLabel}` : capFull ? 'Đội hình đầy (10/10)' : `🤝 Chiêu Mộ Cuối HĐ (${fmtMoney(fee)})`}
+        <button class="btn btn-sm ${pendingNeg ? 'btn-ghost' : winOpen ? 'btn-cyan' : 'btn-ghost'}" style="flex:1;" ${locked ? 'disabled' : ''} onclick="buyoutPlayer('${item.team.id}','${p.id}',${fee})">
+          ${pendingNeg ? `⏳ Đang đàm phán (${pendingNeg.daysLeft}d)` : !winOpen ? `🔒 Mở ${tw.nextLabel}` : capFull ? 'Đội hình đầy (10/10)' : `📨 Đàm Phán (${fmtMoney(fee)})`}
         </button>
       </div>
     </div>`;
@@ -15736,9 +16235,11 @@ function renderBuyoutGrid() {
     const p = item.player;
     const fd = calcBuyoutFeeDetails(p, item.isSub);
     const neg = evaluateBuyoutNegotiation(item.team, p, item.isSub, team);
+    const pendingNeg = findPendingNegotiation('player', p.id);
+    const mkt = evaluateMarketInterest('player', p, item.team.id);
     const buyout = fd.totalFee;
-    const locked = !winOpen || capFull;
-    return `<div class="panel flex-col justify-between gap-2">
+    const locked = !winOpen || capFull || !!pendingNeg;
+    return `<div class="panel flex-col justify-between gap-2" style="${pendingNeg ? 'border-color:rgba(10,200,185,0.65);' : ''}">
       <div class="flex items-center justify-between" style="cursor:pointer;" onclick="openPlayerProfileModal('${p.id}','team','${item.team.id}')" title="Xem hồ sơ chi tiết & tướng tủ">
         <div class="flex items-center gap-2">
           ${renderAsset('players', p.id, p.name, item.isSub ? '#64748b' : '#C8AA6E', 'asset-sm')}
@@ -15747,6 +16248,7 @@ function renderBuyoutGrid() {
               <b>${p.name}</b> <span class="badge ${item.isSub ? 'tier-C' : 'tier-S'}">${p.role}${item.isSub ? ' • Dự bị' : ' • Đánh chính'}</span>
               <span class="${fd.isExp ? 'contract-exp' : 'contract-ok'}">${fd.isExp ? `Hết HĐ ${fd.endS}` : `HĐ đến ${fd.endS}`}</span>
               ${!neg.allowed ? `<span class="badge tier-D" style="font-size:9px;" title="${escHtml(neg.reason)}">${neg.shortTag}</span>` : ''}
+              ${mkt.rivals.length ? `<span class="badge" style="font-size:9px;background:${mkt.heatColor}22;border-color:${mkt.heatColor};color:${mkt.heatColor};">${mkt.heatIcon} ${mkt.rivals.length} CLB</span>` : ''}
             </div>
             <div class="text-muted" style="font-size:11px;">${item.team.short} • ${item.team.name} (${item.team.region})${fd.starterPremium > 0 ? ` • <span class="text-gold">+15% phá vỡ đánh chính</span>` : ''}</div>
           </div>
@@ -15755,28 +16257,678 @@ function renderBuyoutGrid() {
       </div>
       <div class="flex gap-1">
         <button class="btn btn-sm btn-ghost" onclick="openPlayerProfileModal('${p.id}','team','${item.team.id}')">🔍 Hồ sơ</button>
-        <button class="btn btn-sm ${winOpen ? (neg.allowed ? 'btn-cyan' : 'btn-ghost') : 'btn-ghost'}" style="flex:1;" ${locked ? 'disabled' : ''} onclick="buyoutPlayer('${item.team.id}','${p.id}',${buyout})" title="${escHtml(neg.reason || '')}">
-          ${!winOpen ? `🔒 Mở ${tw.nextLabel}` : capFull ? 'Đội hình đầy (10/10)' : !neg.allowed ? `${neg.shortTag} • Hỏi Mua` : `Mua Đứt (${fmtMoney(buyout)})`}
+        <button class="btn btn-sm ${pendingNeg ? 'btn-ghost' : winOpen ? (neg.allowed ? 'btn-cyan' : 'btn-ghost') : 'btn-ghost'}" style="flex:1;" ${locked ? 'disabled' : ''} onclick="buyoutPlayer('${item.team.id}','${p.id}',${buyout})" title="${escHtml(neg.reason || '')}">
+          ${pendingNeg ? `⏳ Đang đàm phán (${pendingNeg.daysLeft}d)` : !winOpen ? `🔒 Mở ${tw.nextLabel}` : capFull ? 'Đội hình đầy (10/10)' : !neg.allowed ? `${neg.shortTag} • Hỏi Mua` : `📨 Đàm Phán (${fmtMoney(buyout)})`}
         </button>
       </div>
     </div>`;
   }).join('') : `<div class="panel text-muted text-center" style="grid-column:1/-1;">Không tìm thấy tuyển thủ phù hợp.</div>`;
 }
 
-function signFreeAgent(idx, fee) {
-  const tw = getTransferWindowInfo();
-  if (!tw.open) return toast(`🔒 Chuyển nhượng mở Tháng 4 (sau First Stand), Tháng 8 (sau MSI) và Tháng 12 (sau CKTG)! Đợt tới: ${tw.nextLabel}.`, '#E84057');
+// ============================================================
+// PES-STYLE 2-DAY COMPETITIVE TRANSFER NEGOTIATIONS (PLAYERS & COACHES)
+// ============================================================
+let pesNegotiationDraft = null;
+
+function hashStringDeterministic(str) {
+  let h = 2166136261;
+  const s = String(str || '');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0);
+}
+
+function calcPlayerStyleFitForTeam(team, player) {
+  if (!team || !player || !Array.isArray(team.roster)) return { score: 0, label: 'Trung lập', isGood: false };
+  const starters = team.roster.slice(0, 5);
+  const replacedIdx = starters.findIndex(x => x && x.role === player.role);
+  const simFive = starters.map((x, idx) => (idx === replacedIdx ? player : x)).filter(Boolean);
+  if (replacedIdx === -1 && simFive.length < 5) simFive.push(player);
+  let curGreedy = 0, curWeak = 0, newGreedy = 0, newWeak = 0;
+  starters.forEach(x => {
+    const ps = getPlaystyleObj(x.role, x.primaryStyle);
+    if (ps?.res === 'greedy') curGreedy++;
+    if (ps?.res === 'weakside') curWeak++;
+  });
+  simFive.forEach(x => {
+    const ps = getPlaystyleObj(x.role, x.primaryStyle);
+    if (ps?.res === 'greedy') newGreedy++;
+    if (ps?.res === 'weakside') newWeak++;
+  });
+  const curPerf = curGreedy >= 1 && curGreedy <= 2 && curWeak >= 1;
+  const newPerf = newGreedy >= 1 && newGreedy <= 2 && newWeak >= 1;
+  const curStarved = curGreedy >= 4;
+  const newStarved = newGreedy >= 4;
+  if (newPerf && !curPerf) return { score: 11, label: '✨ Hoàn thiện cấu trúc đội hình', isGood: true };
+  if (curStarved && !newStarved) return { score: 9, label: '⚖️ Giải cứu Đói Tài Nguyên', isGood: true };
+  if (newStarved) return { score: -9, label: '⚠️ Dễ gây Đói Tài Nguyên', isGood: false };
+  if (newPerf) return { score: 6, label: '✅ Rất hợp lối chơi đội', isGood: true };
+  const ps = getPlaystyleObj(player.role, player.primaryStyle);
+  if (ps?.res === 'balanced') return { score: 3, label: '👍 Lối chơi dễ hòa nhập', isGood: true };
+  return { score: 0, label: 'Bình thường', isGood: false };
+}
+
+function calcCoachFitForTeam(team, coach) {
+  if (!team || !coach) return { score: 0, label: 'Trung lập', isGood: false };
+  const starters = (team.roster || []).slice(0, 5);
+  const avgAge = starters.length ? starters.reduce((s, p) => s + (p.age || 22), 0) / starters.length : 22;
+  let greedy = 0, weak = 0;
+  starters.forEach(p => {
+    const ps = getPlaystyleObj(p.role, p.primaryStyle);
+    if (ps?.res === 'greedy') greedy++;
+    if (ps?.res === 'weakside') weak++;
+  });
+  const philType = coach.philType || classifyCoachPhilType(coach.phil, coach.role);
+  let score = 0;
+  let label = 'Khá phù hợp';
+  if (philType === 'rookie_dev' && avgAge <= 22.5) { score += 9; label = '🌱 Cực hợp dàn trẻ'; }
+  else if ((philType === 'hyper_aggro' || philType === 'teamfight_brawl') && greedy >= 2) { score += 8; label = '⚔️ Hợp lối đánh giao tranh'; }
+  else if ((philType === 'macro_control' || philType === 'draft_genius') && weak >= 1) { score += 8; label = '🧭 Hợp lối chơi kiểm soát'; }
+  else if (philType === 'clutch_mentality') { score += 6; label = '🔥 Tăng bản lĩnh BO5'; }
+  if (typeof isCoachEraFit === 'function' && isCoachEraFit(coach)) {
+    score += 5;
+    label = `🔥 Hợp Kỷ Nguyên • ${label}`;
+  }
+  return { score, label, isGood: score >= 6 };
+}
+
+function evaluateMarketInterest(entityType, entityObj, fromTeamId = null) {
+  if (!entityObj || !G) {
+    return { heatScore: 10, heatLabel: 'Ít cạnh tranh', heatColor: '#94A3B8', heatIcon: '❄️', reasons: [], rivals: [], isMvpHot: false };
+  }
+  const myTeam = getPlayerTeam();
+  const seedBase = hashStringDeterministic(`${G.season}-${G.week}-${entityType}-${entityObj.id}`);
+  const reasons = [];
+  let heatScore = 0;
+  let isMvpHot = false;
+
+  if (entityType === 'player') {
+    const p = entityObj;
+    const aw = p.awards || {};
+    const ovr = p.ovr || 75;
+    const pot = p.pot || ovr;
+    heatScore += clamp((ovr - 72) * 2.5, 0, 52);
+    if (pot >= 88 && (p.age || 22) <= 22) {
+      heatScore += 12;
+      reasons.push(`🚀 Thần đồng POT ${pot}`);
+    }
+    const intlMvp = aw.intlMvp || 0;
+    const splitMvp = aw.splitMvp || 0;
+    const finalsMvp = aw.finalsMvp || 0;
+    const allProIntl = aw.allProIntl || 0;
+    const allProReg = aw.allProRegional || 0;
+    const worldsTitles = aw.worldsTitles || 0;
+    const recentIntlMvp = (G.intlMvps || []).some(x => x.playerId === p.id && x.season >= G.season - 1);
+    const recentSplitMvp = (G.splitMvps || []).some(x => x.playerId === p.id && x.season >= G.season - 1);
+
+    if (intlMvp > 0 || recentIntlMvp) {
+      heatScore += Math.min(42, 26 + Math.max(0, intlMvp - 1) * 10);
+      reasons.push(`👑 MVP Quốc Tế${intlMvp > 1 ? ` ×${intlMvp}` : ''}`);
+      isMvpHot = true;
+    }
+    if (splitMvp > 0 || recentSplitMvp) {
+      heatScore += Math.min(28, 14 + Math.max(0, splitMvp - 1) * 7);
+      reasons.push(`🏅 MVP Khu Vực${splitMvp > 1 ? ` ×${splitMvp}` : ''}`);
+      isMvpHot = true;
+    }
+    if (finalsMvp > 0) {
+      heatScore += 12;
+      reasons.push(`🏆 Finals MVP`);
+      isMvpHot = true;
+    }
+    if (allProIntl > 0) {
+      heatScore += Math.min(18, allProIntl * 10);
+      reasons.push(`🌟 ĐH Tiêu Biểu QT`);
+    } else if (allProReg > 0) {
+      heatScore += Math.min(12, allProReg * 7);
+      reasons.push(`⭐ ĐH Tiêu Biểu KV`);
+    }
+    if (worldsTitles > 0) {
+      heatScore += Math.min(20, worldsTitles * 14);
+      reasons.push(`🏆 VĐ CKTG`);
+    }
+    if (p.age <= 24 && ovr >= 84) reasons.push(`⚡ Đỉnh cao phong độ (${p.age}t)`);
+    if (fromTeamId && (p.contractEndSeason || G.season) <= G.season) {
+      heatScore += 10;
+      reasons.push(`🔥 Sắp hết hợp đồng`);
+    }
+  } else {
+    const c = entityObj;
+    const ovr = c.ovr || 75;
+    heatScore += clamp((ovr - 72) * 2.4, 0, 50);
+    if (c.tier === 'SS') { heatScore += 22; reasons.push('👑 HLV Hạng SS'); isMvpHot = true; }
+    else if (c.tier === 'S') { heatScore += 12; reasons.push('⭐ HLV Hạng S'); }
+    if ((c.titles || 0) > 0) {
+      heatScore += Math.min(22, (c.titles || 0) * 5);
+      reasons.push(`🏆 ${c.titles} danh hiệu`);
+      if (c.titles >= 2) isMvpHot = true;
+    }
+    if (typeof isCoachEraFit === 'function' && isCoachEraFit(c)) {
+      heatScore += 12;
+      reasons.push('🔥 Hợp Kỷ Nguyên hiện tại');
+    }
+  }
+
+  heatScore = clamp(Math.round(heatScore), 5, 100);
+
+  // Scan real AI clubs that genuinely want & can legally sign this target (respecting 2-import cap!)
+  const baseFee = entityType === 'player'
+    ? (fromTeamId ? calcBuyoutFeeDetails(entityObj, false).totalFee : calcFreeAgentFee(entityObj))
+    : getCoachBuyoutFee(entityObj, !!fromTeamId, !!fromTeamId && (entityObj.contractEndSeason || G.season) <= G.season, Math.max(0, (entityObj.contractEndSeason || G.season) - G.season));
+
+  const candidateRivals = [];
+  (G.teams || []).forEach(aiTeam => {
+    if (!aiTeam || aiTeam.id === myTeam?.id || aiTeam.id === fromTeamId) return;
+    if ((aiTeam.budget || 0) < baseFee * 0.72) return;
+    const teamHash = hashStringDeterministic(`${seedBase}-${aiTeam.id}`);
+    const jitter = (teamHash % 15) - 7;
+
+    if (entityType === 'player') {
+      const p = entityObj;
+      if ((aiTeam.roster || []).length >= 10) return;
+      const curStarter = (aiTeam.roster || []).slice(0, 5).find(x => x.role === p.role) || null;
+      // Strict AI 2-import rule!
+      if (typeof canAiTeamAcquireImport === 'function' && !canAiTeamAcquireImport(aiTeam, p, curStarter)) return;
+      const ovrDiff = (p.ovr || 75) - (curStarter ? curStarter.ovr : 74);
+      const teamOvr = calcTeamOvr(aiTeam);
+      const fit = calcPlayerStyleFitForTeam(aiTeam, p);
+      // Must be a sensible upgrade or high-POT prospect within team tier
+      if (ovrDiff < -2 && !((p.pot || 0) >= 88 && (p.age || 25) <= 21)) return;
+      if ((p.ovr || 75) < teamOvr - 6 && !isMvpHot) return;
+
+      let desire = 22 + ovrDiff * 6 + fit.score * 1.4 + (p.originRegion === aiTeam.region ? 8 : 0) + (isMvpHot ? 14 : 0) + jitter;
+      if (desire >= 34) {
+        const bidMult = Number((1.02 + clamp((desire - 30) / 140, 0, 0.24) + (isMvpHot ? 0.05 : 0)).toFixed(2));
+        const reason = isMvpHot
+          ? `Săn ngôi sao MVP • ${fit.isGood ? fit.label.replace(/^[^\s]+\s/, '') : `nâng cấp ${p.role}`}`
+          : fit.isGood
+            ? `${fit.label.replace(/^[^\s]+\s/, '')} (OVR ${curStarter ? curStarter.ovr : '?'}→${p.ovr})`
+            : `Cần nâng cấp ${p.role} (${curStarter ? curStarter.ovr : '?'}→${p.ovr})`;
+        candidateRivals.push({
+          teamId: aiTeam.id,
+          teamShort: aiTeam.short,
+          teamName: aiTeam.name,
+          region: aiTeam.region,
+          avgOvr: teamOvr,
+          desire,
+          bidMult,
+          reason
+        });
+      }
+    } else {
+      const c = entityObj;
+      const curCoach = aiTeam.coaches?.[c.role] || null;
+      const ovrDiff = (c.ovr || 75) - (curCoach ? curCoach.ovr : 70);
+      if (curCoach && ovrDiff < 1) return;
+      const fit = calcCoachFitForTeam(aiTeam, c);
+      let desire = 20 + ovrDiff * 5.5 + (!curCoach ? 16 : 0) + fit.score * 1.5 + (isMvpHot ? 12 : 0) + jitter;
+      if (desire >= 34) {
+        const bidMult = Number((1.02 + clamp((desire - 30) / 150, 0, 0.22) + (c.tier === 'SS' ? 0.06 : 0)).toFixed(2));
+        const reason = !curCoach
+          ? `Trống ghế ${getCoachRoleShort(c.role)}`
+          : fit.isGood
+            ? `${fit.label.replace(/^[^\s]+\s/, '')} (+${ovrDiff} OVR)`
+            : `Muốn nâng cấp ${getCoachRoleShort(c.role)} (+${ovrDiff} OVR)`;
+        candidateRivals.push({
+          teamId: aiTeam.id,
+          teamShort: aiTeam.short,
+          teamName: aiTeam.name,
+          region: aiTeam.region,
+          avgOvr: calcTeamOvr(aiTeam),
+          desire,
+          bidMult,
+          reason
+        });
+      }
+    }
+  });
+
+  candidateRivals.sort((a, b) => b.desire - a.desire);
+  let maxRivals = 0;
+  if (heatScore >= 78 || isMvpHot) maxRivals = 4;
+  else if (heatScore >= 58) maxRivals = 3;
+  else if (heatScore >= 38) maxRivals = 2;
+  else if (heatScore >= 20) maxRivals = 1;
+  // Slight deterministic variance so not every mid-tier player has rivals
+  if (maxRivals === 1 && (seedBase % 100) < 35) maxRivals = 0;
+  const rivals = candidateRivals.slice(0, maxRivals);
+
+  // Boost final heatScore if multiple real AI clubs are actively hunting
+  const finalHeat = clamp(Math.round(heatScore + rivals.length * 6), 5, 100);
+  let heatLabel = 'Ít cạnh tranh';
+  let heatColor = '#94A3B8';
+  let heatIcon = '❄️';
+  if (finalHeat >= 80 || rivals.length >= 3) {
+    heatLabel = 'Cực Hot • Tranh Giành Gắt';
+    heatColor = '#EF4444';
+    heatIcon = '🔥🔥';
+  } else if (finalHeat >= 58 || rivals.length === 2) {
+    heatLabel = 'Đang Được Săn Đón';
+    heatColor = '#F59E0B';
+    heatIcon = '🔥';
+  } else if (finalHeat >= 35 || rivals.length === 1) {
+    heatLabel = 'Có Quan Tâm';
+    heatColor = '#38BDF8';
+    heatIcon = '👀';
+  }
+  return { heatScore: finalHeat, heatLabel, heatColor, heatIcon, reasons: reasons.slice(0, 4), rivals, isMvpHot };
+}
+
+function getCommittedNegotiationBudget() {
+  return (G?.pendingNegotiations || []).reduce((sum, n) => sum + (n.offerFee || 0), 0);
+}
+
+function findPendingNegotiation(entityType, targetId) {
+  return (G?.pendingNegotiations || []).find(n => n.entityType === entityType && n.targetId === targetId) || null;
+}
+
+function cancelPendingNegotiation(negId) {
+  if (!G || !Array.isArray(G.pendingNegotiations)) return;
+  const idx = G.pendingNegotiations.findIndex(n => n.id === negId);
+  if (idx === -1) return;
+  const removed = G.pendingNegotiations.splice(idx, 1)[0];
+  saveGame();
+  updateTopBar();
+  switchTab(currentTab);
+  toast(`✕ Đã rút lại đề nghị chiêu mộ ${removed.targetName}.`, '#94A3B8');
+}
+
+function calcPesNegotiationChance(draft) {
+  if (!draft) return { chance: 50, factors: [], strongestRivalFee: 0 };
+  const myTeam = getPlayerTeam();
+  const baseFee = Math.max(10000, draft.baseFee || 100000);
+  const baseSalary = Math.max(15000, draft.baseSalary || 60000);
+  const offerFee = Math.max(0, draft.offerFee || 0);
+  const offerSalary = Math.max(10000, draft.offerSalary || baseSalary);
+  const rivals = draft.market?.rivals || [];
+  const strongestMult = rivals.length ? Math.max(...rivals.map(r => r.bidMult || 1.05)) : 1.0;
+  const strongestRivalFee = Math.round(baseFee * strongestMult);
+  const factors = [];
+
+  let chance = draft.source === 'free' ? 66 : (draft.isExpiring ? 62 : 55);
+
+  // 1. Transfer / signing fee vs market & rival expectation
+  const effectiveTargetFee = rivals.length ? Math.max(baseFee, strongestRivalFee) : baseFee;
+  const feeRatio = offerFee / Math.max(1, effectiveTargetFee);
+  let feeDelta = 0;
+  if (feeRatio >= 1.25) feeDelta = 26;
+  else if (feeRatio >= 1.12) feeDelta = 18;
+  else if (feeRatio >= 1.02) feeDelta = 10;
+  else if (feeRatio >= 0.96) feeDelta = 3;
+  else if (feeRatio >= 0.88) feeDelta = -10;
+  else if (feeRatio >= 0.78) feeDelta = -22;
+  else feeDelta = -35;
+  chance += feeDelta;
+  factors.push({
+    label: rivals.length ? `Phí đề nghị vs CLB cạnh tranh (${fmtMoney(strongestRivalFee)})` : `Phí đề nghị vs định giá (${fmtMoney(baseFee)})`,
+    delta: feeDelta
+  });
+
+  // 2. Salary offer ratio
+  const salRatio = offerSalary / Math.max(1, baseSalary);
+  let salDelta = 0;
+  if (salRatio >= 1.3) salDelta = 16;
+  else if (salRatio >= 1.15) salDelta = 10;
+  else if (salRatio >= 1.05) salDelta = 5;
+  else if (salRatio >= 0.95) salDelta = 0;
+  else if (salRatio >= 0.85) salDelta = -9;
+  else salDelta = -18;
+  chance += salDelta;
+  factors.push({ label: `Mức lương ${fmtMoney(offerSalary)}/mùa (kỳ vọng ${fmtMoney(baseSalary)})`, delta: salDelta });
+
+  // 3. Competing AI clubs pressure
+  if (rivals.length > 0) {
+    const rivalPen = -(rivals.length * 6 + (draft.market?.isMvpHot ? 5 : 0));
+    chance += rivalPen;
+    factors.push({ label: `Cạnh tranh từ ${rivals.length} CLB đối thủ${draft.market?.isMvpHot ? ' (Độ Hot MVP)' : ''}`, delta: rivalPen });
+  } else {
+    chance += 6;
+    factors.push({ label: 'Không có CLB cạnh tranh trực tiếp', delta: 6 });
+  }
+
+  // 4. Club prestige & OVR fit
+  const myOvr = calcTeamOvr(myTeam);
+  const ovrGap = myOvr - (draft.targetOvr || 80);
+  const clubDelta = clamp(Math.round(ovrGap * 1.1), -12, 10);
+  if (clubDelta !== 0) {
+    chance += clubDelta;
+    factors.push({ label: `Danh tiếng & sức mạnh ${myTeam.short} (OVR TB ${myOvr})`, delta: clubDelta });
+  }
+
+  // 5. Playstyle / philosophy fit with your club
+  const fitScore = draft.myFit?.score || 0;
+  if (fitScore !== 0) {
+    const fitDelta = clamp(Math.round(fitScore * 0.8), -8, 10);
+    chance += fitDelta;
+    factors.push({ label: `Độ hợp lối chơi: ${draft.myFit.label}`, delta: fitDelta });
+  }
+
+  // 6. Contract length & Role promise
+  const yrs = draft.contractYears || 2;
+  let termDelta = 0;
+  if (draft.targetAge >= 26 && yrs >= 3) termDelta = -5;
+  else if (yrs === 4) termDelta = -4;
+  else if (yrs === 2) termDelta = 2;
+  if (termDelta !== 0) {
+    chance += termDelta;
+    factors.push({ label: `Thời hạn hợp đồng ${yrs} mùa`, delta: termDelta });
+  }
+
+  if (draft.entityType === 'player') {
+    const roleDelta = draft.rolePromise === 'starter' ? 7 : -9;
+    chance += roleDelta;
+    factors.push({ label: draft.rolePromise === 'starter' ? 'Cam kết suất Đánh chính' : 'Vai trò Xoay tua / Dự bị', delta: roleDelta });
+  }
+
+  return {
+    chance: clamp(Math.round(chance), 5, 96),
+    factors,
+    strongestRivalFee
+  };
+}
+
+function renderPesNegotiationModalContent() {
+  const d = pesNegotiationDraft;
+  if (!d) return '';
+  const myTeam = getPlayerTeam();
+  const committed = getCommittedNegotiationBudget();
+  const availBudget = Math.max(0, myTeam.budget - committed);
+  const calc = calcPesNegotiationChance(d);
+  const ch = calc.chance;
+  const chCol = ch >= 75 ? '#22C55E' : ch >= 50 ? '#F59E0B' : '#EF4444';
+  const chLabel = ch >= 80 ? 'Rất Khả Quan' : ch >= 62 ? 'Có Lợi Thế' : ch >= 45 ? 'Cân Bằng 50/50' : 'Rủi Ro Cao';
+  const feeMin = Math.max(10000, Math.round(d.baseFee * 0.7));
+  const feeMax = Math.max(feeMin + 50000, Math.round(d.baseFee * 1.65));
+  const salMin = Math.max(15000, Math.round(d.baseSalary * 0.75));
+  const salMax = Math.max(salMin + 20000, Math.round(d.baseSalary * 1.6));
+  const canAfford = d.offerFee <= availBudget;
+  const rivals = d.market?.rivals || [];
+
+  return `
+    <div class="flex items-center justify-between gap-2 mb-3">
+      <div class="flex items-center gap-2">
+        ${renderAsset(d.entityType === 'coach' ? 'coaches' : 'players', d.targetId, d.targetName, d.market.heatColor, 'asset-md')}
+        <div>
+          <div class="flex flex-wrap items-center gap-1">
+            <span class="badge tier-S">${d.entityType === 'coach' ? getCoachRoleShort(d.targetRole) : d.targetRole}</span>
+            <b style="font-size:16px;">${escHtml(d.targetName)}</b>
+            <span class="font-num text-gold" style="font-size:15px;">OVR ${d.targetOvr}</span>
+            <span class="badge" style="background:${d.market.heatColor}22;border-color:${d.market.heatColor};color:${d.market.heatColor};">${d.market.heatIcon} ${d.market.heatLabel}</span>
+          </div>
+          <div class="text-muted" style="font-size:11.5px;">
+            ${d.source === 'free' ? '🌐 Tự Do' : `🏟️ Từ ${escHtml(d.fromTeamShort || 'CLB khác')}${d.isExpiring ? ' (🔥 Sắp hết HĐ)' : ''}`} • ${d.targetAge}t • Kết quả đàm phán sau <b class="text-cyan">2 ngày</b> (Kiểu PES)
+          </div>
+        </div>
+      </div>
+      <button class="btn btn-sm btn-ghost" onclick="closeModal()">✖ Đóng</button>
+    </div>
+
+    ${d.market.reasons.length || rivals.length ? `
+    <div class="panel mb-3" style="padding:10px 12px;border-color:${d.market.heatColor}66;background:linear-gradient(135deg,${d.market.heatColor}14,rgba(10,20,40,0.92));">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+        <b style="font-size:12px;color:${d.market.heatColor};">🔥 Tình Hình Thị Trường & CLB Đang Cạnh Tranh (${rivals.length})</b>
+        <span class="font-num" style="font-size:11px;color:${d.market.heatColor};">Độ Hot: <b>${d.market.heatScore}/100</b></span>
+      </div>
+      ${d.market.reasons.length ? `<div class="flex flex-wrap gap-1 mb-2">${d.market.reasons.map(r => `<span class="badge tier-A" style="font-size:10px;">${escHtml(r)}</span>`).join('')}</div>` : ''}
+      ${rivals.length ? `
+        <div class="grid grid-2" style="gap:6px;">
+          ${rivals.map(r => {
+            const estBid = Math.round(d.baseFee * r.bidMult);
+            return `<div style="background:rgba(15,23,42,0.75);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:6px 8px;font-size:11px;">
+              <div class="flex items-center justify-between">
+                <b>🏟️ ${escHtml(r.teamShort)} <span class="text-muted">(${r.region} • TB ${r.avgOvr})</span></b>
+                <span class="font-num text-gold">~${fmtMoney(estBid)}</span>
+              </div>
+              <div class="text-muted" style="font-size:10px;margin-top:2px;">${escHtml(r.reason)}</div>
+            </div>`;
+          }).join('')}
+        </div>` : `<div class="text-muted" style="font-size:11px;">Chưa có CLB đối thủ nào trả giá trực tiếp tuần này — bạn đang nắm lợi thế lớn nếu đưa mức giá hợp lý!</div>`}
+    </div>` : ''}
+
+    <div class="grid grid-2 mb-3" style="gap:10px;">
+      <div class="panel flex-col gap-2" style="padding:12px;">
+        <div class="text-cyan" style="font-weight:700;font-size:12px;">💼 ĐỀ NGHỊ HỢP ĐỒNG CỦA ${escHtml(myTeam.short)}</div>
+        <div>
+          <div class="flex items-center justify-between" style="font-size:11.5px;">
+            <span>${d.source === 'free' ? '💰 Phí lót tay ký HĐ' : '💰 Phí chuyển nhượng / Mua đứt'}</span>
+            <b class="font-num text-gold" style="font-size:14px;">${fmtMoney(d.offerFee)}</b>
+          </div>
+          <input type="range" min="${feeMin}" max="${feeMax}" step="5000" value="${clamp(d.offerFee, feeMin, feeMax)}" oninput="updatePesNegotiationDraft('offerFee', Number(this.value))" style="width:100%;accent-color:#C8AA6E;margin:4px 0;">
+          <div class="flex flex-wrap gap-1">
+            <button class="btn btn-sm btn-ghost" onclick="updatePesNegotiationDraft('offerFee', ${Math.round(d.baseFee * 0.9)})">90%</button>
+            <button class="btn btn-sm btn-ghost" onclick="updatePesNegotiationDraft('offerFee', ${d.baseFee})">Định giá</button>
+            <button class="btn btn-sm btn-ghost" onclick="updatePesNegotiationDraft('offerFee', ${Math.round(d.baseFee * 1.15)})">+15%</button>
+            <button class="btn btn-sm btn-ghost" onclick="updatePesNegotiationDraft('offerFee', ${Math.round(d.baseFee * 1.3)})">+30% (Áp đảo)</button>
+          </div>
+        </div>
+
+        <div style="margin-top:4px;">
+          <div class="flex items-center justify-between" style="font-size:11.5px;">
+            <span>💵 Mức lương đề xuất / mùa</span>
+            <b class="font-num text-cyan" style="font-size:14px;">${fmtMoney(d.offerSalary)}</b>
+          </div>
+          <input type="range" min="${salMin}" max="${salMax}" step="5000" value="${clamp(d.offerSalary, salMin, salMax)}" oninput="updatePesNegotiationDraft('offerSalary', Number(this.value))" style="width:100%;accent-color:#0AC8B9;margin:4px 0;">
+          <div class="flex flex-wrap gap-1">
+            <button class="btn btn-sm btn-ghost" onclick="updatePesNegotiationDraft('offerSalary', ${d.baseSalary})">Chuẩn (${fmtMoney(d.baseSalary)})</button>
+            <button class="btn btn-sm btn-ghost" onclick="updatePesNegotiationDraft('offerSalary', ${Math.round(d.baseSalary * 1.15)})">+15%</button>
+            <button class="btn btn-sm btn-ghost" onclick="updatePesNegotiationDraft('offerSalary', ${Math.round(d.baseSalary * 1.3)})">+30%</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 mt-1">
+          <div>
+            <div class="text-muted" style="font-size:10.5px;margin-bottom:3px;">📅 Thời hạn hợp đồng</div>
+            <div class="flex gap-1">
+              ${[1, 2, 3, 4].map(y => `<button class="btn btn-sm ${d.contractYears === y ? 'btn-cyan' : 'btn-ghost'}" onclick="updatePesNegotiationDraft('contractYears', ${y})">${y} mùa</button>`).join('')}
+            </div>
+          </div>
+          ${d.entityType === 'player' ? `
+          <div>
+            <div class="text-muted" style="font-size:10.5px;margin-bottom:3px;">⭐ Cam kết vai trò</div>
+            <div class="flex gap-1">
+              <button class="btn btn-sm ${d.rolePromise === 'starter' ? 'btn-gold' : 'btn-ghost'}" onclick="updatePesNegotiationDraft('rolePromise','starter')">Đánh chính</button>
+              <button class="btn btn-sm ${d.rolePromise === 'rotation' ? 'btn-cyan' : 'btn-ghost'}" onclick="updatePesNegotiationDraft('rolePromise','rotation')">Xoay tua</button>
+            </div>
+          </div>` : ''}
+        </div>
+      </div>
+
+      <div class="panel flex-col justify-between gap-2" style="padding:12px;">
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-gold" style="font-weight:700;font-size:12px;">📊 TỶ LỆ THÀNH CÔNG DỰ KIẾN</span>
+            <span class="badge" style="background:${chCol}22;border-color:${chCol};color:${chCol};">${chLabel}</span>
+          </div>
+          <div class="flex items-baseline gap-2 mb-1">
+            <span class="font-num" style="font-size:32px;font-weight:800;color:${chCol};line-height:1;">${ch}%</span>
+            <span class="text-muted" style="font-size:11px;">Phản hồi sau <b>2 ngày</b> trên lịch</span>
+          </div>
+          <div style="height:8px;background:rgba(15,23,42,0.85);border-radius:5px;overflow:hidden;margin-bottom:8px;">
+            <div style="width:${ch}%;height:100%;background:${chCol};border-radius:5px;transition:width 0.15s;"></div>
+          </div>
+          <div class="flex flex-col gap-1" style="font-size:11px;">
+            ${calc.factors.map(f => `
+              <div class="flex items-center justify-between gap-2" style="border-bottom:1px solid rgba(255,255,255,0.06);padding:2px 0;">
+                <span class="text-muted">${escHtml(f.label)}</span>
+                <b class="font-num" style="color:${f.delta > 0 ? '#4ADE80' : f.delta < 0 ? '#F87171' : '#94A3B8'};">${f.delta > 0 ? '+' : ''}${f.delta}%</b>
+              </div>`).join('')}
+          </div>
+        </div>
+        <div style="font-size:11px;border-top:1px solid rgba(255,255,255,0.08);padding-top:6px;">
+          <div>Quỹ khả dụng: <b class="${canAfford ? 'text-gold' : 'text-red'}">${fmtMoney(availBudget)}</b>${committed > 0 ? ` <span class="text-muted">(đang giữ ${fmtMoney(committed)} cho đàm phán khác)</span>` : ''}</div>
+          <div class="text-muted" style="font-size:10.5px;margin-top:2px;">💡 Tiền chỉ bị trừ khi đối tác <b>gật đầu ký hợp đồng</b> sau 2 ngày. Nếu thua đối thủ, CLB đối thủ có thể chiêu mộ mất mục tiêu này!</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-end gap-2">
+      <button class="btn btn-ghost" onclick="closeModal()">Hủy</button>
+      <button class="btn btn-cyan" ${!canAfford ? 'disabled' : ''} onclick="submitPesNegotiation()">
+        ${canAfford ? `📨 Gửi Đề Nghị (${fmtMoney(d.offerFee)} • Chờ 2 Ngày)` : `Thiếu Ngân Sách (Cần ${fmtMoney(d.offerFee)})`}
+      </button>
+    </div>`;
+}
+
+function updatePesNegotiationDraft(field, value) {
+  if (!pesNegotiationDraft) return;
+  pesNegotiationDraft[field] = value;
+  const wrap = $('pesNegotiationModalWrap');
+  if (wrap) wrap.innerHTML = renderPesNegotiationModalContent();
+}
+
+function openPesNegotiationModal(entityType, source, targetId, fromTeamId = '') {
   const team = getPlayerTeam();
-  if (team.roster.length >= 10) return toast('Đội đã đạt giới hạn 10 người!', '#E84057');
-  if (team.budget < fee) return toast('Không đủ ngân sách!', '#E84057');
+  const tw = getTransferWindowInfo();
+  const existing = findPendingNegotiation(entityType, targetId);
+  if (existing) {
+    return toast(`⏳ Bạn đang đàm phán với ${existing.targetName} (còn ${existing.daysLeft} ngày có kết quả)!`, '#0AC8B9');
+  }
+
+  let targetObj = null;
+  let fromTeam = null;
+  let baseFee = 0;
+  let baseSalary = 60000;
+  let isExpiring = false;
+  let isSub = false;
+  let myFit = { score: 0, label: 'Trung lập', isGood: false };
+
+  if (entityType === 'player') {
+    if (!tw.open) return toast(`🔒 Chuyển nhượng mở Tháng 4 (sau First Stand), Tháng 8 (sau MSI) và Tháng 12 (sau CKTG)! Đợt tới: ${tw.nextLabel}.`, '#E84057');
+    const pendingPlayers = (G.pendingNegotiations || []).filter(n => n.entityType === 'player').length;
+    if (team.roster.length + pendingPlayers >= 10) {
+      return toast(`Đội hình (${team.roster.length}/10) + đàm phán chờ (${pendingPlayers}) đã chạm giới hạn 10 người!`, '#E84057');
+    }
+    if (source === 'free') {
+      targetObj = (G.freeAgents || []).find(p => p.id === targetId);
+      if (!targetObj) return toast('Không tìm thấy tuyển thủ Tự Do này!', '#E84057');
+      baseFee = calcFreeAgentFee(targetObj);
+      baseSalary = targetObj.salary || Math.round((targetObj.ovr || 78) * 1800);
+    } else {
+      fromTeam = getTeam(fromTeamId);
+      if (!fromTeam) return toast('Không tìm thấy CLB chủ quản!', '#E84057');
+      const pIdx = (fromTeam.roster || []).findIndex(p => p.id === targetId);
+      if (pIdx === -1) return toast('Tuyển thủ không còn ở CLB này!', '#E84057');
+      targetObj = fromTeam.roster[pIdx];
+      isSub = pIdx >= 5;
+      const negCheck = evaluateBuyoutNegotiation(fromTeam, targetObj, isSub, team);
+      if (!negCheck.allowed) {
+        return toast(`🚫 ${negCheck.reason}`, negCheck.blocker === 'club' ? '#F59E0B' : '#E84057');
+      }
+      const fd = calcBuyoutFeeDetails(targetObj, isSub);
+      baseFee = fd.totalFee;
+      isExpiring = fd.isExp;
+      baseSalary = targetObj.salary || Math.round((targetObj.ovr || 78) * 1800);
+    }
+    myFit = calcPlayerStyleFitForTeam(team, targetObj);
+  } else {
+    const all = getAllWorldCoachesList();
+    const entry = all.find(x => x.coach.id === targetId);
+    if (!entry) return toast('Không tìm thấy HLV!', '#E84057');
+    if (entry.isOwnTeam) return toast('HLV này đang làm việc cho đội bạn!', '#F59E0B');
+    targetObj = entry.coach;
+    fromTeam = entry.sourceType === 'team' ? entry.team : null;
+    source = entry.sourceType;
+    const slotEmpty = !team.coaches?.[targetObj.role];
+    if (!tw.open && !(entry.sourceType === 'free' && slotEmpty)) {
+      return toast(`🔒 Kỳ chuyển nhượng đang đóng! Đợt mở kế tiếp: ${tw.nextLabel}.`, '#E84057');
+    }
+    isExpiring = entry.sourceType === 'team' && entry.endSeason <= G.season;
+    baseFee = getCoachBuyoutFee(targetObj, entry.sourceType === 'team', isExpiring, entry.remAfterThis);
+    baseSalary = targetObj.salary || 70000;
+    myFit = calcCoachFitForTeam(team, targetObj);
+  }
+
+  const market = evaluateMarketInterest(entityType, targetObj, fromTeam ? fromTeam.id : null);
+  const defaultMult = market.rivals.length ? Math.min(1.18, Math.max(1.04, market.rivals[0].bidMult)) : 1.0;
+
+  pesNegotiationDraft = {
+    entityType,
+    source,
+    targetId: targetObj.id,
+    targetName: targetObj.name,
+    targetRole: targetObj.role,
+    targetOvr: targetObj.ovr,
+    targetAge: targetObj.age || 22,
+    fromTeamId: fromTeam ? fromTeam.id : '',
+    fromTeamShort: fromTeam ? fromTeam.short : '',
+    isSub,
+    isExpiring,
+    baseFee: Math.max(10000, Math.round(baseFee)),
+    baseSalary: Math.max(15000, Math.round(baseSalary)),
+    offerFee: Math.round((Math.max(10000, baseFee) * defaultMult) / 5000) * 5000,
+    offerSalary: Math.round((Math.max(15000, baseSalary) * (market.rivals.length ? 1.05 : 1.0)) / 5000) * 5000,
+    contractYears: 2,
+    rolePromise: 'starter',
+    market,
+    myFit
+  };
+
+  openModal(`<div id="pesNegotiationModalWrap">${renderPesNegotiationModalContent()}</div>`);
+}
+
+function submitPesNegotiation() {
+  const d = pesNegotiationDraft;
+  if (!d) return;
+  const team = getPlayerTeam();
+  const avail = team.budget - getCommittedNegotiationBudget();
+  if (d.offerFee > avail) return toast(`Không đủ ngân sách khả dụng! Cần ${fmtMoney(d.offerFee)}.`, '#E84057');
+  if (findPendingNegotiation(d.entityType, d.targetId)) {
+    return toast(`Đã có đề nghị đang chờ cho ${d.targetName}!`, '#F59E0B');
+  }
+  const calc = calcPesNegotiationChance(d);
+  G.pendingNegotiations = Array.isArray(G.pendingNegotiations) ? G.pendingNegotiations : [];
+  const absNow = getAbsDay(G.season, G.week, G.day || 1);
+  G.pendingNegotiations.push({
+    id: `neg_${Date.now()}_${Math.floor(Math.random() * 9999)}`,
+    entityType: d.entityType,
+    source: d.source,
+    targetId: d.targetId,
+    targetName: d.targetName,
+    targetRole: d.targetRole,
+    targetOvr: d.targetOvr,
+    fromTeamId: d.fromTeamId || '',
+    fromTeamShort: d.fromTeamShort || '',
+    isSub: !!d.isSub,
+    isExpiring: !!d.isExpiring,
+    baseFee: d.baseFee,
+    offerFee: d.offerFee,
+    offerSalary: d.offerSalary,
+    contractYears: d.contractYears || 2,
+    rolePromise: d.rolePromise || 'starter',
+    winChance: calc.chance,
+    rivals: (d.market?.rivals || []).map(r => ({ ...r })),
+    heatScore: d.market?.heatScore || 20,
+    isMvpHot: !!d.market?.isMvpHot,
+    daysLeft: 2,
+    submittedAbsDay: absNow,
+    resolveAbsDay: absNow + 2
+  });
+  pesNegotiationDraft = null;
+  closeModal();
+  saveGame();
+  updateTopBar();
+  switchTab(currentTab);
+  toast(`📨 Đã gửi đề nghị chiêu mộ ${d.targetName} (${fmtMoney(d.offerFee)} • ${calc.chance}% cơ hội)! Kết quả sẽ có sau 2 ngày.`, '#0AC8B9');
+}
+
+function executeConfirmedFreeAgentSign(playerId, fee, salary = null, contractYears = 2) {
+  const team = getPlayerTeam();
+  if (!team || team.roster.length >= 10) return { ok: false, msg: 'Đội hình đã đạt giới hạn 10 người.' };
+  if (team.budget < fee) return { ok: false, msg: 'Không đủ ngân sách khi chốt hợp đồng.' };
+  const idx = (G.freeAgents || []).findIndex(x => x.id === playerId);
+  if (idx === -1) return { ok: false, msg: 'Tuyển thủ đã ký với đội khác trước đó.' };
   lockAllPendingStatUpgrades(true);
   const p = G.freeAgents.splice(idx, 1)[0];
   const prevShort = p.prevTeamShort || 'Tự Do';
-  p.contractYears = 2;
-  p.contractEndSeason = G.season + (G.week >= 45 ? 2 : 1);
+  p.contractYears = contractYears;
+  p.contractEndSeason = G.season + (G.week >= 45 ? contractYears : Math.max(1, contractYears - 1));
+  if (salary && salary > 0) p.salary = salary;
   delete p.prevTeamShort;
   delete p.faIdleSeasons;
-  team.budget -= fee; team.roster.push(p);
+  team.budget -= fee;
+  team.roster.push(p);
   logTransferEvent({
     kind: p.ovr >= 86 ? 'blockbuster' : 'signing',
     playerName: p.name,
@@ -15786,36 +16938,28 @@ function signFreeAgent(idx, fee) {
     toTeam: team.short,
     region: team.region,
     fee,
-    note: `CLB của bạn ký hợp đồng 2 mùa (đến ${p.contractEndSeason})`
+    note: `Chốt đàm phán thành công (HĐ ${contractYears} mùa đến ${p.contractEndSeason})`
   });
-  saveGame(); updateTopBar(); switchTab('transfers');
-  toast(`Đã ký hợp đồng 2 mùa với ${p.name} (đến cuối ${p.contractEndSeason})!`, '#22C55E');
+  return { ok: true, msg: `Đã chính thức ký hợp đồng ${contractYears} mùa với ${p.name} (${fmtMoney(fee)})!` };
 }
 
-function buyoutPlayer(fromTeamId, pId, fee) {
-  const tw = getTransferWindowInfo();
-  if (!tw.open) return toast(`🔒 Chuyển nhượng mở Tháng 4 (sau First Stand), Tháng 8 (sau MSI) và Tháng 12 (sau CKTG)! Đợt tới: ${tw.nextLabel}.`, '#E84057');
+function executeConfirmedPlayerBuyout(fromTeamId, pId, fee, salary = null, contractYears = 2) {
   const team = getPlayerTeam();
-  if (team.roster.length >= 10) return toast('Đội đã đạt giới hạn 10 người!', '#E84057');
+  if (!team || team.roster.length >= 10) return { ok: false, msg: 'Đội hình đã đạt giới hạn 10 người.' };
+  if (team.budget < fee) return { ok: false, msg: 'Không đủ ngân sách khi chốt hợp đồng.' };
   const fromTeam = getTeam(fromTeamId);
-  if (!fromTeam) return;
-  const pIdx = fromTeam.roster.findIndex(x => x.id === pId);
-  if (pIdx === -1) return;
+  if (!fromTeam) return { ok: false, msg: 'CLB chủ quản không còn tồn tại.' };
+  const pIdx = (fromTeam.roster || []).findIndex(x => x.id === pId);
+  if (pIdx === -1) return { ok: false, msg: 'Tuyển thủ đã rời CLB chủ quản trước đó.' };
   const wasStarter = pIdx < 5;
   const prevTeamAvgOvr = calcTeamOvr(fromTeam);
-  const targetP = fromTeam.roster[pIdx];
-  const neg = evaluateBuyoutNegotiation(fromTeam, targetP, !wasStarter, team);
-  if (!neg.allowed) {
-    return toast(`🚫 ${neg.reason}`, neg.blocker === 'club' ? '#F59E0B' : '#E84057');
-  }
-  const feeInfo = calcBuyoutFeeDetails(targetP, !wasStarter);
-  const finalFee = typeof fee === 'number' && fee > 0 ? fee : feeInfo.totalFee;
-  if (team.budget < finalFee) return toast('Không đủ ngân sách!', '#E84057');
   lockAllPendingStatUpgrades(true);
   const p = fromTeam.roster.splice(pIdx, 1)[0];
-  p.contractYears = 2;
-  p.contractEndSeason = G.season + (G.week >= 45 ? 2 : 1);
-  team.budget -= finalFee; fromTeam.budget += finalFee;
+  p.contractYears = contractYears;
+  p.contractEndSeason = G.season + (G.week >= 45 ? contractYears : Math.max(1, contractYears - 1));
+  if (salary && salary > 0) p.salary = salary;
+  team.budget -= fee;
+  fromTeam.budget += fee;
   team.roster.push(p);
   logTransferEvent({
     kind: p.ovr >= 86 ? 'blockbuster' : 'buyout',
@@ -15825,23 +16969,324 @@ function buyoutPlayer(fromTeamId, pId, fee) {
     fromTeam: fromTeam.short,
     toTeam: team.short,
     region: team.region,
-    fee: finalFee,
-    note: `CLB của bạn mua đứt ${wasStarter ? 'đánh chính ' : ''}từ ${fromTeam.name}${feeInfo.starterPremium > 0 ? ` (gồm +15% phí phá vỡ đánh chính)` : ''}`
+    fee,
+    note: `Thắng đàm phán mua đứt ${wasStarter ? 'đánh chính ' : ''}từ ${fromTeam.name} (HĐ ${contractYears} mùa)`
   });
-  // Khi đội AI mất tuyển thủ đánh chính: ưu tiên đôn dự bị đủ trình, nếu không thì mua thay thế OVR ≈ hoặc hơn OVR TB đội 1 chút
   let repInfo = null;
   if (wasStarter) {
-    repInfo = replaceLostAiStarter(fromTeam, p.role, prevTeamAvgOvr, finalFee);
+    repInfo = replaceLostAiStarter(fromTeam, p.role, prevTeamAvgOvr, fee);
   } else {
     normalizeTeamRosterOrder(fromTeam);
   }
-  saveGame(); updateTopBar(); switchTab('transfers');
   const repMsg = repInfo?.player
     ? (repInfo.type === 'promote'
-      ? ` • ${fromTeam.short} đôn dự bị ${repInfo.player.name} (${repInfo.player.ovr}) lên thay`
-      : ` • ${fromTeam.short} lập tức mua ${repInfo.player.name} (${repInfo.player.ovr}) thay thế`)
+      ? ` • ${fromTeam.short} đôn ${repInfo.player.name} lên thay`
+      : ` • ${fromTeam.short} mua ${repInfo.player.name} thay thế`)
     : '';
-  toast(`Đã chiêu mộ ${p.name} từ ${fromTeam.name} (${fmtMoney(finalFee)})${repMsg}!`, '#C8AA6E');
+  return { ok: true, msg: `Đã chiêu mộ ${p.name} từ ${fromTeam.short} (${fmtMoney(fee)})${repMsg}!` };
+}
+
+function executeConfirmedCoachSign(coachId, fee, salary = null, contractYears = 2) {
+  const team = getPlayerTeam();
+  const all = getAllWorldCoachesList();
+  const entry = all.find(x => x.coach.id === coachId);
+  if (!entry) return { ok: false, msg: 'Không tìm thấy hồ sơ HLV này.' };
+  if (entry.isOwnTeam) return { ok: false, msg: 'HLV này đã thuộc biên chế đội bạn.' };
+  if (team.budget < fee) return { ok: false, msg: 'Không đủ ngân sách khi chốt hợp đồng HLV.' };
+  const c = entry.coach;
+
+  const prevCoach = team.coaches[c.role];
+  if (prevCoach && prevCoach.id !== c.id) {
+    prevCoach.contractYears = 0;
+    prevCoach.contractEndSeason = 0;
+    syncCoachToPool(prevCoach);
+    logCoachTransferEvent({
+      kind: 'release',
+      coachId: prevCoach.id,
+      coachName: prevCoach.name,
+      role: c.role,
+      tier: prevCoach.tier,
+      ovr: prevCoach.ovr || 78,
+      fromTeam: team.short,
+      toTeam: 'Tự Do',
+      region: team.region,
+      note: `Rời ghế ${getCoachRoleShort(c.role)} của ${team.short} nhường chỗ cho ${c.name}`
+    });
+  }
+
+  const seller = entry.sourceType === 'team' ? entry.team : null;
+  if (seller && seller.coaches && seller.coaches[c.role]?.id === c.id) {
+    seller.coaches[c.role] = null;
+    seller.budget += fee;
+  }
+
+  team.budget -= fee;
+  const hired = JSON.parse(JSON.stringify(c));
+  hired.contractYears = contractYears;
+  hired.contractEndSeason = G.season + contractYears;
+  if (salary && salary > 0) hired.salary = salary;
+  initCoachAttributes(hired, { seasonYear: G.season, employed: true });
+  team.coaches[c.role] = hired;
+  syncCoachToPool(hired);
+
+  logCoachTransferEvent({
+    kind: seller ? 'buyout' : 'sign',
+    coachId: hired.id,
+    coachName: hired.name,
+    role: hired.role,
+    tier: hired.tier,
+    ovr: hired.ovr,
+    fromTeam: seller ? seller.short : 'Tự Do',
+    toTeam: team.short,
+    fee,
+    region: team.region,
+    note: seller
+      ? `Thắng đàm phán mua đứt ${getCoachRoleShort(hired.role)} từ ${seller.short} (${fmtMoney(fee)} • HĐ ${contractYears} mùa)`
+      : `Thắng đàm phán bổ nhiệm ${getCoachRoleShort(hired.role)} tự do (HĐ ${contractYears} mùa)`
+  });
+  return { ok: true, msg: `Đã bổ nhiệm ${getCoachRoleShort(hired.role)} ${hired.name} (OVR ${hired.ovr} • ${fmtMoney(fee)})!` };
+}
+
+function resolveSingleNegotiation(neg, atDeadline = false) {
+  const wonRoll = (Math.random() * 100) < (neg.winChance || 50);
+  if (wonRoll) {
+    let execRes;
+    if (neg.entityType === 'coach') {
+      execRes = executeConfirmedCoachSign(neg.targetId, neg.offerFee, neg.offerSalary, neg.contractYears || 2);
+    } else if (neg.source === 'free') {
+      execRes = executeConfirmedFreeAgentSign(neg.targetId, neg.offerFee, neg.offerSalary, neg.contractYears || 2);
+    } else {
+      execRes = executeConfirmedPlayerBuyout(neg.fromTeamId, neg.targetId, neg.offerFee, neg.offerSalary, neg.contractYears || 2);
+    }
+    if (execRes.ok) {
+      return { ...neg, outcome: 'won', summary: execRes.msg, atDeadline };
+    }
+    return { ...neg, outcome: 'cancelled', summary: execRes.msg, atDeadline };
+  }
+
+  // Failed roll: check if a rival AI club snaps up the target!
+  const rivals = neg.rivals || [];
+  if (rivals.length > 0 && Math.random() < (0.48 + Math.min(0.32, rivals.length * 0.1))) {
+    for (const r of rivals) {
+      const aiTeam = getTeam(r.teamId);
+      if (!aiTeam) continue;
+      const aiFee = Math.round((neg.baseFee || neg.offerFee) * (r.bidMult || 1.08));
+      if (aiTeam.budget < aiFee * 0.85) continue;
+      if (neg.entityType === 'player') {
+        if ((aiTeam.roster || []).length >= 10) continue;
+        let targetP = null;
+        let fromTeam = null;
+        let pIdx = -1;
+        if (neg.source === 'free') {
+          pIdx = (G.freeAgents || []).findIndex(x => x.id === neg.targetId);
+          if (pIdx !== -1) targetP = G.freeAgents[pIdx];
+        } else {
+          fromTeam = getTeam(neg.fromTeamId);
+          if (fromTeam) {
+            pIdx = (fromTeam.roster || []).findIndex(x => x.id === neg.targetId);
+            if (pIdx !== -1) targetP = fromTeam.roster[pIdx];
+          }
+        }
+        if (!targetP) break;
+        const aiCurStarter = (aiTeam.roster || []).slice(0, 5).find(x => x.role === targetP.role) || null;
+        if (typeof canAiTeamAcquireImport === 'function' && !canAiTeamAcquireImport(aiTeam, targetP, aiCurStarter)) continue;
+
+        const paid = Math.min(aiTeam.budget, aiFee);
+        if (neg.source === 'free') {
+          G.freeAgents.splice(pIdx, 1);
+        } else if (fromTeam) {
+          fromTeam.roster.splice(pIdx, 1);
+          fromTeam.budget += paid;
+          normalizeTeamRosterOrder(fromTeam);
+        }
+        targetP.contractYears = 2;
+        targetP.contractEndSeason = G.season + 2;
+        aiTeam.budget = Math.max(0, aiTeam.budget - paid);
+        aiTeam.roster.push(targetP);
+        normalizeTeamRosterOrder(aiTeam);
+        logTransferEvent({
+          kind: targetP.ovr >= 86 ? 'blockbuster' : (fromTeam ? 'buyout' : 'signing'),
+          playerName: targetP.name,
+          role: targetP.role,
+          ovr: targetP.ovr,
+          fromTeam: fromTeam ? fromTeam.short : 'Tự Do',
+          toTeam: aiTeam.short,
+          region: aiTeam.region,
+          fee: paid,
+          note: `${aiTeam.short} thắng cuộc đua chuyển nhượng (${fmtMoney(paid)}) trước lời đề nghị của CLB bạn!`
+        });
+        return {
+          ...neg,
+          outcome: 'outbid',
+          winnerTeamShort: aiTeam.short,
+          winnerFee: paid,
+          summary: `CLB ${aiTeam.short} (${aiTeam.region}) đã đưa giá ${fmtMoney(paid)} hấp dẫn hơn và ký thành công ${neg.targetName}!`,
+          atDeadline
+        };
+      } else {
+        const all = getAllWorldCoachesList();
+        const entry = all.find(x => x.coach.id === neg.targetId);
+        if (!entry || entry.team?.id === aiTeam.id) continue;
+        const c = entry.coach;
+        const paid = Math.min(aiTeam.budget, aiFee);
+        const seller = entry.sourceType === 'team' ? entry.team : null;
+        if (seller && seller.coaches && seller.coaches[c.role]?.id === c.id) {
+          seller.coaches[c.role] = null;
+          seller.budget += paid;
+        }
+        aiTeam.budget = Math.max(0, aiTeam.budget - paid);
+        const hired = JSON.parse(JSON.stringify(c));
+        hired.contractYears = 2;
+        hired.contractEndSeason = G.season + 2;
+        initCoachAttributes(hired, { seasonYear: G.season, employed: true });
+        aiTeam.coaches[c.role] = hired;
+        syncCoachToPool(hired);
+        logCoachTransferEvent({
+          kind: seller ? 'buyout' : 'sign',
+          coachId: hired.id,
+          coachName: hired.name,
+          role: hired.role,
+          tier: hired.tier,
+          ovr: hired.ovr,
+          fromTeam: seller ? seller.short : 'Tự Do',
+          toTeam: aiTeam.short,
+          fee: paid,
+          region: aiTeam.region,
+          note: `${aiTeam.short} thắng cuộc đua giành chữ ký ${hired.name} (${fmtMoney(paid)})`
+        });
+        return {
+          ...neg,
+          outcome: 'outbid',
+          winnerTeamShort: aiTeam.short,
+          winnerFee: paid,
+          summary: `CLB ${aiTeam.short} (${aiTeam.region}) đã vượt mặt bạn (${fmtMoney(paid)}) để bổ nhiệm ${neg.targetName}!`,
+          atDeadline
+        };
+      }
+    }
+  }
+
+  return {
+    ...neg,
+    outcome: 'rejected',
+    summary: `${neg.targetName}${neg.fromTeamShort ? ` / ${neg.fromTeamShort}` : ''} từ chối đề nghị (${fmtMoney(neg.offerFee)}, lương ${fmtMoney(neg.offerSalary)}). Bạn có thể tăng giá & gửi đề nghị mới!`,
+    atDeadline
+  };
+}
+
+function tickPendingNegotiationsOneDay() {
+  if (!G || !Array.isArray(G.pendingNegotiations) || !G.pendingNegotiations.length) return [];
+  const stillPending = [];
+  const resolved = [];
+  G.pendingNegotiations.forEach(neg => {
+    neg.daysLeft = Math.max(0, (neg.daysLeft ?? 2) - 1);
+    if (neg.daysLeft <= 0) {
+      resolved.push(resolveSingleNegotiation(neg, false));
+    } else {
+      stillPending.push(neg);
+    }
+  });
+  G.pendingNegotiations = stillPending;
+  if (resolved.length) {
+    G.negotiationResults = Array.isArray(G.negotiationResults) ? G.negotiationResults : [];
+    G.negotiationResults.unshift(...resolved);
+    if (G.negotiationResults.length > 20) G.negotiationResults = G.negotiationResults.slice(0, 20);
+  }
+  return resolved;
+}
+
+function resolveAllRemainingNegotiationsAtDeadline() {
+  if (!G || !Array.isArray(G.pendingNegotiations) || !G.pendingNegotiations.length) return [];
+  const resolved = G.pendingNegotiations.map(neg => resolveSingleNegotiation(neg, true));
+  G.pendingNegotiations = [];
+  if (resolved.length) {
+    G.negotiationResults = Array.isArray(G.negotiationResults) ? G.negotiationResults : [];
+    G.negotiationResults.unshift(...resolved);
+    if (G.negotiationResults.length > 20) G.negotiationResults = G.negotiationResults.slice(0, 20);
+  }
+  return resolved;
+}
+
+function openNegotiationResultsModal(results) {
+  if (!Array.isArray(results) || !results.length) return;
+  openModal(`
+    <div class="flex items-center justify-between gap-2 mb-3">
+      <div>
+        <h3 class="font-title text-gold-bright" style="font-size:19px;">📩 Kết Quả Đàm Phán Chuyển Nhượng (${results.length})</h3>
+        <div class="text-muted" style="font-size:11.5px;">Phản hồi chính thức sau 2 ngày đàm phán • Mùa ${G.season} • Tuần ${G.week} (${DAY_NAMES[G.day || 1]})</div>
+      </div>
+      <button class="btn btn-sm btn-ghost" onclick="closeModal()">✖ Đóng</button>
+    </div>
+    <div class="flex flex-col gap-2 mb-3">
+      ${results.map(r => {
+        const isWin = r.outcome === 'won';
+        const isOutbid = r.outcome === 'outbid';
+        const col = isWin ? '#22C55E' : isOutbid ? '#EF4444' : '#F59E0B';
+        const tag = isWin ? '✅ KÝ THÀNH CÔNG' : isOutbid ? `🔥 BỊ ${escHtml(r.winnerTeamShort || 'CLB KHÁC')} GIẬT MẤT` : '❌ TỪ CHỐI ĐỀ NGHỊ';
+        return `<div class="panel" style="border-color:${col}88;background:${col}14;padding:10px 12px;">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+            <div class="flex items-center gap-2">
+              <span class="badge" style="background:${col}24;border-color:${col};color:${col};">${tag}</span>
+              <b>${escHtml(r.targetName)}</b>
+              <span class="badge tier-A">${r.entityType === 'coach' ? getCoachRoleShort(r.targetRole) : r.targetRole}</span>
+              <span class="font-num text-gold">OVR ${r.targetOvr}</span>
+            </div>
+            <span class="font-num text-muted" style="font-size:11px;">Đề nghị: ${fmtMoney(r.offerFee)} • ${r.winChance}%</span>
+          </div>
+          <div style="font-size:12px;">${escHtml(r.summary)}</div>
+        </div>`;
+      }).join('')}
+    </div>
+    <div class="flex justify-end">
+      <button class="btn btn-cyan" onclick="closeModal();updateTopBar();switchTab(currentTab)">Xác Nhận</button>
+    </div>
+  `);
+}
+
+function renderPendingNegotiationsPanel(filterEntityType = 'all') {
+  const list = (G?.pendingNegotiations || []).filter(n => filterEntityType === 'all' || n.entityType === filterEntityType);
+  if (!list.length) return '';
+  const totalCommitted = list.reduce((s, n) => s + (n.offerFee || 0), 0);
+  return `
+    <div class="panel mb-3" style="border-color:rgba(10,200,185,0.6);background:linear-gradient(135deg,rgba(10,200,185,0.12),rgba(10,20,40,0.94));">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div>
+          <b class="text-cyan" style="font-size:13px;">📨 Đang Chờ Phản Hồi Đàm Phán Kiểu PES (${list.length})</b>
+          <div class="text-muted" style="font-size:11px;">Cần chờ đủ <b>2 ngày</b> để nhận kết quả chính thức • Ngân sách tạm giữ: <b class="text-gold">${fmtMoney(totalCommitted)}</b></div>
+        </div>
+        <div class="flex gap-1">
+          <button class="btn btn-sm btn-ghost" onclick="advanceOneDay()">⏩ +1 Ngày</button>
+          <button class="btn btn-sm btn-cyan" onclick="fastForwardToNextEvent()">⏭️ Qua Nhanh Có Kết Quả</button>
+        </div>
+      </div>
+      <div class="grid grid-2" style="gap:8px;">
+        ${list.map(n => `
+          <div style="background:rgba(15,23,42,0.75);border:1px solid rgba(200,170,110,0.28);border-radius:8px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="min-width:0;">
+              <div class="flex flex-wrap items-center gap-1">
+                <b>${escHtml(n.targetName)}</b>
+                <span class="badge tier-A">${n.entityType === 'coach' ? getCoachRoleShort(n.targetRole) : n.targetRole}</span>
+                <span class="font-num text-gold" style="font-size:12px;">${n.targetOvr}</span>
+                <span class="badge tier-Sp" style="font-size:10px;">⏳ Còn ${n.daysLeft} ngày</span>
+              </div>
+              <div class="text-muted" style="font-size:10.5px;margin-top:2px;">
+                Phí: <b class="text-gold">${fmtMoney(n.offerFee)}</b> • Lương: <b class="text-cyan">${fmtMoney(n.offerSalary)}</b> • HĐ ${n.contractYears}m • Cơ hội: <b style="color:${n.winChance >= 70 ? '#4ADE80' : n.winChance >= 50 ? '#F59E0B' : '#F87171'};">${n.winChance}%</b>${n.rivals?.length ? ` • 🔥 ${n.rivals.length} CLB cạnh tranh` : ''}
+              </div>
+            </div>
+            <button class="btn btn-sm btn-ghost" onclick="cancelPendingNegotiation('${n.id}')" title="Rút đề nghị">✕</button>
+          </div>`).join('')}
+      </div>
+    </div>`;
+}
+
+function signFreeAgent(idx, fee) {
+  const p = G.freeAgents?.[idx];
+  if (!p) return toast('Không tìm thấy tuyển thủ Tự Do này!', '#E84057');
+  return openPesNegotiationModal('player', 'free', p.id, '');
+}
+
+function buyoutPlayer(fromTeamId, pId, fee) {
+  return openPesNegotiationModal('player', 'team', pId, fromTeamId);
 }
 
 function renderLegendsGrid() {
@@ -16149,6 +17594,8 @@ function renderCoachTransfers(body, allCoaches) {
         </div>
       </div>`}
 
+    ${renderPendingNegotiationsPanel('coach')}
+
     <div class="subtabs">
       ${subTabBtn('all_coaches', `📋 Tất Cả HLV (${allCoaches.length})`)}
       ${subTabBtn('expiring', `🔥 Sắp Hết HĐ (${expiringList.length})`)}
@@ -16305,13 +17752,15 @@ function renderCoachTransferGrid() {
     const ph = COACH_PHIL_EFFECTS[c.philType || classifyCoachPhilType(c.phil, c.role)];
     const fee = getCoachBuyoutFee(c, item.sourceType === 'team', isExp, item.remAfterThis);
     const slotEmpty = !team.coaches?.[c.role];
-    const canActNow = !item.isOwnTeam && (winOpen || (item.sourceType === 'free' && slotEmpty));
+    const pendingNeg = !item.isOwnTeam ? findPendingNegotiation('coach', c.id) : null;
+    const mkt = !item.isOwnTeam ? evaluateMarketInterest('coach', c, item.team ? item.team.id : null) : null;
+    const canActNow = !item.isOwnTeam && !pendingNeg && (winOpen || (item.sourceType === 'free' && slotEmpty));
 
     const contractBadge = item.sourceType === 'free'
       ? `<span class="contract-ok">🌐 Tự Do</span>`
       : `<span class="${isExp ? 'contract-exp' : 'contract-ok'}">${isExp ? `🔥 Hết HĐ ${item.endSeason}` : `HĐ ${item.endSeason} (+${item.remAfterThis}n)`}</span>`;
 
-    const borderCol = item.isOwnTeam ? 'rgba(10,200,185,0.65)' : isExp ? 'rgba(245,158,11,0.55)' : c.tier === 'SS' ? 'rgba(200,170,110,0.5)' : 'rgba(200,170,110,0.22)';
+    const borderCol = pendingNeg ? 'rgba(10,200,185,0.75)' : item.isOwnTeam ? 'rgba(10,200,185,0.65)' : isExp ? 'rgba(245,158,11,0.55)' : c.tier === 'SS' ? 'rgba(200,170,110,0.5)' : 'rgba(200,170,110,0.22)';
     const clubLabel = item.team
       ? `${item.team.short} (${item.team.region})${item.isOwnTeam ? ' • CLB Bạn' : ''}`
       : 'HLV Tự Do';
@@ -16326,6 +17775,7 @@ function renderCoachTransferGrid() {
                 <b style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:135px;">${escHtml(c.name)}</b>
                 <span class="badge tier-${c.tier === 'SS' ? 'Sp' : c.tier}">${c.tier}</span>
                 ${isCoachEraFit(c) ? `<span class="badge tier-Sp" style="font-size:9px;padding:1px 5px;">🔥 Hợp Kỷ Nguyên</span>` : ''}
+                ${mkt && mkt.rivals.length ? `<span class="badge" style="font-size:9px;padding:1px 5px;background:${mkt.heatColor}22;border-color:${mkt.heatColor};color:${mkt.heatColor};">${mkt.heatIcon} ${mkt.rivals.length} CLB săn</span>` : ''}
               </div>
               <div class="text-muted" style="font-size:10.5px;">${getCoachRoleShort(c.role)} • ${escHtml(clubLabel)} • ${c.age}t</div>
             </div>
@@ -16345,7 +17795,7 @@ function renderCoachTransferGrid() {
         <span class="text-muted font-num" style="font-size:10.5px;">${item.isOwnTeam ? 'Đang tại đội' : (item.sourceType === 'free' ? `Phí ký: <b class="text-gold">${fmtMoney(fee)}</b>` : `Mua đứt: <b class="text-gold">${fmtMoney(fee)}</b>`)}</span>
         ${item.isOwnTeam
           ? `<button class="btn btn-sm btn-ghost" onclick="openCoachProfileModal('${c.id}')">🔍 Hồ Sơ</button>`
-          : `<button class="btn btn-sm ${canActNow ? 'btn-cyan' : 'btn-ghost'}" ${canActNow ? '' : 'disabled'} onclick="signOrBuyoutCoach('${c.id}')">${canActNow ? (item.sourceType === 'free' ? '✍️ Ký Tự Do' : isExp ? '⚡ Chốt Hết HĐ' : '🤝 Mua Đứt') : `🔒 Mở ${tw.nextLabel || 'sau giải'}`}</button>`}
+          : `<button class="btn btn-sm ${canActNow ? 'btn-cyan' : 'btn-ghost'}" ${canActNow ? '' : 'disabled'} onclick="signOrBuyoutCoach('${c.id}')">${pendingNeg ? `⏳ Chờ KQ (${pendingNeg.daysLeft}d)` : canActNow ? '📨 Đàm Phán (2d)' : `🔒 Mở ${tw.nextLabel || 'sau giải'}`}</button>`}
       </div>
     </div>`;
   }).join('') : `<div class="panel text-muted text-center" style="grid-column:1/-1;padding:24px;">Không tìm thấy HLV phù hợp với bộ lọc hiện tại.</div>`;
@@ -16513,78 +17963,7 @@ function openCoachProfileModal(coachId) {
 }
 
 function signOrBuyoutCoach(coachId) {
-  const team = getPlayerTeam();
-  const all = getAllWorldCoachesList();
-  const entry = all.find(x => x.coach.id === coachId);
-  if (!entry) return toast('Không tìm thấy HLV!', '#E84057');
-  if (entry.isOwnTeam) return toast('HLV này đang làm việc cho đội bạn!', '#F59E0B');
-
-  const c = entry.coach;
-  const tw = getTransferWindowInfo();
-  const slotEmpty = !team.coaches?.[c.role];
-  if (!tw.open && !(entry.sourceType === 'free' && slotEmpty)) {
-    return toast(`🔒 Kỳ chuyển nhượng đang đóng! Đợt mở kế tiếp: ${tw.nextLabel}. (Chỉ được ký HLV Tự Do khi ghế đang trống)`, '#E84057');
-  }
-
-  const isExp = entry.sourceType === 'team' && entry.endSeason <= G.season;
-  const fee = getCoachBuyoutFee(c, entry.sourceType === 'team', isExp, entry.remAfterThis);
-  if (team.budget < fee) return toast(`Không đủ ngân sách! Cần ${fmtMoney(fee)}.`, '#E84057');
-
-  // Release current coach in that slot to Free Agency cleanly
-  const prevCoach = team.coaches[c.role];
-  if (prevCoach && prevCoach.id !== c.id) {
-    prevCoach.contractYears = 0;
-    prevCoach.contractEndSeason = 0;
-    syncCoachToPool(prevCoach);
-    logCoachTransferEvent({
-      kind: 'release',
-      coachId: prevCoach.id,
-      coachName: prevCoach.name,
-      role: c.role,
-      tier: prevCoach.tier,
-      ovr: prevCoach.ovr || 78,
-      fromTeam: team.short,
-      toTeam: 'Tự Do',
-      region: team.region,
-      note: `Rời ghế ${getCoachRoleShort(c.role)} của ${team.short} nhường chỗ cho ${c.name}`
-    });
-  }
-
-  // If bought out from a rival club, transfer buyout fee to selling club & vacate their seat
-  const seller = entry.sourceType === 'team' ? entry.team : null;
-  if (seller && seller.coaches && seller.coaches[c.role]?.id === c.id) {
-    seller.coaches[c.role] = null;
-    seller.budget += fee;
-  }
-
-  team.budget -= fee;
-  const hired = JSON.parse(JSON.stringify(c));
-  hired.contractYears = 2;
-  hired.contractEndSeason = G.season + 2;
-  initCoachAttributes(hired, { seasonYear: G.season, employed: true });
-  team.coaches[c.role] = hired;
-  syncCoachToPool(hired);
-
-  logCoachTransferEvent({
-    kind: seller ? 'buyout' : 'sign',
-    coachId: hired.id,
-    coachName: hired.name,
-    role: hired.role,
-    tier: hired.tier,
-    ovr: hired.ovr,
-    fromTeam: seller ? seller.short : 'Tự Do',
-    toTeam: team.short,
-    fee,
-    region: team.region,
-    note: seller
-      ? `Mua đứt ${getCoachRoleShort(hired.role)} từ ${seller.short} với phí ${fmtMoney(fee)} (HĐ đến ${hired.contractEndSeason})`
-      : `Bổ nhiệm ${getCoachRoleShort(hired.role)} tự do (HĐ đến ${hired.contractEndSeason})`
-  });
-
-  closeModal(); saveGame(); updateTopBar(); switchTab('staff');
-  toast(seller
-    ? `🤝 Bom tấn! ${team.short} mua đứt ${getCoachRoleShort(hired.role)} ${hired.name} (OVR ${hired.ovr}) từ ${seller.short} với giá ${fmtMoney(fee)}!`
-    : `✍️ Đã bổ nhiệm ${getCoachRoleShort(hired.role)} ${hired.name} (OVR ${hired.ovr} • HĐ đến ${hired.contractEndSeason})!`, '#22C55E');
+  return openPesNegotiationModal('coach', 'auto', coachId, '');
 }
 
 function hireCoach(coachId) {
@@ -31414,7 +32793,7 @@ function finishSingleGame(blueWin) {
             <b class="text-gold">+${tpGain} TP</b>
           </div>
           ${sMvpBlock}
-          <button class="btn btn-cyan mt-3" onclick="$('matchOverlay').classList.add('hidden'); advanceWeek(${playerWon}, ${M.blueSeries}, ${M.redSeries});">Tiếp Tục Mùa Giải →</button>
+          <button class="btn btn-cyan mt-3" onclick="$('matchOverlay').classList.add('hidden'); onMatchCompleted(${playerWon}, ${M.blueSeries}, ${M.redSeries});">Tiếp Tục Lịch Thi Đấu →</button>
         </div>
       </div>`;
   } else {
