@@ -13506,6 +13506,7 @@ function renderPlayerDetailCard(p, idx, isStarter) {
   ].filter(Boolean).join('');
   const tw = getTransferWindowInfo();
   const winOpen = tw.open;
+  const incomingOffer = winOpen ? (ensureTransferInboxState().offers || []).find(o => o.playerId === p.id) : null;
   const weekUndos = getPlayerWeekUndoList(p);
   const totalRefundTp = weekUndos.reduce((s, u) => s + u.cost, 0);
 
@@ -13581,7 +13582,8 @@ function renderPlayerDetailCard(p, idx, isStarter) {
       ${weekUndos.length > 0 ? `<button class="btn btn-sm" style="border-color:rgba(245,158,11,0.7);color:#FBBF24;background:rgba(245,158,11,0.12);" onclick="refundAllPlayerStatUpgrades(${idx})" title="Hoàn lại toàn bộ ${weekUndos.length} lần nâng chưa khóa của ${p.name}">↩️ Hoàn TP (+${totalRefundTp})</button>` : ''}
       <button class="btn btn-sm ${isExpiring ? 'btn-cyan' : 'btn-ghost'}" onclick="openRenewContractModal(${idx})">✍️ Gia Hạn HĐ</button>
       <button class="btn btn-sm btn-ghost" onclick="openRetrainModal(${idx})">🎯 Đổi Lối Chơi / Tập Tướng</button>
-      ${!isStarter ? `<button class="btn btn-sm ${winOpen ? 'btn-red' : 'btn-ghost'}" onclick="sellOrReleasePlayer(${idx})" title="${winOpen ? 'Chuyển nhượng / thanh lý tuyển thủ trong kỳ chuyển nhượng' : `Mở kế tiếp: ${tw.nextLabel}`}">${winOpen ? '💰 Bán / Thanh Lý' : `🔒 Bán (${tw.short})`}</button>` : ''}
+      ${incomingOffer ? `<button class="btn btn-sm btn-gold" onclick="transferSubTab='inbox';switchTab('transfers')" title="CLB ${escHtml(incomingOffer.buyerName)} đang hỏi mua ${escHtml(p.name)} với giá ${fmtMoney(incomingOffer.fee)} — bấm để vào Hộp Thư duyệt bán!">📩 ${escHtml(incomingOffer.buyerShort)} Hỏi Mua (+${fmtMoney(incomingOffer.fee)})</button>` : ''}
+      ${!isStarter ? `<button class="btn btn-sm btn-red" onclick="releasePlayerModal(${idx})" title="Thanh lý hợp đồng đưa ra Tự Do (0$ phí chuyển nhượng — chỉ bán thu tiền được khi có CLB khác hỏi mua!)">🚪 Thanh Lý HĐ</button>` : ''}
     </div>
   </div>`;
 }
@@ -13724,47 +13726,79 @@ function swapStarter(benchIdx) {
 }
 
 function sellOrReleasePlayer(idx) {
-  const tw = getTransferWindowInfo();
-  if (!tw.open) {
-    return toast(`🔒 Thị trường chuyển nhượng chỉ mở Tháng 4 (sau First Stand), Tháng 8 (sau MSI) và Tháng 12 (sau CKTG)! Đợt tới: ${tw.nextLabel}.`, '#E84057');
-  }
+  return releasePlayerModal(idx);
+}
+
+function releasePlayerModal(idx) {
   lockAllPendingStatUpgrades(true);
   const team = getPlayerTeam();
-  const p = team.roster[idx];
-  const price = Math.round(p.ovr * p.ovr * 45);
+  const p = team?.roster?.[idx];
+  if (!p) return;
+  if (idx < 5) {
+    return toast('⚠️ Hãy đưa tuyển thủ này xuống ghế dự bị trước khi thanh lý hợp đồng!', '#E84057');
+  }
+  if (team.roster.length <= 5) {
+    return toast('⚠️ Cần giữ tối thiểu 5 tuyển thủ trong đội hình!', '#E84057');
+  }
+  const tw = getTransferWindowInfo();
+  const activeOffer = tw.open ? (ensureTransferInboxState().offers || []).find(o => o.playerId === p.id) : null;
   openModal(`
-    <h3 class="font-title text-gold mb-2">Bán / Thanh Lý ${p.name}?</h3>
-    <p class="text-muted mb-3">CLB AI sẵn sàng mua lại ${p.name} (OVR ${p.ovr}) với giá <b class="text-gold">${fmtMoney(price)}</b>. Bán giúp trống 1 suất trong giới hạn 10 người.</p>
+    <h3 class="font-title text-gold mb-2">🚪 Thanh Lý Hợp Đồng ${escHtml(p.name)}?</h3>
+    <p class="text-muted mb-2" style="font-size:12.5px;line-height:1.5;">
+      Bạn <b>không thể tự bán</b> tuyển thủ để lấy tiền — chỉ bán được khi có CLB khác gửi lời hỏi mua trong <b>Hộp Thư Chuyển Nhượng</b>.<br>
+      Thanh lý hợp đồng sẽ chấm dứt ràng buộc với <b>${escHtml(p.name)}</b> (OVR ${p.ovr}), đưa ra thị trường <b class="text-cyan">${p.isLegend ? 'Huyền Thoại Đỉnh Cao' : 'Tuyển Thủ Tự Do'}</b> và thu về <b class="text-red">0$</b> (giúp trống 1 suất đội hình &amp; giảm quỹ lương).
+    </p>
+    ${activeOffer ? `
+      <div class="card mb-3" style="border-color:rgba(245,158,11,0.6);background:rgba(245,158,11,0.12);padding:8px 10px;font-size:11.5px;">
+        💡 <b>Đang có lời hỏi mua!</b> CLB <b class="text-cyan">${escHtml(activeOffer.buyerName)}</b> đang đề nghị mua ${escHtml(p.name)} với giá <b class="text-gold">+${fmtMoney(activeOffer.fee)}</b>. Bạn nên vào Hộp Thư để bán thay vì thanh lý miễn phí!
+      </div>
+    ` : ''}
     <div class="flex justify-center gap-2">
       <button class="btn btn-ghost" onclick="closeModal()">Hủy</button>
-      <button class="btn btn-cyan" onclick="confirmSellPlayer(${idx}, ${price})">Xác Nhận Bán (+${fmtMoney(price)})</button>
+      ${activeOffer ? `<button class="btn btn-gold" onclick="closeModal();transferSubTab='inbox';switchTab('transfers')">📩 Xem Lời Hỏi Mua (+${fmtMoney(activeOffer.fee)})</button>` : ''}
+      <button class="btn btn-red" onclick="confirmReleasePlayer(${idx})">🚪 Xác Nhận Thanh Lý (0$)</button>
     </div>
   `);
 }
 
-function confirmSellPlayer(idx, price) {
-  const tw = getTransferWindowInfo();
-  if (!tw.open) {
-    closeModal();
-    return toast(`🔒 Thị trường chuyển nhượng đang đóng! Đợt tới: ${tw.nextLabel}.`, '#E84057');
-  }
+function confirmReleasePlayer(idx) {
   lockAllPendingStatUpgrades(true);
   const team = getPlayerTeam();
+  if (!team || idx < 5 || idx >= team.roster.length) {
+    closeModal();
+    return toast('⚠️ Chỉ có thể thanh lý tuyển thủ đang ở ghế dự bị!', '#E84057');
+  }
+  if (team.roster.length <= 5) {
+    closeModal();
+    return toast('⚠️ Cần giữ tối thiểu 5 tuyển thủ trong đội hình!', '#E84057');
+  }
   const p = team.roster.splice(idx, 1)[0];
   p.statUpgradeUndo = [];
   p.contractYears = 0;
   p.contractEndSeason = G.season;
   p.prevTeamShort = team.short;
   p.faIdleSeasons = 0;
-  team.budget += price;
   if (p.isLegend) {
     G.legendsPool = G.legendsPool || [];
     G.legendsPool.unshift(p);
   } else {
     G.freeAgents.push(p);
   }
+  const inbox = ensureTransferInboxState();
+  inbox.offers = (inbox.offers || []).filter(o => o.playerId !== p.id);
+  logTransferEvent({
+    kind: 'release',
+    playerName: p.name,
+    role: p.role,
+    ovr: p.ovr,
+    fromTeam: team.short,
+    toTeam: p.isLegend ? 'Huyền Thoại' : 'Tự Do',
+    region: team.region,
+    fee: 0,
+    note: `${team.short} thanh lý hợp đồng ${p.name} (0$ phí chuyển nhượng)`
+  });
   closeModal(); saveGame(); updateTopBar(); switchTab('roster');
-  toast(`Đã bán ${p.name} thu về ${fmtMoney(price)}!`, '#22C55E');
+  toast(`🚪 Đã thanh lý hợp đồng ${p.name} (0$ phí chuyển nhượng — đưa ra thị trường Tự Do)!`, '#F97316');
 }
 
 const TRAINING_INTENSITIES = {
@@ -14481,9 +14515,9 @@ function renderTransfers(el) {
 
     body.innerHTML = `
       <div class="mb-3">
-        <div class="flex items-center justify-between mb-2">
+        <div class="flex flex-wrap items-center justify-between gap-1 mb-2">
           <h3 class="font-title text-gold" style="font-size:14px;">💰 CLB Khác Hỏi Mua Tuyển Thủ Của Bạn (${inbox.offers.length})</h3>
-          <span class="text-muted" style="font-size:11px;">Các CLB có OVR TB tương đương hoặc thấp hơn 1 chút so với đội bạn (${myAvgOvr})</span>
+          <span class="text-muted" style="font-size:11px;">Chỉ bán được khi có CLB hỏi mua tại đây • Không có người hỏi mua chỉ có thể Thanh Lý HĐ (0$) ở Đội Hình</span>
         </div>
         <div class="grid grid-3">${offersHtml}</div>
       </div>
