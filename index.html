@@ -5072,30 +5072,58 @@ function getTeamCoachPayroll(team) {
 }
 
 function makePlayer(name, role, region, baseOvr, opts = {}) {
-  const jitter = () => clamp(baseOvr + randInt(-4, 4), 60, 99);
-  const stats = opts.stats || { mec: jitter(), lan: jitter(), mac: jitter(), tf: jitter(), men: jitter() };
+  const targetOvr = clamp(Math.round(baseOvr), 60, 99);
+  let h = 2166136261;
+  const seedKey = `${name}|${role}|${region}|${targetOvr}|${opts.isLegend ? 'L' : 'P'}|${opts.id || ''}`;
+  for (let i = 0; i < seedKey.length; i++) {
+    h ^= seedKey.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const detRange = (salt, min, max) => {
+    const x = Math.abs(Math.imul(h ^ (salt * 2654435761), 1597334677)) % 1000;
+    return min + Math.floor((x / 1000) * (max - min + 1));
+  };
+
+  let stats;
+  if (opts.stats) {
+    stats = opts.stats;
+  } else {
+    // Deterministic 5-stat spread centered strictly on targetOvr so OVR === targetOvr across every New Game!
+    const keys = ['mec', 'lan', 'mac', 'tf', 'men'];
+    const raw = keys.map((k, idx) => clamp(targetOvr + detRange(idx + 1, -3, 3), 60, 99));
+    // Rebalance delta so average rounds to exact targetOvr
+    let diff = targetOvr * 5 - raw.reduce((s, v) => s + v, 0);
+    let guard = 0;
+    while (diff !== 0 && guard < 40) {
+      const i = (detRange(20 + guard, 0, 4) + guard) % 5;
+      if (diff > 0 && raw[i] < 99) { raw[i]++; diff--; }
+      else if (diff < 0 && raw[i] > 60) { raw[i]--; diff++; }
+      guard++;
+    }
+    stats = { mec: raw[0], lan: raw[1], mac: raw[2], tf: raw[3], men: raw[4] };
+  }
   const ovr = Math.round((stats.mec + stats.lan + stats.mac + stats.tf + stats.men) / 5);
   const styles = PLAYSTYLES[role];
   const knownProf = getKnownPlayerProfile(name, role);
   const validStyleIds = new Set(styles.map(s => s.id));
   const resolvedKnownStyle = (knownProf?.s && validStyleIds.has(knownProf.s)) ? knownProf.s : null;
-  const primaryStyle = opts.style || resolvedKnownStyle || styles[randInt(0, 2)].id;
+  const primaryStyle = opts.style || resolvedKnownStyle || styles[detRange(11, 0, Math.min(2, styles.length - 1))].id;
   const secondaryStyle = styles.find(s => s.id !== primaryStyle).id;
 
   // Build authentic, OVR-scaled champion pool tailored for Full Hard Fearless Draft (7–16 champs per player!)
   const pool = buildFearlessInitialPool(role, ovr, primaryStyle, { ...opts, name, knownProfile: knownProf });
 
   const normKey = normalizeEntityKey(name);
-  const age = opts.age || (!opts.isLegend && KNOWN_PLAYER_AGES[normKey]) || randInt(18, 25);
+  const age = opts.age || (!opts.isLegend && KNOWN_PLAYER_AGES[normKey]) || detRange(13, 18, 25);
   const curYear = opts.seasonYear || (typeof G !== 'undefined' && G ? G.season : 2026);
-  const cYears = opts.contractYears ?? (opts.isLegend ? 3 : randInt(1, 3));
+  const cYears = opts.contractYears ?? (opts.isLegend ? 3 : detRange(15, 1, 3));
   const maxLegSeasons = getLegendMaxSeasons(opts.legendMode);
   return {
-    id: opts.id || (name.toLowerCase().replace(/[^a-z0-9]/g, '') + '_' + randInt(100, 999)),
+    id: opts.id || (name.toLowerCase().replace(/[^a-z0-9]/g, '') + '_' + detRange(17, 100, 999)),
     name, role, originRegion: region,
-    age, pot: opts.pot ?? clamp(ovr + randInt(2, 10), ovr, 99),
-    adp: opts.adp || randInt(60, 95),
-    clutch: opts.clutch || randInt(65, 95),
+    age, pot: opts.pot ?? clamp(ovr + detRange(19, 2, 10), ovr, 99),
+    adp: opts.adp || detRange(21, 60, 95),
+    clutch: opts.clutch || detRange(23, 65, 95),
     rookieNerves: age <= 19 && !opts.isLegend,
     sta: 100, tilt: 0,
     stats, ovr,
