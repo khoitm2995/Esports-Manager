@@ -16334,12 +16334,13 @@ function calcCoachFitForTeam(team, coach) {
   return { score, label, isGood: score >= 6 };
 }
 
-function evaluateMarketInterest(entityType, entityObj, fromTeamId = null) {
-  if (!entityObj || !G) {
-    return { heatScore: 10, heatLabel: 'Ít cạnh tranh', heatColor: '#94A3B8', heatIcon: '❄️', reasons: [], rivals: [], isMvpHot: false };
-  }
-  const myTeam = getPlayerTeam();
-  const seedBase = hashStringDeterministic(`${G.season}-${G.week}-${entityType}-${entityObj.id}`);
+let _marketShortlistCache = null;
+
+function invalidateMarketShortlistCache() {
+  _marketShortlistCache = null;
+}
+
+function computeEntityHeatProfile(entityType, entityObj, fromTeamId = null) {
   const reasons = [];
   let heatScore = 0;
   let isMvpHot = false;
@@ -16349,7 +16350,7 @@ function evaluateMarketInterest(entityType, entityObj, fromTeamId = null) {
     const aw = p.awards || {};
     const ovr = p.ovr || 75;
     const pot = p.pot || ovr;
-    heatScore += clamp((ovr - 72) * 2.5, 0, 52);
+    heatScore += clamp((ovr - 72) * 2.4, 0, 50);
     if (pot >= 88 && (p.age || 22) <= 22) {
       heatScore += 12;
       reasons.push(`🚀 Thần đồng POT ${pot}`);
@@ -16375,29 +16376,29 @@ function evaluateMarketInterest(entityType, entityObj, fromTeamId = null) {
     }
     if (finalsMvp > 0) {
       heatScore += 12;
-      reasons.push(`🏆 Finals MVP`);
+      reasons.push('🏆 Finals MVP');
       isMvpHot = true;
     }
     if (allProIntl > 0) {
       heatScore += Math.min(18, allProIntl * 10);
-      reasons.push(`🌟 ĐH Tiêu Biểu QT`);
+      reasons.push('🌟 ĐH Tiêu Biểu QT');
     } else if (allProReg > 0) {
       heatScore += Math.min(12, allProReg * 7);
-      reasons.push(`⭐ ĐH Tiêu Biểu KV`);
+      reasons.push('⭐ ĐH Tiêu Biểu KV');
     }
     if (worldsTitles > 0) {
       heatScore += Math.min(20, worldsTitles * 14);
-      reasons.push(`🏆 VĐ CKTG`);
+      reasons.push('🏆 VĐ CKTG');
     }
-    if (p.age <= 24 && ovr >= 84) reasons.push(`⚡ Đỉnh cao phong độ (${p.age}t)`);
+    if ((p.age || 22) <= 24 && ovr >= 84) reasons.push(`⚡ Đỉnh cao phong độ (${p.age}t)`);
     if (fromTeamId && (p.contractEndSeason || G.season) <= G.season) {
       heatScore += 10;
-      reasons.push(`🔥 Sắp hết hợp đồng`);
+      reasons.push('🔥 Sắp hết hợp đồng');
     }
   } else {
     const c = entityObj;
     const ovr = c.ovr || 75;
-    heatScore += clamp((ovr - 72) * 2.4, 0, 50);
+    heatScore += clamp((ovr - 72) * 2.3, 0, 48);
     if (c.tier === 'SS') { heatScore += 22; reasons.push('👑 HLV Hạng SS'); isMvpHot = true; }
     else if (c.tier === 'S') { heatScore += 12; reasons.push('⭐ HLV Hạng S'); }
     if ((c.titles || 0) > 0) {
@@ -16411,109 +16412,289 @@ function evaluateMarketInterest(entityType, entityObj, fromTeamId = null) {
     }
   }
 
-  heatScore = clamp(Math.round(heatScore), 5, 100);
+  return { heatScore: clamp(Math.round(heatScore), 5, 100), reasons: reasons.slice(0, 4), isMvpHot };
+}
 
-  // Scan real AI clubs that genuinely want & can legally sign this target (respecting 2-import cap!)
-  const baseFee = entityType === 'player'
-    ? (fromTeamId ? calcBuyoutFeeDetails(entityObj, false).totalFee : calcFreeAgentFee(entityObj))
-    : getCoachBuyoutFee(entityObj, !!fromTeamId, !!fromTeamId && (entityObj.contractEndSeason || G.season) <= G.season, Math.max(0, (entityObj.contractEndSeason || G.season) - G.season));
+function getWeeklyMarketShortlistMap(forceRebuild = false) {
+  if (!G) return { players: new Map(), coaches: new Map(), mvpFlags: new Map() };
+  const myTeam = getPlayerTeam();
+  const rosterSig = (G.teams || []).reduce((s, t) => s + ((t.roster || []).length * 13) + Math.floor((t.budget || 0) / 250000), 0);
+  const key = `${G.season}-${G.week}-${myTeam?.id || ''}-${(G.freeAgents || []).length}-${rosterSig}`;
+  if (!forceRebuild && _marketShortlistCache && _marketShortlistCache.key === key) {
+    return _marketShortlistCache;
+  }
 
-  const candidateRivals = [];
-  (G.teams || []).forEach(aiTeam => {
-    if (!aiTeam || aiTeam.id === myTeam?.id || aiTeam.id === fromTeamId) return;
-    if ((aiTeam.budget || 0) < baseFee * 0.72) return;
-    const teamHash = hashStringDeterministic(`${seedBase}-${aiTeam.id}`);
-    const jitter = (teamHash % 15) - 7;
+  const playersMap = new Map(); // playerId -> rival[]
+  const coachesMap = new Map(); // coachId -> rival[]
+  const mvpFlags = new Map();
 
-    if (entityType === 'player') {
-      const p = entityObj;
-      if ((aiTeam.roster || []).length >= 10) return;
-      const curStarter = (aiTeam.roster || []).slice(0, 5).find(x => x.role === p.role) || null;
-      // Strict AI 2-import rule!
-      if (typeof canAiTeamAcquireImport === 'function' && !canAiTeamAcquireImport(aiTeam, p, curStarter)) return;
-      const ovrDiff = (p.ovr || 75) - (curStarter ? curStarter.ovr : 74);
-      const teamOvr = calcTeamOvr(aiTeam);
-      const fit = calcPlayerStyleFitForTeam(aiTeam, p);
-      // Must be a sensible upgrade or high-POT prospect within team tier
-      if (ovrDiff < -2 && !((p.pot || 0) >= 88 && (p.age || 25) <= 21)) return;
-      if ((p.ovr || 75) < teamOvr - 6 && !isMvpHot) return;
-
-      let desire = 22 + ovrDiff * 6 + fit.score * 1.4 + (p.originRegion === aiTeam.region ? 8 : 0) + (isMvpHot ? 14 : 0) + jitter;
-      if (desire >= 34) {
-        const bidMult = Number((1.02 + clamp((desire - 30) / 140, 0, 0.24) + (isMvpHot ? 0.05 : 0)).toFixed(2));
-        const reason = isMvpHot
-          ? `Săn ngôi sao MVP • ${fit.isGood ? fit.label.replace(/^[^\s]+\s/, '') : `nâng cấp ${p.role}`}`
-          : fit.isGood
-            ? `${fit.label.replace(/^[^\s]+\s/, '')} (OVR ${curStarter ? curStarter.ovr : '?'}→${p.ovr})`
-            : `Cần nâng cấp ${p.role} (${curStarter ? curStarter.ovr : '?'}→${p.ovr})`;
-        candidateRivals.push({
-          teamId: aiTeam.id,
-          teamShort: aiTeam.short,
-          teamName: aiTeam.name,
-          region: aiTeam.region,
-          avgOvr: teamOvr,
-          desire,
-          bidMult,
-          reason
-        });
-      }
-    } else {
-      const c = entityObj;
-      const curCoach = aiTeam.coaches?.[c.role] || null;
-      const ovrDiff = (c.ovr || 75) - (curCoach ? curCoach.ovr : 70);
-      if (curCoach && ovrDiff < 1) return;
-      const fit = calcCoachFitForTeam(aiTeam, c);
-      let desire = 20 + ovrDiff * 5.5 + (!curCoach ? 16 : 0) + fit.score * 1.5 + (isMvpHot ? 12 : 0) + jitter;
-      if (desire >= 34) {
-        const bidMult = Number((1.02 + clamp((desire - 30) / 150, 0, 0.22) + (c.tier === 'SS' ? 0.06 : 0)).toFixed(2));
-        const reason = !curCoach
-          ? `Trống ghế ${getCoachRoleShort(c.role)}`
-          : fit.isGood
-            ? `${fit.label.replace(/^[^\s]+\s/, '')} (+${ovrDiff} OVR)`
-            : `Muốn nâng cấp ${getCoachRoleShort(c.role)} (+${ovrDiff} OVR)`;
-        candidateRivals.push({
-          teamId: aiTeam.id,
-          teamShort: aiTeam.short,
-          teamName: aiTeam.name,
-          region: aiTeam.region,
-          avgOvr: calcTeamOvr(aiTeam),
-          desire,
-          bidMult,
-          reason
-        });
-      }
-    }
+  // 1. Gather realistic market player pool (Free Agents + Expiring + realistic Buyout targets)
+  const marketPlayers = [];
+  (G.freeAgents || []).forEach(p => {
+    if (!p || !p.id) return;
+    const prof = computeEntityHeatProfile('player', p, null);
+    mvpFlags.set(`p:${p.id}`, prof.isMvpHot);
+    marketPlayers.push({
+      p,
+      fromTeamId: null,
+      isSub: false,
+      isExpiring: false,
+      baseFee: calcFreeAgentFee(p),
+      prof
+    });
+  });
+  (G.teams || []).forEach(t => {
+    if (!t || t.id === myTeam?.id) return;
+    (t.roster || []).forEach((p, idx) => {
+      if (!p || !p.id) return;
+      const isSub = idx >= 5;
+      const isExpiring = (p.contractEndSeason || G.season) <= G.season;
+      // Clubs mainly scout free agents, expiring contracts, high-potential subs, or top stars (OVR >= 81)
+      if (!isExpiring && !isSub && (p.ovr || 75) < 81) return;
+      const fd = calcBuyoutFeeDetails(p, isSub);
+      const prof = computeEntityHeatProfile('player', p, t.id);
+      mvpFlags.set(`p:${p.id}`, prof.isMvpHot);
+      marketPlayers.push({
+        p,
+        fromTeamId: t.id,
+        isSub,
+        isExpiring,
+        baseFee: fd.totalFee,
+        prof
+      });
+    });
   });
 
-  candidateRivals.sort((a, b) => b.desire - a.desire);
-  let maxRivals = 0;
-  if (heatScore >= 78 || isMvpHot) maxRivals = 4;
-  else if (heatScore >= 58) maxRivals = 3;
-  else if (heatScore >= 38) maxRivals = 2;
-  else if (heatScore >= 20) maxRivals = 1;
-  // Slight deterministic variance so not every mid-tier player has rivals
-  if (maxRivals === 1 && (seedBase % 100) < 35) maxRivals = 0;
-  const rivals = candidateRivals.slice(0, maxRivals);
+  // 2. Each AI club independently identifies ONLY its genuine 1-2 priority role needs & picks at most 2 realistic targets TOTAL!
+  (G.teams || []).forEach(aiTeam => {
+    if (!aiTeam || aiTeam.id === myTeam?.id) return;
+    if ((aiTeam.roster || []).length >= 10) return;
+    const teamOvr = calcTeamOvr(aiTeam);
+    const budget = aiTeam.budget || 0;
+    if (budget < 120000) return;
 
-  // Boost final heatScore if multiple real AI clubs are actively hunting
-  const finalHeat = clamp(Math.round(heatScore + rivals.length * 6), 5, 100);
+    const starters = (aiTeam.roster || []).slice(0, 5);
+    const resBal = typeof getTeamResourceBalance === 'function' ? getTeamResourceBalance(aiTeam) : { status: 'balanced' };
+
+    // Rank this club's 5 positions by genuine upgrade need
+    const roleNeeds = ROLES.map(role => {
+      const st = starters.find(x => x && x.role === role) || null;
+      const stOvr = st ? (st.ovr || 75) : 68;
+      const stExp = st ? ((st.contractEndSeason || G.season) <= G.season) : true;
+      const stAging = st ? ((st.age || 22) >= 27) : false;
+      const stPs = st ? getPlaystyleObj(role, st.primaryStyle) : null;
+      const fixesStarved = resBal.status === 'starved' && stPs?.res === 'greedy';
+      const weakGap = teamOvr - stOvr; // positive when starter is below team average
+      const seed = hashStringDeterministic(`${G.season}-${G.week}-need-${aiTeam.id}-${role}`);
+      const jitter = ((seed % 100) / 100) * 2.4 - 1.2;
+      const needScore = (weakGap * 2.2) + (stExp ? 4.5 : 0) + (stAging ? 2.2 : 0) + (fixesStarved ? 3.5 : 0) + (!st ? 10 : 0) + jitter;
+      return { role, st, stOvr, stExp, needScore };
+    }).sort((a, b) => b.needScore - a.needScore);
+
+    // A club only actively hunts roles where it genuinely has a need (top 1-2 roles max; 0 if roster is complete & low budget)
+    const activeRoles = roleNeeds.filter((rn, idx) => idx === 0 ? rn.needScore >= 0.8 : (idx === 1 && rn.needScore >= 3.2 && budget >= 800000));
+    if (!activeRoles.length) return;
+
+    const clubTargets = [];
+    activeRoles.forEach(rn => {
+      let bestForRole = [];
+      marketPlayers.forEach(cand => {
+        const p = cand.p;
+        if (p.role !== rn.role) return;
+        if (cand.fromTeamId === aiTeam.id) return;
+        // Must truly be able to afford the deal
+        if (budget < cand.baseFee * 0.92) return;
+        // Strict AI 2-import rule
+        if (typeof canAiTeamAcquireImport === 'function' && !canAiTeamAcquireImport(aiTeam, p, rn.st)) return;
+
+        const ovrDiff = (p.ovr || 75) - rn.stOvr;
+        const isWonderkid = (p.pot || 0) >= 88 && (p.age || 25) <= 21 && ovrDiff >= -2;
+        const isMvpHot = cand.prof.isMvpHot;
+        // Must be a genuine upgrade (or realistic replacement for an expiring starter / wonderkid)
+        if (ovrDiff < 1 && !(rn.stExp && ovrDiff >= -1) && !isWonderkid) return;
+
+        // Realistic club prestige & OVR tier match: weak clubs don't chase 92 OVR legends; elite clubs don't chase 75 OVR players
+        if ((p.ovr || 75) < teamOvr - 3 && !isWonderkid) return;
+        const maxReachOvr = teamOvr + (budget >= cand.baseFee * 1.8 ? 7 : 5) + (cand.fromTeamId ? 0 : 1);
+        if ((p.ovr || 75) > maxReachOvr) return;
+
+        const sameRegion = p.originRegion === aiTeam.region;
+        // Non-domestic imports must be a clear difference-maker (+2 OVR or MVP/wonderkid)
+        if (!sameRegion && ovrDiff < 2 && !isMvpHot && !isWonderkid) return;
+
+        const fit = calcPlayerStyleFitForTeam(aiTeam, p);
+        if (fit.score < -5) return; // Won't actively hunt someone who ruins team resource balance
+
+        const tHash = hashStringDeterministic(`${G.season}-${G.week}-sc-${aiTeam.id}-${p.id}`);
+        const jitter = (tHash % 14) - 7;
+        const affordability = clamp((budget / Math.max(1, cand.baseFee) - 0.9) * 8, 0, 12);
+        const freeBonus = !cand.fromTeamId ? 9 : (cand.isExpiring ? 7 : 0);
+        const desire = 24 + ovrDiff * 6.5 + fit.score * 1.5 + (sameRegion ? 10 : 0) + freeBonus + (isMvpHot ? 14 : 0) + affordability + jitter;
+
+        if (desire >= 40) {
+          const bidMult = Number((1.03 + clamp((desire - 36) / 150, 0, 0.22) + (isMvpHot ? 0.05 : 0)).toFixed(2));
+          const reason = isMvpHot
+            ? `Săn ngôi sao MVP nâng cấp ${p.role} (${rn.stOvr}→${p.ovr})`
+            : rn.stExp
+              ? `Tìm người thay ${p.role} sắp hết HĐ (${rn.stOvr}→${p.ovr})`
+              : fit.isGood
+                ? `${fit.label.replace(/^[^\s]+\s/, '')} (${rn.stOvr}→${p.ovr})`
+                : `Cần nâng cấp vị trí ${p.role} (${rn.stOvr}→${p.ovr})`;
+          bestForRole.push({
+            playerId: p.id,
+            desire,
+            rivalObj: {
+              teamId: aiTeam.id,
+              teamShort: aiTeam.short,
+              teamName: aiTeam.name,
+              region: aiTeam.region,
+              avgOvr: teamOvr,
+              desire,
+              bidMult,
+              reason
+            }
+          });
+        }
+      });
+
+      bestForRole.sort((a, b) => b.desire - a.desire);
+      // Pick ONLY top 1 target for this role (prevents 1 club from bidding on 10 players in the same lane!)
+      if (bestForRole.length) clubTargets.push(bestForRole[0]);
+    });
+
+    // Strict per-club total cap: each AI club actively pursues at most 2 players across the entire market!
+    clubTargets.sort((a, b) => b.desire - a.desire);
+    const maxClubTargets = budget >= 2500000 ? 2 : 1;
+    clubTargets.slice(0, maxClubTargets).forEach(item => {
+      if (!playersMap.has(item.playerId)) playersMap.set(item.playerId, []);
+      playersMap.get(item.playerId).push(item.rivalObj);
+    });
+  });
+
+  // 3. Same realistic club-driven shortlist for Coaches (max 1-2 coach targets per AI club TOTAL!)
+  const allCoaches = typeof getAllWorldCoachesList === 'function' ? getAllWorldCoachesList() : [];
+  const marketCoaches = allCoaches.filter(x => !x.isOwnTeam).map(item => {
+    const c = item.coach;
+    const isExp = item.sourceType === 'team' && item.endSeason <= G.season;
+    const baseFee = getCoachBuyoutFee(c, item.sourceType === 'team', isExp, item.remAfterThis);
+    const prof = computeEntityHeatProfile('coach', c, item.team ? item.team.id : null);
+    mvpFlags.set(`c:${c.id}`, prof.isMvpHot);
+    return { item, c, isExp, baseFee, prof };
+  });
+
+  (G.teams || []).forEach(aiTeam => {
+    if (!aiTeam || aiTeam.id === myTeam?.id) return;
+    const budget = aiTeam.budget || 0;
+    if (budget < 120000) return;
+    const teamOvr = calcTeamOvr(aiTeam);
+    const coachPicks = [];
+
+    (COACH_ROLES || []).forEach(cr => {
+      const curCoach = aiTeam.coaches?.[cr.id] || null;
+      const curOvr = curCoach ? (curCoach.ovr || 72) : 65;
+      const curExp = curCoach ? ((curCoach.contractEndSeason || G.season) <= G.season) : true;
+      if (curCoach && !curExp && curOvr >= 86) return; // Already happy with top-tier coach under contract
+
+      let best = null;
+      marketCoaches.forEach(mc => {
+        const c = mc.c;
+        if (c.role !== cr.id) return;
+        if (mc.item.team?.id === aiTeam.id) return;
+        if (budget < mc.baseFee * 0.95) return;
+        const ovrDiff = (c.ovr || 75) - curOvr;
+        if (curCoach && ovrDiff < (curExp ? 0 : 3)) return;
+        const fit = calcCoachFitForTeam(aiTeam, c);
+        const tHash = hashStringDeterministic(`${G.season}-${G.week}-csc-${aiTeam.id}-${c.id}`);
+        const jitter = (tHash % 14) - 7;
+        const freeBonus = mc.item.sourceType === 'free' ? 10 : (mc.isExp ? 6 : 0);
+        const desire = 22 + ovrDiff * 5.5 + (!curCoach ? 16 : 0) + fit.score * 1.5 + freeBonus + (mc.prof.isMvpHot ? 10 : 0) + jitter;
+        if (desire >= 42 && (!best || desire > best.desire)) {
+          const bidMult = Number((1.03 + clamp((desire - 38) / 150, 0, 0.22) + (c.tier === 'SS' ? 0.05 : 0)).toFixed(2));
+          const reason = !curCoach
+            ? `Trống ghế ${getCoachRoleShort(c.role)}`
+            : fit.isGood
+              ? `${fit.label.replace(/^[^\s]+\s/, '')} (+${ovrDiff} OVR)`
+              : `Cần nâng cấp ${getCoachRoleShort(c.role)} (${curOvr}→${c.ovr})`;
+          best = {
+            coachId: c.id,
+            desire,
+            rivalObj: {
+              teamId: aiTeam.id,
+              teamShort: aiTeam.short,
+              teamName: aiTeam.name,
+              region: aiTeam.region,
+              avgOvr: teamOvr,
+              desire,
+              bidMult,
+              reason
+            }
+          };
+        }
+      });
+      if (best) coachPicks.push(best);
+    });
+
+    coachPicks.sort((a, b) => b.desire - a.desire);
+    // Strict cap: max 1 coach target per AI club (2 if wealthy & multiple empty seats)
+    const maxCoachTargets = budget >= 3000000 ? 2 : 1;
+    coachPicks.slice(0, maxCoachTargets).forEach(pick => {
+      if (!coachesMap.has(pick.coachId)) coachesMap.set(pick.coachId, []);
+      coachesMap.get(pick.coachId).push(pick.rivalObj);
+    });
+  });
+
+  // Sort each target's rival list strongest-desire first and cap at 4 competing clubs
+  playersMap.forEach((arr, k) => {
+    arr.sort((a, b) => b.desire - a.desire);
+    if (arr.length > 4) playersMap.set(k, arr.slice(0, 4));
+  });
+  coachesMap.forEach((arr, k) => {
+    arr.sort((a, b) => b.desire - a.desire);
+    if (arr.length > 4) coachesMap.set(k, arr.slice(0, 4));
+  });
+
+  _marketShortlistCache = { key, players: playersMap, coaches: coachesMap, mvpFlags };
+  return _marketShortlistCache;
+}
+
+function evaluateMarketInterest(entityType, entityObj, fromTeamId = null) {
+  if (!entityObj || !G) {
+    return { heatScore: 10, heatLabel: 'Ít cạnh tranh', heatColor: '#94A3B8', heatIcon: '❄️', reasons: [], rivals: [], isMvpHot: false };
+  }
+  const myTeam = getPlayerTeam();
+  const prof = computeEntityHeatProfile(entityType, entityObj, fromTeamId);
+  let cache = getWeeklyMarketShortlistMap(false);
+  const flagKey = `${entityType === 'coach' ? 'c' : 'p'}:${entityObj.id}`;
+  // Auto-refresh cache if entity's MVP status changed dynamically in the same week
+  if (prof.isMvpHot && !cache.mvpFlags.get(flagKey)) {
+    cache = getWeeklyMarketShortlistMap(true);
+  }
+
+  const rawRivals = entityType === 'coach'
+    ? (cache.coaches.get(entityObj.id) || [])
+    : (cache.players.get(entityObj.id) || []);
+
+  const rivals = rawRivals.filter(r => r.teamId !== myTeam?.id && r.teamId !== fromTeamId).slice(0, 4);
+
+  // Boost final heatScore based on genuine AI clubs hunting this exact target
+  const finalHeat = clamp(Math.round(prof.heatScore + rivals.length * 8), 5, 100);
   let heatLabel = 'Ít cạnh tranh';
   let heatColor = '#94A3B8';
   let heatIcon = '❄️';
-  if (finalHeat >= 80 || rivals.length >= 3) {
+  if (rivals.length >= 3 || (finalHeat >= 82 && rivals.length >= 2)) {
     heatLabel = 'Cực Hot • Tranh Giành Gắt';
     heatColor = '#EF4444';
     heatIcon = '🔥🔥';
-  } else if (finalHeat >= 58 || rivals.length === 2) {
+  } else if (rivals.length === 2 || (finalHeat >= 65 && rivals.length >= 1)) {
     heatLabel = 'Đang Được Săn Đón';
     heatColor = '#F59E0B';
     heatIcon = '🔥';
-  } else if (finalHeat >= 35 || rivals.length === 1) {
-    heatLabel = 'Có Quan Tâm';
+  } else if (rivals.length === 1) {
+    heatLabel = 'Có CLB Quan Tâm';
     heatColor = '#38BDF8';
     heatIcon = '👀';
   }
-  return { heatScore: finalHeat, heatLabel, heatColor, heatIcon, reasons: reasons.slice(0, 4), rivals, isMvpHot };
+  return { heatScore: finalHeat, heatLabel, heatColor, heatIcon, reasons: prof.reasons, rivals, isMvpHot: prof.isMvpHot };
 }
 
 function getCommittedNegotiationBudget() {
