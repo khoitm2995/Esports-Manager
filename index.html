@@ -4526,6 +4526,7 @@ let allPlayersShowAll = false;
 let expiringRegionFilter = 'ALL';
 let expiringSearch = '';
 let calendarPhaseFilter = 'ALL';
+let mvpRegionFilter = 'MY';
 let leagueSubTab = 'standings';
 let leagueViewTarget = null;
 let scoutRegionFilter = 'ALL';
@@ -5103,9 +5104,11 @@ function makePlayer(name, role, region, baseOvr, opts = {}) {
     contractYears: cYears,
     contractEndSeason: opts.freeAgent ? 0 : (curYear + cYears - 1),
     mvpPoints: 0,
+    splitMvpPoints: 0,
+    intlMvpPoints: 0,
     seasonStatGain: 0,
     lastSeasonOvrDelta: 0,
-    awards: { gameMvp: 0, seriesMvp: 0, finalsMvp: 0, seasonMvp: 0, splitMvp: 0, intlMvp: 0, domesticTitles: 0, intlTitles: 0, worldsTitles: 0 },
+    awards: { gameMvp: 0, seriesMvp: 0, finalsMvp: 0, seasonMvp: 0, splitMvp: 0, intlMvp: 0, allProRegional: 0, allProIntl: 0, domesticTitles: 0, intlTitles: 0, worldsTitles: 0 },
     seasonStats: { games: 0, wins: 0, k: 0, d: 0, a: 0 },
     isLegend: !!opts.isLegend,
     isSoloQLegend: !!opts.isSoloQLegend,
@@ -6295,6 +6298,9 @@ function initNewGame(teamId) {
     weekResults: {},
     seasonAwards: [],
     splitMvps: [],
+    intlMvps: [],
+    regionalAllPro: {},
+    intlAllPro: {},
     playoffs: { 1: {}, 2: {}, 3: {} },
     splitArchive: { 1: null, 2: null, 3: null },
     intlBrackets: { FIRST_STAND: null, MSI: null, WORLDS: null },
@@ -6409,6 +6415,9 @@ function ensureSaveIntegrity() {
   if (!G.weekResults) G.weekResults = {};
   if (!G.seasonAwards) G.seasonAwards = [];
   if (!G.splitMvps) G.splitMvps = [];
+  if (!Array.isArray(G.intlMvps)) G.intlMvps = [];
+  if (!G.regionalAllPro || typeof G.regionalAllPro !== 'object') G.regionalAllPro = {};
+  if (!G.intlAllPro || typeof G.intlAllPro !== 'object') G.intlAllPro = {};
   if (typeof G.firstStandWinRegion === 'undefined') G.firstStandWinRegion = null;
   if (!Array.isArray(G.msiBonusRegions) || G.msiBonusRegions.length !== 2) G.msiBonusRegions = ['LCK', 'LPL'];
   if (!G.playoffs || typeof G.playoffs !== 'object' || !G.playoffs[1]) G.playoffs = { 1: {}, 2: {}, 3: {} };
@@ -6457,9 +6466,11 @@ function ensureSaveIntegrity() {
     if (typeof p.contractYears !== 'number' || p.contractYears < 1) p.contractYears = (idx % 3) + 1;
     if (typeof p.contractEndSeason !== 'number') p.contractEndSeason = isFA ? 0 : (G.season + p.contractYears - 1);
     if (typeof p.mvpPoints !== 'number') p.mvpPoints = 0;
+    if (typeof p.splitMvpPoints !== 'number') p.splitMvpPoints = 0;
+    if (typeof p.intlMvpPoints !== 'number') p.intlMvpPoints = 0;
     if (typeof p.seasonStatGain !== 'number') p.seasonStatGain = 0;
     if (typeof p.seasonManualTpGain !== 'number') p.seasonManualTpGain = 0;
-    if (!p.awards) p.awards = { gameMvp: 0, seriesMvp: 0, finalsMvp: 0, seasonMvp: 0, splitMvp: 0 };
+    if (!p.awards) p.awards = { gameMvp: 0, seriesMvp: 0, finalsMvp: 0, seasonMvp: 0, splitMvp: 0, intlMvp: 0, allProRegional: 0, allProIntl: 0 };
     if (!p.seasonStats) p.seasonStats = { games: 0, wins: 0, k: 0, d: 0, a: 0 };
     if (!p.peakSnapshot) p.peakSnapshot = { ovr: p.ovr || 78, role: p.role, stats: { ...(p.stats || {}) }, season: G.season || 2026 };
     if (p.isLegend) {
@@ -7700,6 +7711,9 @@ async function startCustomClubCareer(launchMatchNow = false) {
     weekResults: {},
     seasonAwards: [],
     splitMvps: [],
+    intlMvps: [],
+    regionalAllPro: {},
+    intlAllPro: {},
     playoffs: { 1: {}, 2: {}, 3: {} },
     splitArchive: { 1: null, 2: null, 3: null },
     intlBrackets: { FIRST_STAND: null, MSI: null, WORLDS: null },
@@ -9186,21 +9200,322 @@ function fmtGrowthBadges(rep, isMvp = false) {
   return parts.join('');
 }
 
-function awardSplitMvp(splitName) {
-  const regPlayers = [];
-  G.teams.filter(t => t.region === G.playerRegion).forEach(t => {
-    t.roster.slice(0, 5).forEach(p => regPlayers.push({ p, t }));
-  });
-  regPlayers.sort((a, b) => (b.p.mvpPoints || 0) - (a.p.mvpPoints || 0) || b.p.ovr - a.p.ovr);
-  const top = regPlayers[0];
-  if (!top) return;
-  const rep = applyBalancedStatGrowth(top.p, 3, { isMajorAward: true, potBonus: 1 });
-  top.p.awards = top.p.awards || { gameMvp: 0, seriesMvp: 0, finalsMvp: 0, seasonMvp: 0, splitMvp: 0 };
-  top.p.awards.splitMvp = (top.p.awards.splitMvp || 0) + 1;
+const REGIONAL_MVP_PRIZE = 120000;
+const REGIONAL_ALLPRO_PRIZE = 60000;
+const INTL_AWARD_CONFIG = {
+  FIRST_STAND: { name: 'First Stand', mvpStatPts: 3, mvpPotBonus: 1, mvpPrize: 220000, allProPrize: 90000 },
+  MSI:         { name: 'MSI',         mvpStatPts: 4, mvpPotBonus: 1, mvpPrize: 320000, allProPrize: 120000 },
+  WORLDS:      { name: 'CKTG Worlds', mvpStatPts: 5, mvpPotBonus: 2, mvpPrize: 450000, allProPrize: 180000 }
+};
+
+// Trao MVP Khu Vực cho CẢ 6 KHU VỰC ở từng Split (6 KV × 3 Split = tối đa 18 người/năm nếu không trùng)
+// Thưởng MVP Khu Vực: cộng chỉ số ít (+2 điểm) + thưởng tiền (+$120K)
+function awardSplitMvp(splitName, splitNum = null) {
+  const spNum = splitNum || (G.week <= 12 ? 1 : G.week <= 27 ? 2 : 3);
   G.splitMvps = G.splitMvps || [];
-  G.splitMvps.push({ season: G.season, split: splitName, playerId: top.p.id, playerName: top.p.name, teamShort: top.t.short, role: top.p.role, points: Math.round(top.p.mvpPoints || 0), gains: rep.gains });
-  const gainStr = rep.gains.map(g => `+${g.delta} ${g.key.toUpperCase()}`).join(', ');
-  toast(`🏅 MVP ${splitName} (${G.playerRegion}): ${top.p.name} (${top.t.short})! ${gainStr ? `[${gainStr}]` : ''}`, '#FACC15');
+  let myRegionEntry = null;
+  let myTeamWonMvp = null;
+
+  REGIONS.forEach(reg => {
+    // Chống trao trùng cùng (season, splitNum, region)
+    if (G.splitMvps.some(x => x.season === G.season && x.splitNum === spNum && x.region === reg.id)) return;
+    const spMeta = getRegionSplitMeta(reg.id, spNum);
+    const br = G.playoffs?.[spNum]?.[reg.id];
+    const regPlayers = [];
+    G.teams.filter(t => t.region === reg.id).forEach(t => {
+      const teamBonus = t.id === br?.champion ? 95 : t.id === br?.runnerUp ? 45 : (t.id === br?.thirdPlace ? 20 : 0);
+      t.roster.slice(0, 5).forEach(p => {
+        const spPts = p.splitMvpPoints || 0;
+        const score = spPts + teamBonus + (p.ovr || 75) * 1.5;
+        regPlayers.push({ p, t, score, spPts });
+      });
+    });
+    regPlayers.sort((a, b) => b.score - a.score || (b.p.mvpPoints || 0) - (a.p.mvpPoints || 0) || b.p.ovr - a.p.ovr);
+    const top = regPlayers[0];
+    if (!top) return;
+
+    // Cộng chỉ số ít (+2 điểm chỉ số, không cộng POT) & thưởng tiền +$120K
+    const rep = applyBalancedStatGrowth(top.p, 2, { isMajorAward: true, potBonus: 0 });
+    updatePlayerPeakSnapshot(top.p);
+    const aw = ensurePlayerAwards(top.p);
+    aw.splitMvp = (aw.splitMvp || 0) + 1;
+    top.t.budget = (top.t.budget || 0) + REGIONAL_MVP_PRIZE;
+    top.p.fans = Math.round((top.p.fans || 10000) + 4500);
+    if (top.t.id === G.playerTeamId) {
+      recordFinanceEntry('prizes', REGIONAL_MVP_PRIZE, `🏅 Thưởng MVP ${spMeta.name} (${top.p.name})`, `MVP Khu Vực ${reg.id} • Split ${spNum}`);
+    }
+
+    const entry = {
+      season: G.season,
+      splitNum: spNum,
+      split: spMeta.name,
+      region: reg.id,
+      playerId: top.p.id,
+      playerName: top.p.name,
+      teamId: top.t.id,
+      teamShort: top.t.short,
+      role: top.p.role,
+      ovr: top.p.ovr,
+      points: Math.round(top.spPts || top.p.mvpPoints || 0),
+      prize: REGIONAL_MVP_PRIZE,
+      gains: rep.gains
+    };
+    G.splitMvps.push(entry);
+    if (reg.id === G.playerRegion) myRegionEntry = entry;
+    if (top.t.id === G.playerTeamId) myTeamWonMvp = entry;
+  });
+
+  // Reset điểm MVP từng Split sau khi chốt xong cả 6 khu vực
+  G.teams.forEach(t => (t.roster || []).forEach(p => { if (p) p.splitMvpPoints = 0; }));
+
+  if (myTeamWonMvp) {
+    const gainStr = (myTeamWonMvp.gains || []).map(g => `+${g.delta} ${g.key.toUpperCase()}`).join(', ');
+    toast(`🏅 MVP ${myTeamWonMvp.split} (${myTeamWonMvp.region}): ${myTeamWonMvp.playerName} (${myTeamWonMvp.teamShort})! +${fmtMoney(REGIONAL_MVP_PRIZE)} ${gainStr ? `[${gainStr}]` : ''}`, '#FACC15');
+  } else if (myRegionEntry) {
+    const gainStr = (myRegionEntry.gains || []).map(g => `+${g.delta} ${g.key.toUpperCase()}`).join(', ');
+    toast(`🏅 MVP ${myRegionEntry.split} (${myRegionEntry.region}): ${myRegionEntry.playerName} (${myRegionEntry.teamShort})! ${gainStr ? `[${gainStr}]` : ''} • Đã trao đủ 6 MVP 6 khu vực.`, '#FACC15');
+  }
+}
+
+// Thu thập danh sách đội & điểm thành tích tại giải Quốc tế (First Stand / MSI / CKTG Worlds)
+function collectIntlTournamentTeamScores(tourneyCode) {
+  const scoreMap = new Map();
+  const addScore = (teamId, pts) => {
+    if (!teamId) return;
+    scoreMap.set(teamId, Math.max(scoreMap.get(teamId) || 0, pts));
+  };
+  const br = G.intlBrackets?.[tourneyCode];
+  if (!br) return scoreMap;
+
+  if (tourneyCode === 'FIRST_STAND') {
+    (br.teams || []).forEach(e => addScore(e.teamId, 20 + (e.w || 0) * 14));
+    [br.sf1, br.sf2].forEach(s => { if (s?.a) addScore(s.a, 80); if (s?.b) addScore(s.b, 80); });
+    if (br.final?.a) addScore(br.final.a, 130);
+    if (br.final?.b) addScore(br.final.b, 130);
+    if (br.champion) addScore(br.champion, 210);
+  } else if (tourneyCode === 'MSI') {
+    (br.seeds || []).forEach(e => addScore(e.teamId, e.bye ? 35 : 18));
+    (br.playIn || []).forEach(s => { if (s?.winner) addScore(s.winner, 45); });
+    (br.bracketR1 || br.qf || []).forEach(s => { if (s?.a) addScore(s.a, 50); if (s?.b) addScore(s.b, 50); if (s?.winner) addScore(s.winner, 85); });
+    (br.semis || br.sf || []).forEach(s => { if (s?.a) addScore(s.a, 95); if (s?.b) addScore(s.b, 95); });
+    if (br.final?.a) addScore(br.final.a, 140);
+    if (br.final?.b) addScore(br.final.b, 140);
+    if (br.champion) addScore(br.champion, 225);
+  } else if (tourneyCode === 'WORLDS') {
+    (br.playInEntries || []).forEach(e => addScore(e.teamId, 12));
+    (br.swiss || []).forEach(e => addScore(e.teamId, 28 + (e.w || 0) * 18));
+    (br.qf || []).forEach(s => { if (s?.a) addScore(s.a, 75); if (s?.b) addScore(s.b, 75); });
+    (br.sf || []).forEach(s => { if (s?.a) addScore(s.a, 120); if (s?.b) addScore(s.b, 120); });
+    if (br.final?.a) addScore(br.final.a, 165);
+    if (br.final?.b) addScore(br.final.b, 165);
+    if (br.champion) addScore(br.champion, 250);
+  }
+  return scoreMap;
+}
+
+// Trao 1 MVP Quốc Tế + Đội Hình Tiêu Biểu Quốc Tế (5 vị trí) cho từng giải: First Stand, MSI, CKTG (tối đa 3 MVP quốc tế/năm)
+function awardInternationalTournamentHonors(tourneyCode) {
+  const cfg = INTL_AWARD_CONFIG[tourneyCode];
+  if (!cfg || !G) return null;
+  G.intlMvps = Array.isArray(G.intlMvps) ? G.intlMvps : [];
+  G.intlAllPro = (G.intlAllPro && typeof G.intlAllPro === 'object') ? G.intlAllPro : {};
+
+  // Chống trao trùng cùng giải trong cùng mùa
+  if (G.intlMvps.some(x => x.season === G.season && x.tourney === tourneyCode)) return null;
+
+  const br = G.intlBrackets?.[tourneyCode];
+  const teamScores = collectIntlTournamentTeamScores(tourneyCode);
+  const champId = br?.champion || null;
+  const participants = [];
+
+  teamScores.forEach((tScore, teamId) => {
+    const t = getTeam(teamId);
+    if (!t || !Array.isArray(t.roster)) return;
+    t.roster.slice(0, 5).forEach(p => {
+      if (!p) return;
+      const perfScore = tScore + (p.intlMvpPoints || 0) + (p.ovr || 78) * 2.2 + ((p.clutch || 75) * 0.25);
+      participants.push({ p, t, perfScore, tScore });
+    });
+  });
+
+  if (!participants.length) return null;
+
+  // 1) Chọn 1 MVP Giải Quốc Tế (ưu tiên FMVP trận CK trực tiếp nếu có, nếu không chọn ngôi sao xuất sắc nhất đội vô địch)
+  let mvpPick = null;
+  const liveKey = `${G.season}_${G.week}`;
+  if (G._liveIntlMvp && G._liveIntlMvp.key === liveKey) {
+    mvpPick = participants.find(x => x.p.id === G._liveIntlMvp.playerId) || null;
+  }
+  if (!mvpPick && champId) {
+    const champCands = participants.filter(x => x.t.id === champId).sort((a, b) => b.perfScore - a.perfScore);
+    mvpPick = champCands[0] || null;
+  }
+  if (!mvpPick) {
+    mvpPick = [...participants].sort((a, b) => b.perfScore - a.perfScore)[0];
+  }
+
+  let mvpEntry = null;
+  if (mvpPick) {
+    const rep = applyBalancedStatGrowth(mvpPick.p, cfg.mvpStatPts, { isMajorAward: true, potBonus: cfg.mvpPotBonus });
+    updatePlayerPeakSnapshot(mvpPick.p);
+    const aw = ensurePlayerAwards(mvpPick.p);
+    aw.intlMvp = (aw.intlMvp || 0) + 1;
+    if (!(G._liveIntlMvp && G._liveIntlMvp.key === liveKey && G._liveIntlMvp.playerId === mvpPick.p.id && G._liveIntlMvp.alreadyCountedFmvp)) {
+      aw.finalsMvp = (aw.finalsMvp || 0) + 1;
+    }
+    mvpPick.t.budget = (mvpPick.t.budget || 0) + cfg.mvpPrize;
+    mvpPick.p.fans = Math.round((mvpPick.p.fans || 15000) + (tourneyCode === 'WORLDS' ? 22000 : tourneyCode === 'MSI' ? 14000 : 9000));
+    if (mvpPick.t.id === G.playerTeamId) {
+      recordFinanceEntry('prizes', cfg.mvpPrize, `👑 Thưởng MVP ${cfg.name} (${mvpPick.p.name})`, `MVP Giải Quốc Tế • +${cfg.mvpStatPts} chỉ số`);
+    }
+    mvpEntry = {
+      season: G.season,
+      tourney: tourneyCode,
+      tourneyName: cfg.name,
+      playerId: mvpPick.p.id,
+      playerName: mvpPick.p.name,
+      teamId: mvpPick.t.id,
+      teamShort: mvpPick.t.short,
+      region: mvpPick.t.region,
+      role: mvpPick.p.role,
+      ovr: mvpPick.p.ovr,
+      points: Math.round(mvpPick.perfScore),
+      prize: cfg.mvpPrize,
+      gains: rep.gains,
+      potDelta: rep.potDelta || 0
+    };
+    G.intlMvps.push(mvpEntry);
+  }
+
+  // 2) Chọn Đội Hình Tiêu Biểu Giải Quốc Tế (5 vị trí TOP, JGL, MID, ADC, SUP) — thưởng thêm tiền cho CLB
+  const allProPlayers = [];
+  let myAllProCount = 0;
+  const myAllProNames = [];
+  ROLES.forEach(role => {
+    const roleCands = participants
+      .filter(x => x.p.role === role)
+      .sort((a, b) => {
+        const mvpTieA = (mvpPick && a.p.id === mvpPick.p.id) ? 60 : 0;
+        const mvpTieB = (mvpPick && b.p.id === mvpPick.p.id) ? 60 : 0;
+        return (b.perfScore + mvpTieB) - (a.perfScore + mvpTieA);
+      });
+    const best = roleCands[0];
+    if (!best) return;
+    const aw = ensurePlayerAwards(best.p);
+    aw.allProIntl = (aw.allProIntl || 0) + 1;
+    best.t.budget = (best.t.budget || 0) + cfg.allProPrize;
+    best.p.fans = Math.round((best.p.fans || 12000) + (tourneyCode === 'WORLDS' ? 9000 : 5000));
+    if (best.t.id === G.playerTeamId) {
+      myAllProCount++;
+      myAllProNames.push(`${best.p.name} (${role})`);
+    }
+    allProPlayers.push({
+      role,
+      playerId: best.p.id,
+      playerName: best.p.name,
+      teamId: best.t.id,
+      teamShort: best.t.short,
+      region: best.t.region,
+      ovr: best.p.ovr,
+      points: Math.round(best.perfScore),
+      prize: cfg.allProPrize
+    });
+  });
+
+  if (myAllProCount > 0) {
+    const myCash = myAllProCount * cfg.allProPrize;
+    recordFinanceEntry('prizes', myCash, `🌟 Đội Hình Tiêu Biểu ${cfg.name} (${myAllProCount} tuyển thủ)`, myAllProNames.join(', '));
+  }
+
+  G.intlAllPro[tourneyCode] = {
+    season: G.season,
+    tourney: tourneyCode,
+    tourneyName: cfg.name,
+    prizePerPlayer: cfg.allProPrize,
+    players: allProPlayers
+  };
+
+  // Reset điểm MVP Quốc tế tạm sau khi chốt giải
+  G.teams.forEach(t => (t.roster || []).forEach(p => { if (p) p.intlMvpPoints = 0; }));
+  G._liveIntlMvp = null;
+
+  if (mvpEntry) {
+    const gStr = (mvpEntry.gains || []).map(g => `+${g.delta} ${g.key.toUpperCase()}`).join(', ');
+    const myBonusTxt = myAllProCount > 0 ? ` • CLB bạn có ${myAllProCount} người lọt ĐHTB (+${fmtMoney(myAllProCount * cfg.allProPrize)})!` : '';
+    toast(`🌍 MVP ${cfg.name}: ${mvpEntry.playerName} (${mvpEntry.teamShort} • ${mvpEntry.region}) +${fmtMoney(cfg.mvpPrize)} ${gStr ? `[${gStr}]` : ''}${myBonusTxt}`, '#F59E0B');
+  }
+  return { mvp: mvpEntry, allPro: G.intlAllPro[tourneyCode] };
+}
+
+// Sau mùa giải: Trao Đội Hình Tiêu Biểu của từng giải khu vực (6 khu vực × 5 vị trí) + thưởng tiền
+function awardEndOfSeasonRegionalAllPro() {
+  G.regionalAllPro = {};
+  const splitMvpCountByPlayer = new Map();
+  (G.splitMvps || []).filter(x => x.season === G.season).forEach(sm => {
+    splitMvpCountByPlayer.set(sm.playerId, (splitMvpCountByPlayer.get(sm.playerId) || 0) + 1);
+  });
+
+  let myPlayers = [];
+  REGIONS.forEach(reg => {
+    const teamDomBonus = new Map();
+    [1, 2, 3].forEach(spNum => {
+      const br = G.playoffs?.[spNum]?.[reg.id];
+      if (br?.champion) teamDomBonus.set(br.champion, (teamDomBonus.get(br.champion) || 0) + 75);
+      if (br?.runnerUp) teamDomBonus.set(br.runnerUp, (teamDomBonus.get(br.runnerUp) || 0) + 38);
+      if (br?.thirdPlace) teamDomBonus.set(br.thirdPlace, (teamDomBonus.get(br.thirdPlace) || 0) + 18);
+    });
+    const regTeams = G.teams.filter(t => t.region === reg.id);
+    const chosen = [];
+    ROLES.forEach(role => {
+      const cands = [];
+      regTeams.forEach(t => {
+        const tBonus = teamDomBonus.get(t.id) || 0;
+        t.roster.slice(0, 5).forEach(p => {
+          if (!p || p.role !== role) return;
+          const spMvps = splitMvpCountByPlayer.get(p.id) || 0;
+          const score = (p.mvpPoints || 0) + spMvps * 140 + (p.ovr || 75) * 2.5 + tBonus;
+          cands.push({ p, t, score, spMvps });
+        });
+      });
+      cands.sort((a, b) => b.score - a.score || b.p.ovr - a.p.ovr);
+      const best = cands[0];
+      if (!best) return;
+      const aw = ensurePlayerAwards(best.p);
+      aw.allProRegional = (aw.allProRegional || 0) + 1;
+      best.t.budget = (best.t.budget || 0) + REGIONAL_ALLPRO_PRIZE;
+      best.p.fans = Math.round((best.p.fans || 10000) + 3000);
+      const row = {
+        role,
+        playerId: best.p.id,
+        playerName: best.p.name,
+        teamId: best.t.id,
+        teamShort: best.t.short,
+        ovr: best.p.ovr,
+        points: Math.round(best.p.mvpPoints || 0),
+        splitMvps: best.spMvps,
+        prize: REGIONAL_ALLPRO_PRIZE
+      };
+      chosen.push(row);
+      if (best.t.id === G.playerTeamId) myPlayers.push(row);
+    });
+    G.regionalAllPro[reg.id] = {
+      season: G.season,
+      region: reg.id,
+      prizePerPlayer: REGIONAL_ALLPRO_PRIZE,
+      players: chosen
+    };
+  });
+
+  const myTotalCash = myPlayers.length * REGIONAL_ALLPRO_PRIZE;
+  if (myTotalCash > 0) {
+    recordFinanceEntry(
+      'prizes',
+      myTotalCash,
+      `⭐ Đội Hình Tiêu Biểu ${G.playerRegion} (${myPlayers.length} tuyển thủ)`,
+      myPlayers.map(x => `${x.playerName} (${x.role})`).join(', ')
+    );
+  }
+  return { myPlayers, myTotalCash };
 }
 
 // ============================================================================
@@ -10693,7 +11008,7 @@ function updatePlayerPeakSnapshot(p) {
 function ensurePlayerAwards(p) {
   if (!p) return {};
   p.awards = Object.assign(
-    { gameMvp: 0, seriesMvp: 0, finalsMvp: 0, seasonMvp: 0, splitMvp: 0, intlMvp: 0, domesticTitles: 0, intlTitles: 0, worldsTitles: 0 },
+    { gameMvp: 0, seriesMvp: 0, finalsMvp: 0, seasonMvp: 0, splitMvp: 0, intlMvp: 0, allProRegional: 0, allProIntl: 0, domesticTitles: 0, intlTitles: 0, worldsTitles: 0 },
     p.awards || {}
   );
   return p.awards;
@@ -10716,20 +11031,6 @@ function recordTeamChampionshipAwards(teamId, kind) {
     }
     updatePlayerPeakSnapshot(p);
   });
-
-  // Với giải Quốc tế (First Stand / MSI / Worlds) nếu là trận AI tự đấu (chưa trao FMVP từ trận trực tiếp của người chơi), tự trao 1 MVP Quốc Tế cho ngôi sao nổi bật nhất đội vô địch
-  if (kind === 'first_stand' || kind === 'msi' || kind === 'worlds') {
-    const fmvpKey = `${G?.season || 2026}_${G?.week || 0}`;
-    if (G && G._lastIntlFmvpKey !== fmvpKey && starters.length) {
-      const mvpCand = [...starters].sort((a, b) => ((b.mvpPoints || 0) + b.ovr * 4) - ((a.mvpPoints || 0) + a.ovr * 4))[0];
-      if (mvpCand) {
-        const aw = ensurePlayerAwards(mvpCand);
-        aw.intlMvp = (aw.intlMvp || 0) + 1;
-        aw.finalsMvp = (aw.finalsMvp || 0) + 1;
-      }
-      G._lastIntlFmvpKey = fmvpKey;
-    }
-  }
 }
 
 function findOriginLegendMeta(p) {
@@ -11171,6 +11472,8 @@ function applyOffseasonPlayerAgingAndProgression(playerTeam) {
 
     p.age = (p.age || 21) + 1;
     p.mvpPoints = 0;
+    p.splitMvpPoints = 0;
+    p.intlMvpPoints = 0;
     p.seasonStatGain = 0;
     p.seasonManualTpGain = 0;
     p.seasonStats = { games: 0, wins: 0, k: 0, d: 0, a: 0 };
@@ -11442,35 +11745,25 @@ function processEndOfSeasonAwardsAndContracts() {
   const playerTeam = getPlayerTeam();
   // Snapshot every team's tournament achievements BEFORE offseason/new-season bracket resets!
   G.lastSeasonTeamPerf = computeSeasonTeamAchievementMap();
-  // 1. Crown Global Season MVP (across all 58 teams)
-  const allEntries = [];
-  G.teams.forEach(t => t.roster.slice(0, 5).forEach(p => { updatePlayerPeakSnapshot(p); allEntries.push({ p, t }); }));
-  allEntries.sort((a, b) => (b.p.mvpPoints || 0) - (a.p.mvpPoints || 0) || b.p.ovr - a.p.ovr);
-  const seasonMvp = allEntries[0];
-  let mvpRep = { gains: [], potDelta: 0, ovrDelta: 0 };
-  if (seasonMvp) {
-    mvpRep = applyBalancedStatGrowth(seasonMvp.p, 5, { isMajorAward: true, potBonus: 2 });
-    updatePlayerPeakSnapshot(seasonMvp.p);
-    seasonMvp.p.awards = seasonMvp.p.awards || { gameMvp: 0, seriesMvp: 0, finalsMvp: 0, seasonMvp: 0, splitMvp: 0 };
-    seasonMvp.p.awards.seasonMvp = (seasonMvp.p.awards.seasonMvp || 0) + 1;
-    if (seasonMvp.t.id === playerTeam.id) {
-      playerTeam.budget += 300000;
-      playerTeam.fame += 120;
-    }
-    G.seasonAwards = G.seasonAwards || [];
-    G.seasonAwards.unshift({
-      season: G.season,
-      playerId: seasonMvp.p.id,
-      playerName: seasonMvp.p.name,
-      role: seasonMvp.p.role,
-      teamName: seasonMvp.t.name,
-      teamShort: seasonMvp.t.short,
-      region: seasonMvp.t.region,
-      points: Math.round(seasonMvp.p.mvpPoints || 0),
-      ovr: seasonMvp.p.ovr,
-      gains: mvpRep.gains
-    });
-  }
+  // 1. Update peak snapshots & crown End-of-Season Regional All-Pro Teams across all 6 regions (5 roles × 6 regions, +$60K/player)
+  G.teams.forEach(t => (t.roster || []).slice(0, 5).forEach(p => { if (p) updatePlayerPeakSnapshot(p); }));
+  const regionalAllProRes = awardEndOfSeasonRegionalAllPro();
+  const seasonSplitMvps = (G.splitMvps || []).filter(x => x.season === G.season);
+  const seasonIntlMvps = (G.intlMvps || []).filter(x => x.season === G.season);
+  const mvpIds = new Set([...seasonSplitMvps.map(x => x.playerId), ...seasonIntlMvps.map(x => x.playerId)]);
+  const uniqueRegMvpCount = new Set(seasonSplitMvps.map(x => x.playerId)).size;
+  const uniqueIntlMvpCount = new Set(seasonIntlMvps.map(x => x.playerId)).size;
+
+  G.seasonAwards = G.seasonAwards || [];
+  G.seasonAwards.unshift({
+    season: G.season,
+    kind: 'summary',
+    intlMvps: seasonIntlMvps.map(x => ({ tourney: x.tourney, tourneyName: x.tourneyName, playerName: x.playerName, teamShort: x.teamShort, region: x.region, role: x.role, ovr: x.ovr })),
+    regionalMvpTotal: seasonSplitMvps.length,
+    uniqueRegMvpCount,
+    uniqueIntlMvpCount,
+    myRegionMvps: seasonSplitMvps.filter(x => x.region === G.playerRegion).map(x => ({ split: x.split, playerName: x.playerName, teamShort: x.teamShort }))
+  });
 
   // 2. Evaluate EVERY AI Club's Season Tier (Contender / Balanced / Rebuild) & Financial Health
   evaluateAiTeamStrategies();
@@ -11538,7 +11831,7 @@ function processEndOfSeasonAwardsAndContracts() {
 
       if ((p.contractEndSeason || G.season) <= G.season) {
         const ovrGap = p.ovr - teamAvgOvr;
-        const isFranchise = top2Ids.has(p.id) || (seasonMvp && seasonMvp.p.id === p.id);
+        const isFranchise = top2Ids.has(p.id) || mvpIds.has(p.id);
         const isYoungGem = p.age <= 21 && (p.pot || p.ovr) >= 84;
         let resignChance = 0.55;
 
@@ -11629,27 +11922,81 @@ function processEndOfSeasonAwardsAndContracts() {
     .map(rk => ({ rk, c: playerTeam.coaches?.[rk] }))
     .filter(x => x.c && (x.c.contractEndSeason || G.season) <= G.season);
 
+  const myRegAllPro = G.regionalAllPro?.[G.playerRegion];
+  const myRegSplitMvps = seasonSplitMvps.filter(x => x.region === G.playerRegion);
+  const intlOrder = ['FIRST_STAND', 'MSI', 'WORLDS'];
+
   // Show End-of-Season Awards & Stove League Opening Modal
   openModal(`
     <div class="flex items-center justify-between mb-2">
       <div>
         <span class="badge tag-legend">🏆 LỄ TRAO GIẢI CUỐI MÙA ${G.season}</span>
-        <h2 class="font-title text-gold-bright mt-1">MVP Mùa Giải & Khai Mạc Chợ Chuyển Nhượng (Tháng 12 • W45–47)</h2>
+        <h2 class="font-title text-gold-bright mt-1">Vinh Danh MVP, Đội Hình Tiêu Biểu & Khai Mạc Chuyển Nhượng (W45–47)</h2>
       </div>
       <button class="btn btn-sm btn-ghost" onclick="closeModal()">✖ Đóng</button>
     </div>
-    ${seasonMvp ? `
-    <div class="panel-cyan flex flex-wrap items-center justify-between gap-3 mb-3" style="border-color:#F59E0B;">
-      <div class="flex items-center gap-3">
-        ${renderAsset('players', seasonMvp.p.id, seasonMvp.p.name, '#F59E0B', 'asset-lg')}
-        <div>
-          <span class="badge tag-legend">👑 MVP MÙA GIẢI ${G.season} (SEASON MVP)</span>
-          <h3 class="font-title text-gold-bright mt-1" style="font-size:20px;">${seasonMvp.p.name} — ${seasonMvp.t.name} (${seasonMvp.t.region})</h3>
-          <div class="text-cyan" style="font-size:12px;">Điểm MVP: <b>${Math.round(seasonMvp.p.mvpPoints)}</b> • OVR mới: <b class="text-gold">${seasonMvp.p.ovr}</b> (POT ${seasonMvp.p.pot})</div>
-          <div class="mt-1">${fmtGrowthBadges(mvpRep, true) || '<span class="growth-pill mvp">Đỉnh Cao Phong Độ</span>'} ${seasonMvp.t.id === playerTeam.id ? '<span class="badge tier-A">+$300K Thưởng CLB</span>' : ''}</div>
-        </div>
+
+    <div class="panel-cyan mb-3" style="border-color:#F59E0B;">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <span class="badge tag-legend">🌍 MVP & ĐỘI HÌNH TIÊU BIỂU GIẢI QUỐC TẾ (${uniqueIntlMvpCount}/${seasonIntlMvps.length || 3} người nhận MVP)</span>
+        <span class="text-muted" style="font-size:11px;">Thưởng chỉ số & tiền thưởng cao nhất năm</span>
       </div>
-    </div>` : ''}
+      <div class="grid grid-3 gap-2">
+        ${intlOrder.map(code => {
+          const cfg = INTL_AWARD_CONFIG[code];
+          const mv = seasonIntlMvps.find(x => x.tourney === code);
+          const ap = G.intlAllPro?.[code];
+          return `<div class="card" style="padding:8px 10px;border-color:rgba(245,158,11,0.45);">
+            <div class="flex items-center justify-between gap-1 mb-1">
+              <b class="text-gold" style="font-size:12px;">👑 ${cfg.name}</b>
+              <span class="badge tier-Sp" style="font-size:9.5px;">+${fmtMoney(cfg.mvpPrize)}</span>
+            </div>
+            ${mv ? `
+              <div style="font-size:12px;"><b>${escHtml(mv.playerName)}</b> <span class="text-cyan">(${mv.teamShort} • ${mv.region})</span></div>
+              <div class="text-muted" style="font-size:10.5px;">${mv.role} • OVR ${mv.ovr} • +${cfg.mvpStatPts} chỉ số, +${cfg.mvpPotBonus} POT</div>
+            ` : `<div class="text-muted" style="font-size:11px;">Chưa có dữ liệu</div>`}
+            ${ap?.players?.length ? `
+              <div class="mt-1 pt-1" style="border-top:1px solid rgba(255,255,255,0.08);font-size:10px;line-height:1.45;">
+                <b class="text-cyan">🌟 ĐHTB (+${fmtMoney(cfg.allProPrize)}/người):</b><br>
+                ${ap.players.map(pl => `<span style="margin-right:4px;"><b>${pl.role}</b> ${escHtml(pl.playerName)} (${pl.teamShort})</span>`).join('')}
+              </div>` : ''}
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+
+    <div class="grid grid-2 mb-3">
+      <div class="panel" style="border-color:rgba(10,200,185,0.5);">
+        <div class="flex flex-wrap items-center justify-between gap-1 mb-2">
+          <b class="text-cyan" style="font-size:12.5px;">⭐ Đội Hình Tiêu Biểu ${G.playerRegion} (+${fmtMoney(REGIONAL_ALLPRO_PRIZE)}/người)</b>
+          ${regionalAllProRes.myTotalCash > 0 ? `<span class="badge tier-A">CLB bạn +${fmtMoney(regionalAllProRes.myTotalCash)}</span>` : ''}
+        </div>
+        <div class="flex-col gap-1" style="font-size:11.5px;">
+          ${(myRegAllPro?.players || []).map(pl => `
+            <div class="flex items-center justify-between" style="padding:3px 6px;border-radius:4px;background:${pl.teamId === playerTeam.id ? 'rgba(10,200,185,0.16)' : 'rgba(255,255,255,0.03)'};">
+              <span><span class="badge tier-A" style="font-size:9px;min-width:34px;text-align:center;">${pl.role}</span> <b>${escHtml(pl.playerName)}</b> <span class="text-muted">(${pl.teamShort} • OVR ${pl.ovr})</span></span>
+              <span class="text-gold font-num" style="font-size:10.5px;">+${fmtMoney(pl.prize)}</span>
+            </div>`).join('') || '<span class="text-muted">Chưa có dữ liệu.</span>'}
+        </div>
+        <div class="text-muted mt-2" style="font-size:10.5px;">✅ Đã trao ĐHTB cho cả <b>6 khu vực</b> (30 suất). Xem đủ 6 khu vực tại tab <b>Lịch & MVP</b>.</div>
+      </div>
+
+      <div class="panel" style="border-color:rgba(200,170,110,0.45);">
+        <div class="flex flex-wrap items-center justify-between gap-1 mb-2">
+          <b class="text-gold" style="font-size:12.5px;">🏅 MVP Khu Vực Mùa ${G.season} (6 KV × 3 Split)</b>
+          <span class="badge tier-S">${uniqueRegMvpCount} người / ${seasonSplitMvps.length} giải</span>
+        </div>
+        <div class="text-muted mb-1" style="font-size:10.5px;">Mỗi MVP Khu vực nhận <b>+2 chỉ số</b> & <b>+${fmtMoney(REGIONAL_MVP_PRIZE)}</b> (tối đa 18 người/năm nếu không trùng):</div>
+        <div class="flex-col gap-1" style="font-size:11.5px;">
+          ${myRegSplitMvps.map(sm => `
+            <div class="flex items-center justify-between" style="padding:3px 6px;border-radius:4px;background:${sm.teamId === playerTeam.id ? 'rgba(250,204,21,0.14)' : 'rgba(255,255,255,0.03)'};">
+              <span><b class="text-gold">S${sm.splitNum}</b> ${escHtml(sm.split)}: <b>${escHtml(sm.playerName)}</b> (${sm.teamShort})</span>
+              <span class="text-cyan font-num" style="font-size:10.5px;">+${fmtMoney(sm.prize || REGIONAL_MVP_PRIZE)}</span>
+            </div>`).join('') || '<span class="text-muted">Chưa có dữ liệu.</span>'}
+        </div>
+        <div class="text-muted mt-2" style="font-size:10.5px;">Tổng đã vinh danh <b>${seasonSplitMvps.length} MVP khu vực</b> trên 6 khu vực (${uniqueRegMvpCount} tuyển thủ khác nhau).</div>
+      </div>
+    </div>
     ${mcOff.offers.length ? `
     <div class="panel mb-3" style="border-color:#0AC8B9;background:linear-gradient(135deg,rgba(10,200,185,0.14),rgba(10,20,40,0.92));">
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -12245,8 +12592,10 @@ function simulateRegionRound(regionId, splitNum, roundIdx) {
     if (winTeam && winTeam.roster.length >= 5) {
       const star = [...winTeam.roster.slice(0, 5)].sort((x, y) => (y.ovr + randInt(-4, 6)) - (x.ovr + randInt(-4, 6)))[0];
       if (star) {
-        star.mvpPoints = (star.mvpPoints || 0) + randInt(40, 78);
-        star.awards = star.awards || { gameMvp: 0, seriesMvp: 0, finalsMvp: 0, seasonMvp: 0, splitMvp: 0 };
+        const bgMvpPts = randInt(40, 78);
+        star.mvpPoints = (star.mvpPoints || 0) + bgMvpPts;
+        star.splitMvpPoints = (star.splitMvpPoints || 0) + bgMvpPts;
+        star.awards = ensurePlayerAwards(star);
         star.awards.gameMvp = (star.awards.gameMvp || 0) + 1;
         if (Math.random() < 0.16) applyBalancedStatGrowth(star, 1);
       }
@@ -12420,7 +12769,7 @@ function advanceWeek(playerWonLast = true, lastScoreBlue = null, lastScoreRed = 
     // End Split 1 (Tháng 1-2) -> Finalize all 6 regional brackets, Split 1 MVP & Setup 8-Team First Stand!
     resolveRegionalPlayoffFinals(1, playerWonLast, lastScoreBlue, lastScoreRed, lastOppId);
     const sp1Name = getRegionSplitMeta(G.playerRegion, 1).name;
-    awardSplitMvp(sp1Name);
+    awardSplitMvp(sp1Name, 1);
     const myBr = G.playoffs[1][G.playerRegion];
     const playerWonSplit1 = myBr?.champion === G.playerTeamId;
     const playerInFS = playerWonSplit1 || (['LCK', 'LPL'].includes(G.playerRegion) && myBr?.runnerUp === G.playerTeamId);
@@ -12447,6 +12796,7 @@ function advanceWeek(playerWonLast = true, lastScoreBlue = null, lastScoreRed = 
   } else if (G.week === 12) {
     // End First Stand (Tháng 3) -> Winner's Region gets MSI Play-In Bye + Open Mid-Season Transfer Window (T4: W13-14)
     advanceFirstStandBracket(12, playerWonLast, lastScoreBlue, lastScoreRed, lastOppId);
+    awardInternationalTournamentHonors('FIRST_STAND');
     const fs = G.intlBrackets?.FIRST_STAND;
     const playerWonFS = fs?.champion === G.playerTeamId || (G.international?.playerIn && playerWonLast);
     if (playerWonFS) {
@@ -12476,7 +12826,7 @@ function advanceWeek(playerWonLast = true, lastScoreBlue = null, lastScoreRed = 
     // End Split 2 (Tháng 5-6) -> Finalize all 6 regional brackets, Split 2 MVP & Setup 11-Team MSI!
     resolveRegionalPlayoffFinals(2, playerWonLast, lastScoreBlue, lastScoreRed, lastOppId);
     const sp2Name = getRegionSplitMeta(G.playerRegion, 2).name;
-    awardSplitMvp(sp2Name);
+    awardSplitMvp(sp2Name, 2);
     const myBr = G.playoffs[2][G.playerRegion];
     const isSeed1 = myBr?.champion === G.playerTeamId;
     const inTop2 = G.playerRegion === 'CBLOL' ? isSeed1 : (isSeed1 || myBr?.runnerUp === G.playerTeamId);
@@ -12505,6 +12855,7 @@ function advanceWeek(playerWonLast = true, lastScoreBlue = null, lastScoreRed = 
   } else if (G.week === 27) {
     // End MSI (Tháng 7) -> Real MSI Champion + Real Top 2 MSI Regions (+1 Worlds Bonus Seed each!)
     advanceMsiBracket(27, playerWonLast, lastScoreBlue, lastScoreRed, lastOppId);
+    awardInternationalTournamentHonors('MSI');
     const msi = G.intlBrackets?.MSI;
     const playerWonMsi = msi?.champion === G.playerTeamId || (G.international?.playerIn && playerWonLast);
     G.msiBonusRegions = (msi?.top2Regions && msi.top2Regions.length === 2) ? msi.top2Regions : ['LCK', 'LPL'];
@@ -12533,7 +12884,7 @@ function advanceWeek(playerWonLast = true, lastScoreBlue = null, lastScoreRed = 
     // End Split 3 (Tháng 9-10) -> Finalize all 6 regional brackets, Split 3 MVP & Setup 19-Team CKTG Worlds!
     resolveRegionalPlayoffFinals(3, playerWonLast, lastScoreBlue, lastScoreRed, lastOppId);
     const sp3Name = getRegionSplitMeta(G.playerRegion, 3).name;
-    awardSplitMvp(sp3Name);
+    awardSplitMvp(sp3Name, 3);
     const myBr = G.playoffs[3][G.playerRegion];
     if (myBr?.champion === G.playerTeamId) {
       G.trophies.regional++; G.seasonTitles.s3 = true; team.budget += 600000;
@@ -12558,6 +12909,7 @@ function advanceWeek(playerWonLast = true, lastScoreBlue = null, lastScoreRed = 
   } else if (G.week === 44) {
     // End CKTG Worlds (Tháng 11) -> Finalize Worlds Champion + Season MVP + Open Pre-Season Transfer Window (T12: W45-47)!
     advanceWorldsBracket(44, playerWonLast, lastScoreBlue, lastScoreRed, lastOppId);
+    const worldsHonors = awardInternationalTournamentHonors('WORLDS');
     const wd = G.intlBrackets?.WORLDS;
     const playerWonWorlds = wd?.champion === G.playerTeamId || (G.international?.playerIn && playerWonLast);
     if (playerWonWorlds) {
@@ -12568,7 +12920,7 @@ function advanceWeek(playerWonLast = true, lastScoreBlue = null, lastScoreRed = 
       const sp = getActiveSponsor();
       if (sp.type === 'intl_win') { team.budget += sp.bonus; recordFinanceEntry('sponsors', sp.bonus, `🤝 Thưởng KPI Tài Trợ (${sp.name})`, 'Vô địch CKTG Worlds'); }
       const topBlue = [...team.roster.slice(0, 5)].sort((a, b) => (b.mvpPoints || 0) - (a.mvpPoints || 0))[0] || team.roster[2];
-      G.hallOfFame.push({ season: G.season, team: team.name, region: team.region, mvp: topBlue.name });
+      G.hallOfFame.push({ season: G.season, team: team.name, region: team.region, mvp: worldsHonors?.mvp?.playerName || topBlue.name });
       if (team.region === 'LCP' && !G.milestones.includes('LCP Vô Địch Thế Giới')) G.milestones.push('LCP Vô Địch Thế Giới');
       if (G.seasonTitles.s1 && G.seasonTitles.fs && G.seasonTitles.s2 && G.seasonTitles.msi && G.seasonTitles.s3 && G.seasonTitles.worlds) {
         G.trophies.goldenRoad = true;
@@ -12579,7 +12931,7 @@ function advanceWeek(playerWonLast = true, lastScoreBlue = null, lastScoreRed = 
       const ct = getTeam(wd.champion);
       if (ct) {
         const star = [...ct.roster.slice(0, 5)].sort((a, b) => b.ovr - a.ovr)[0];
-        G.hallOfFame.push({ season: G.season, team: ct.name, region: ct.region, mvp: star ? star.name : 'MVP' });
+        G.hallOfFame.push({ season: G.season, team: ct.name, region: ct.region, mvp: worldsHonors?.mvp?.playerName || (star ? star.name : 'MVP') });
       }
     }
     const topChampId = Object.entries(G.telemetry[G.patch.version].champs).sort((a, b) => (b[1].picks + b[1].bans) - (a[1].picks + a[1].bans))[0]?.[0] || 'azir';
@@ -12647,6 +12999,10 @@ function advanceWeek(playerWonLast = true, lastScoreBlue = null, lastScoreRed = 
     G.weekSubMatch = 0;
     G.regionGroups = { 1: {}, 2: {}, 3: {} };
     G.splitMvps = [];
+    G.intlMvps = [];
+    G.regionalAllPro = {};
+    G.intlAllPro = {};
+    G._liveIntlMvp = null;
     G.standings = initRegionStandings(G.teams);
     setupAllRegionsForSplit(1);
     G.academyProspects = generateAcademyProspects(G.playerRegion, team.facilities.academy);
@@ -13158,10 +13514,88 @@ function renderCalendar(el) {
       </div>
 
       <div class="flex-col gap-3">
+        ${(() => {
+          const sIntlMvps = (G.intlMvps || []).filter(x => x.season === G.season);
+          const sSplitMvps = (G.splitMvps || []).filter(x => x.season === G.season);
+          const uniqReg = new Set(sSplitMvps.map(x => x.playerId)).size;
+          const uniqIntl = new Set(sIntlMvps.map(x => x.playerId)).size;
+          const activeReg = mvpRegionFilter === 'MY' ? G.playerRegion : mvpRegionFilter;
+          const shownSplitMvps = activeReg === 'ALL' ? sSplitMvps : sSplitMvps.filter(x => x.region === activeReg);
+          const shownAllProReg = activeReg === 'ALL' ? G.playerRegion : activeReg;
+          const regAllProObj = G.regionalAllPro?.[shownAllProReg];
+          const regFilterBtns = [['MY', `KV Bạn (${G.playerRegion})`], ['ALL', 'Tất cả 6 KV'], ...REGIONS.map(r => [r.id, r.id])];
+          return `
+        <div class="panel" style="border-color:rgba(245,158,11,0.45);">
+          <div class="flex flex-wrap items-center justify-between gap-1 mb-2">
+            <h3 class="font-title text-gold">🌍 MVP & ĐHTB Quốc Tế ${G.season}</h3>
+            <span class="badge tag-legend" style="font-size:10px;">${uniqIntl}/${sIntlMvps.length || 0} (tối đa 3 MVP/năm)</span>
+          </div>
+          <div class="flex-col gap-2">
+            ${['FIRST_STAND', 'MSI', 'WORLDS'].map(code => {
+              const cfg = INTL_AWARD_CONFIG[code];
+              const mv = sIntlMvps.find(x => x.tourney === code);
+              const ap = G.intlAllPro?.[code];
+              return `<div class="card" style="padding:7px 9px;border-color:${mv ? 'rgba(245,158,11,0.45)' : 'rgba(255,255,255,0.08)'};">
+                <div class="flex items-center justify-between gap-1">
+                  <b class="text-gold" style="font-size:11.5px;">👑 ${cfg.name}</b>
+                  <span class="text-muted" style="font-size:10px;">+${cfg.mvpStatPts} chỉ số (+${cfg.mvpPotBonus} POT) • +${fmtMoney(cfg.mvpPrize)}</span>
+                </div>
+                ${mv ? `
+                  <div class="mt-1" style="font-size:11.5px;">
+                    <b>${escHtml(mv.playerName)}</b> <span class="text-cyan">(${mv.teamShort} • ${mv.region} • ${mv.role})</span>
+                    <span class="badge tier-Sp" style="font-size:9px;margin-left:4px;">OVR ${mv.ovr}</span>
+                  </div>
+                  ${ap?.players?.length ? `
+                    <div class="mt-1 pt-1" style="border-top:1px solid rgba(255,255,255,0.08);font-size:10px;color:#CBD5E1;line-height:1.45;">
+                      <b class="text-cyan">🌟 ĐHTB (+${fmtMoney(cfg.allProPrize)}/người):</b>
+                      ${ap.players.map(pl => `<span style="margin-right:5px;"><b>${pl.role}</b> ${escHtml(pl.playerName)} (${pl.teamShort})</span>`).join('')}
+                    </div>` : ''}
+                ` : `<div class="text-muted mt-1" style="font-size:10.5px;">Trao khi kết thúc ${cfg.name} (${code === 'FIRST_STAND' ? 'W12' : code === 'MSI' ? 'W27' : 'W44'})</div>`}
+              </div>`;
+            }).join('')}
+          </div>
+        </div>
+
         <div class="panel">
           <div class="flex flex-wrap items-center justify-between gap-1 mb-2">
-            <h3 class="font-title text-gold">🏆 Cuộc Đua MVP Mùa Giải ${G.season}</h3>
-            <span class="text-muted" style="font-size:10.5px;">Trao đầu Tháng 12 (W45)</span>
+            <h3 class="font-title text-gold">🏅 MVP Khu Vực (6 KV × 3 Split)</h3>
+            <span class="badge tier-S" style="font-size:10px;">${uniqReg} người / ${sSplitMvps.length}/18 giải</span>
+          </div>
+          <div class="flex flex-wrap gap-1 mb-2">
+            ${regFilterBtns.map(([k, lbl]) => `<button class="btn btn-sm ${mvpRegionFilter === k ? 'btn-cyan' : 'btn-ghost'}" style="padding:2px 7px;font-size:10px;" onclick="mvpRegionFilter='${k}';switchTab('calendar')">${lbl}</button>`).join('')}
+          </div>
+          ${shownSplitMvps.length ? `
+            <div class="flex-col gap-1" style="max-height:210px;overflow-y:auto;font-size:11px;">
+              ${shownSplitMvps.map(sm => {
+                const isMine = sm.teamId === team.id;
+                return `<div class="flex items-center justify-between gap-1" style="padding:4px 7px;border-radius:5px;background:${isMine ? 'rgba(250,204,21,0.14)' : 'rgba(255,255,255,0.03)'};">
+                  <span><span class="badge tier-B" style="font-size:9px;">${sm.region} S${sm.splitNum || ''}</span> <b>${escHtml(sm.playerName || sm.player)}</b> <span class="text-muted">(${sm.teamShort || sm.team}${sm.role ? ` • ${sm.role}` : ''})</span></span>
+                  <span class="text-gold font-num" style="font-size:10px;white-space:nowrap;">+2 chỉ số • +${fmtMoney(sm.prize || REGIONAL_MVP_PRIZE)}</span>
+                </div>`;
+              }).join('')}
+            </div>` : `<div class="text-muted" style="font-size:11px;">Chưa có MVP Khu vực nào được trao (chốt cuối Split 1 W9, Split 2 W23, Split 3 W38).</div>`}
+
+          <div class="mt-2 pt-2" style="border-top:1px solid rgba(200,170,110,0.18);">
+            <div class="flex items-center justify-between mb-1">
+              <b class="text-cyan" style="font-size:11.5px;">⭐ Đội Hình Tiêu Biểu ${shownAllProReg} (+${fmtMoney(REGIONAL_ALLPRO_PRIZE)}/người)</b>
+              <span class="text-muted" style="font-size:10px;">Chốt cuối mùa (W45)</span>
+            </div>
+            ${regAllProObj?.players?.length ? `
+              <div class="flex-col gap-1" style="font-size:11px;">
+                ${regAllProObj.players.map(pl => `
+                  <div class="flex items-center justify-between" style="padding:3px 6px;border-radius:4px;background:${pl.teamId === team.id ? 'rgba(10,200,185,0.15)' : 'rgba(255,255,255,0.03)'};">
+                    <span><span class="badge tier-A" style="font-size:9px;min-width:32px;text-align:center;">${pl.role}</span> <b>${escHtml(pl.playerName)}</b> <span class="text-muted">(${pl.teamShort} • OVR ${pl.ovr})</span></span>
+                    <span class="text-gold font-num" style="font-size:10px;">+${fmtMoney(pl.prize)}</span>
+                  </div>`).join('')}
+              </div>` : `<div class="text-muted" style="font-size:10.5px;">ĐHTB 6 khu vực sẽ được công bố & thưởng tiền sau mùa giải (đầu W45).</div>`}
+          </div>
+        </div>`;
+        })()}
+
+        <div class="panel">
+          <div class="flex flex-wrap items-center justify-between gap-1 mb-2">
+            <h3 class="font-title text-gold">🏆 Top 10 Điểm MVP Mùa ${G.season}</h3>
+            <span class="text-muted" style="font-size:10.5px;">Xét MVP Split & ĐHTB</span>
           </div>
           <div class="table-scroll">
             <table>
@@ -13181,13 +13615,6 @@ function renderCalendar(el) {
               </tbody>
             </table>
           </div>
-          ${(G.splitMvps || []).length ? `
-            <div class="mt-2 pt-2" style="border-top:1px solid rgba(200,170,110,0.18);font-size:11px;">
-              <b class="text-gold">⚡ Split MVP Đã Trao:</b>
-              <div class="flex flex-wrap gap-1 mt-1">
-                ${G.splitMvps.map(sm => `<span class="growth-pill mvp">${sm.split}: ${sm.playerName || sm.player} (${sm.teamShort || sm.team})</span>`).join('')}
-              </div>
-            </div>` : ''}
         </div>
 
         <div class="panel">
@@ -13214,11 +13641,12 @@ function renderCalendar(el) {
         </div>
 
         <div class="panel" style="font-size:11px;line-height:1.55;">
-          <b class="text-gold">⚖️ Cơ Chế Tăng Chỉ Số Cân Bằng (MVP & Chung Kết)</b>
+          <b class="text-gold">⚖️ Cơ Chế MVP & Đội Hình Tiêu Biểu (Khu Vực & Quốc Tế)</b>
           <div class="text-muted mt-1">
-            • <b>Game MVP:</b> Nhận mức tăng chỉ số vượt trội đồng đội sau mỗi ván thắng/thua.<br>
-            • <b>Series MVP / Finals MVP / Split & Season MVP:</b> Nhận đợt nâng cấp mạnh (+3 đến +5 điểm chỉ số, +1 POT cho FMVP & Season MVP).<br>
-            • <b>Vòng Chung Kết (W9, W12, W23, W27, W38, W44):</b> Thưởng tiến bộ cao hơn trận thường nhưng giới hạn tối đa <b>12 điểm/mùa</b> (16 với danh hiệu lớn) & giảm dần khi chỉ số ≥ 91 để giữ game cân bằng.
+            • <b>MVP Khu Vực (6 KV × 3 Split = tối đa 18 người/năm):</b> Mỗi Split trao 1 MVP cho từng khu vực → nhận <b>+2 chỉ số</b> (nhẹ) & thưởng <b>+${fmtMoney(REGIONAL_MVP_PRIZE)}</b>. Một tuyển thủ xuất sắc có thể nhận hơn 2 mùa.<br>
+            • <b>Đội Hình Tiêu Biểu Khu Vực (cuối mùa W45):</b> 5 vị trí xuất sắc nhất mỗi khu vực (cả 6 KV) → thưởng thêm <b>+${fmtMoney(REGIONAL_ALLPRO_PRIZE)}/người</b>.<br>
+            • <b>MVP Giải Quốc Tế (tối đa 3 người/năm):</b> 1 First Stand (<b>+3 chỉ số, +1 POT, +$220K</b>), 1 MSI (<b>+4 chỉ số, +1 POT, +$320K</b>), 1 CKTG Worlds (<b>+5 chỉ số, +2 POT, +$450K</b>) — cao hơn hẳn giải khu vực.<br>
+            • <b>Đội Hình Tiêu Biểu Quốc Tế:</b> Mỗi giải Quốc tế chọn ĐHTB 5 vị trí thưởng thêm tiền (<b>+$90K / +$120K / +$180K</b> mỗi người).
           </div>
         </div>
       </div>
@@ -13635,12 +14063,14 @@ function renderPlayerDetailCard(p, idx, isStarter) {
   const endS = p.contractEndSeason || G.season;
   const yrsLeft = Math.max(0, endS - G.season);
   const isExpiring = endS <= G.season;
-  const aw = p.awards || { gameMvp: 0, seriesMvp: 0, finalsMvp: 0, seasonMvp: 0, splitMvp: 0 };
+  const aw = ensurePlayerAwards(p);
   const awardPills = [
-    aw.seasonMvp ? `<span class="growth-pill mvp">⭐ ${aw.seasonMvp} MVP Mùa</span>` : '',
+    aw.intlMvp ? `<span class="growth-pill mvp">🌍 ${aw.intlMvp} MVP Quốc Tế</span>` : '',
+    aw.splitMvp ? `<span class="growth-pill mvp">🏅 ${aw.splitMvp} MVP Khu Vực</span>` : '',
+    aw.allProIntl ? `<span class="growth-pill mvp">🌟 ${aw.allProIntl} ĐHTB Quốc Tế</span>` : '',
+    aw.allProRegional ? `<span class="growth-pill">⭐ ${aw.allProRegional} ĐHTB Khu Vực</span>` : '',
     aw.finalsMvp ? `<span class="growth-pill mvp">👑 ${aw.finalsMvp} FMVP</span>` : '',
-    aw.seriesMvp ? `<span class="growth-pill mvp">🏅 ${aw.seriesMvp} Series MVP</span>` : '',
-    aw.splitMvp ? `<span class="growth-pill mvp">⚡ ${aw.splitMvp} Split MVP</span>` : '',
+    aw.seriesMvp ? `<span class="growth-pill">🎖️ ${aw.seriesMvp} Series MVP</span>` : '',
     aw.gameMvp ? `<span class="growth-pill">🏆 ${aw.gameMvp} Game MVP</span>` : ''
   ].filter(Boolean).join('');
   const tw = getTransferWindowInfo();
@@ -15184,15 +15614,17 @@ function openPlayerProfileModal(playerId, sourceType = '', teamId = '') {
           </div>`;
         }).join('')}
       </div>
-      ${(aw.worldsTitles || aw.intlTitles || aw.domesticTitles || aw.intlMvp || aw.seasonMvp || aw.finalsMvp || aw.splitMvp || aw.seriesMvp || aw.gameMvp) ? `
+      ${(aw.worldsTitles || aw.intlTitles || aw.domesticTitles || aw.intlMvp || aw.splitMvp || aw.allProIntl || aw.allProRegional || aw.seasonMvp || aw.finalsMvp || aw.seriesMvp || aw.gameMvp) ? `
         <div class="flex flex-wrap gap-1 mt-2" style="font-size:11px;">
           ${aw.worldsTitles ? `<span class="badge tag-legend">👑 ${aw.worldsTitles}x Vô Địch CKTG</span>` : ''}
           ${aw.intlTitles ? `<span class="badge tier-Sp">🌍 ${aw.intlTitles}x Cúp Quốc Tế</span>` : ''}
           ${aw.domesticTitles ? `<span class="badge tier-S">🏆 ${aw.domesticTitles}x Cúp Quốc Nội</span>` : ''}
-          ${aw.intlMvp ? `<span class="badge tag-legend">⚡ ${aw.intlMvp}x MVP Quốc Tế</span>` : ''}
+          ${aw.intlMvp ? `<span class="badge tag-legend">🌍 ${aw.intlMvp}x MVP Quốc Tế</span>` : ''}
+          ${aw.splitMvp ? `<span class="badge tier-S">🏅 ${aw.splitMvp}x MVP Khu Vực</span>` : ''}
+          ${aw.allProIntl ? `<span class="badge tier-Sp">🌟 ${aw.allProIntl}x ĐHTB Quốc Tế</span>` : ''}
+          ${aw.allProRegional ? `<span class="badge tier-A">⭐ ${aw.allProRegional}x ĐHTB Khu Vực</span>` : ''}
           ${aw.seasonMvp ? `<span class="badge tag-legend">🏆 ${aw.seasonMvp}x Season MVP</span>` : ''}
           ${aw.finalsMvp ? `<span class="badge tier-Sp">🔥 ${aw.finalsMvp}x Finals MVP</span>` : ''}
-          ${aw.splitMvp ? `<span class="badge tier-S">⭐ ${aw.splitMvp}x Split MVP</span>` : ''}
           ${aw.seriesMvp ? `<span class="badge tier-A">🎖️ ${aw.seriesMvp}x Series MVP</span>` : ''}
           ${aw.gameMvp ? `<span class="badge tier-B">🏅 ${aw.gameMvp}x Game MVP</span>` : ''}
         </div>` : ''}
@@ -17664,8 +18096,14 @@ function renderLeague(el) {
           ${G.hallOfFame.length ? G.hallOfFame.map(h => `<div class="card mb-1">🏆 <b>CKTG ${h.season}</b>: ${h.team} (${h.region}) — FMVP: ${h.mvp}</div>`).join('') : '<p class="text-muted">Chưa có nhà vô địch CKTG nào được ghi danh.</p>'}
         </div>
         <div>
-          <h3 class="font-title text-gold mb-2">👑 Bảng Vàng MVP Mùa Giải</h3>
-          ${(G.seasonAwards || []).length ? G.seasonAwards.map(a => `<div class="card mb-1">⭐ <b>Mùa ${a.season}</b>: <b class="text-gold">${a.playerName || a.player}</b> (${a.role} • ${a.teamName || a.team} — ${a.region}) • OVR ${a.ovr} • ${Math.round(a.points)} điểm MVP</div>`).join('') : '<p class="text-muted">MVP Mùa Giải sẽ được vinh danh vào đầu Tháng 12 (Tuần 45).</p>'}
+          <h3 class="font-title text-gold mb-2">👑 Bảng Vàng MVP Quốc Tế & Khu Vực</h3>
+          ${(G.seasonAwards || []).length ? G.seasonAwards.map(a => a.kind === 'summary'
+            ? `<div class="card mb-1" style="font-size:11.5px;line-height:1.5;">
+                <b>Mùa ${a.season}</b> • <span class="text-cyan">${a.uniqueRegMvpCount || 0}/${a.regionalMvpTotal || 18} MVP Khu Vực</span><br>
+                🌍 ${(a.intlMvps || []).map(m => `<b>${m.tourneyName}:</b> <span class="text-gold">${escHtml(m.playerName)}</span> (${m.teamShort})`).join(' • ') || 'Chưa có MVP Quốc tế'}
+              </div>`
+            : `<div class="card mb-1">⭐ <b>Mùa ${a.season}</b>: <b class="text-gold">${a.playerName || a.player}</b> (${a.role} • ${a.teamName || a.team} — ${a.region}) • OVR ${a.ovr} • ${Math.round(a.points)} điểm MVP</div>`
+          ).join('') : '<p class="text-muted">Tổng kết MVP Quốc tế & 18 MVP Khu vực sẽ được lưu vào đầu Tháng 12 (Tuần 45).</p>'}
         </div>
       </div>
     </div>`;
@@ -30621,6 +31059,8 @@ function endLiveGame(blueWin) {
       }
     }
     p.mvpPoints = (p.mvpPoints || 0) + mvpPtsGain;
+    if (M.meta.isIntl) p.intlMvpPoints = (p.intlMvpPoints || 0) + mvpPtsGain;
+    else p.splitMvpPoints = (p.splitMvpPoints || 0) + mvpPtsGain;
     const rep = applyBalancedStatGrowth(p, pts, { isMajorAward: isMvp && importance === 'finals' });
     growthByUnitId[p.id] = rep;
 
@@ -30916,14 +31356,21 @@ function finishSingleGame(blueWin) {
         const isFmvp = importance === 'finals';
         const sRep = applyBalancedStatGrowth(best.p, isFmvp ? 4 : 3, { isMajorAward: true, potBonus: isFmvp ? 1 : 0 });
         best.p.awards = ensurePlayerAwards(best.p);
+        const seriesBonusPts = isFmvp ? 320 : 180;
         if (isFmvp) {
           best.p.awards.finalsMvp = (best.p.awards.finalsMvp || 0) + 1;
           if (M.meta.isIntl) {
-            best.p.awards.intlMvp = (best.p.awards.intlMvp || 0) + 1;
-            G._lastIntlFmvpKey = `${G.season}_${G.week}`;
+            G._liveIntlMvp = {
+              key: `${G.season}_${G.week}`,
+              playerId: best.p.id,
+              teamId: playerWon ? M.blue.id : M.red.id,
+              alreadyCountedFmvp: true
+            };
           }
         } else best.p.awards.seriesMvp = (best.p.awards.seriesMvp || 0) + 1;
-        best.p.mvpPoints = (best.p.mvpPoints || 0) + (isFmvp ? 320 : 180);
+        best.p.mvpPoints = (best.p.mvpPoints || 0) + seriesBonusPts;
+        if (M.meta.isIntl) best.p.intlMvpPoints = (best.p.intlMvpPoints || 0) + seriesBonusPts;
+        else best.p.splitMvpPoints = (best.p.splitMvpPoints || 0) + seriesBonusPts;
 
         sMvpBlock = `
           <div class="card flex items-center justify-center gap-3 mt-3" style="border-color:#F59E0B;background:rgba(245,158,11,0.08);text-align:left;padding:10px 14px;">
