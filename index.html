@@ -21180,7 +21180,28 @@ const VISION_RULES = {
   STEALTH_WARD_HP: 3,          // Chuẩn LMHT: Mắt Vật Tổ có 3 máu (mỗi đòn đánh thường chỉ trừ 1 máu, không hiệu ứng đòn đánh)
   CONTROL_WARD_HP: 4,          // Mắt Tím có 4 máu
   FARSIGHT_WARD_HP: 1,         // Thấu Kính Viễn Thị có 1 máu
-  STEALTH_FADE_SEC: 3          // Hiện rõ trong 3 giây đầu sau khi cắm rồi tàng hình
+  STEALTH_FADE_SEC: 3,         // Hiện rõ trong 3 giây đầu sau khi cắm rồi tàng hình
+  // 🌸 Hoa Soi Sáng (Scryer's Bloom) chuẩn LMHT
+  SCRYER_HP: 1,                // 1 máu, chỉ vỡ bởi đòn đánh thường (kỹ năng không tác dụng)
+  SCRYER_CONE_RANGE_UNITS: 3300, // Phóng phấn hoa hình nón dài 3.300 đơn vị
+  SCRYER_CONE_RANGE: 0.295,    // Tương đương 3.300 đơn vị trên bản đồ Summoner's Rift chuẩn hóa
+  SCRYER_CHAMP_REVEAL_SEC: 3,  // Lộ diện tướng địch trong 3 giây
+  SCRYER_OBJECT_REVEAL_SEC: 12,// Lộ diện mắt, bẫy, lính và quái rừng trong 12 giây
+  SCRYER_FIRST_SPROUT_MIN: 180,// Mầm đầu tiên mọc từ 3:00 (180s)
+  SCRYER_FIRST_SPROUT_MAX: 210,// ...đến 3:30 (210s) ở nửa rừng gần đường cánh
+  SCRYER_BLOOM_GROW_SEC: 60,   // Mất 60 giây từ lúc mọc mầm để nở hoàn chỉnh
+  SCRYER_RESPAWN_MIN: 300,     // Sau khi bị phá, mọc mầm lại sau 5 phút (300s)
+  SCRYER_RESPAWN_MAX: 390,     // ...đến 6,5 phút (390s) tại 1 trong 2 vị trí cố định mỗi góc rừng
+  // 🔴 Máy Quét Oracle (Oracle Lens) chuẩn LMHT
+  ORACLE_COST: 0,              // Phụ kiện miễn phí (0 vàng)
+  ORACLE_DURATION_SEC: 6,      // Máy bay quét di chuyển theo tướng trong 6 giây
+  ORACLE_MAX_CHARGES: 2,       // Tích trữ tối đa 2 lần
+  ORACLE_RECHARGE_MAX: 160,    // Hồi 160s ở cấp TB 1
+  ORACLE_RECHARGE_MIN: 100,    // ...giảm dần xuống 100s ở cấp TB 18
+  ORACLE_RADIUS_MIN_UNITS: 600,// Bán kính quét 600 đơn vị
+  ORACLE_RADIUS_MAX_UNITS: 750,// ...tăng dần tới 750 đơn vị
+  ORACLE_DISABLE_LINGER_SEC: 2,// Vô hiệu hóa Mắt Tàng Hình duy trì thêm 2 giây sau khi rời tầm quét
+  ORACLE_HIT_REVEAL_SEC: 2     // Đánh trúng mắt khi bật Máy Quét -> cả đội thấy mắt 2s & địch thấy biểu tượng người đánh trên minimap 2s
 };
 
 function getMatchAvgLevel() {
@@ -21202,6 +21223,37 @@ function getStealthWardRechargeSec() {
   return Math.round(210 - ((avgLvl - 1) / 17) * 120);
 }
 
+// Chuẩn LMHT: Máy Quét Oracle hồi lại 160–100 giây (giảm dần theo cấp độ trung bình của trận đấu)
+function getOracleRechargeSec() {
+  const avgLvl = getMatchAvgLevel();
+  return Math.round(VISION_RULES.ORACLE_RECHARGE_MAX - ((avgLvl - 1) / 17) * (VISION_RULES.ORACLE_RECHARGE_MAX - VISION_RULES.ORACLE_RECHARGE_MIN));
+}
+
+// Chuẩn LMHT: Bán kính Máy Quét Oracle 600–750 đơn vị xung quanh tướng
+function getOracleSweepRadiusUnits() {
+  const avgLvl = getMatchAvgLevel();
+  return Math.round(VISION_RULES.ORACLE_RADIUS_MIN_UNITS + ((avgLvl - 1) / 17) * (VISION_RULES.ORACLE_RADIUS_MAX_UNITS - VISION_RULES.ORACLE_RADIUS_MIN_UNITS));
+}
+
+function getOracleSweepRadiusNorm() {
+  const units = getOracleSweepRadiusUnits();
+  // Tỉ lệ đồng nhất với tầm đặt mắt 625 = 0.052 -> 600–750 đơn vị ~ 0.056–0.070 (bán kính di chuyển liên tục theo tướng trong 6s)
+  return Number((0.056 + ((units - 600) / 150) * 0.014).toFixed(4));
+}
+
+function isUnitOracleActive(u) {
+  const L = M?.live;
+  return !!(L && u && u.alive && u.oracleActive && u.oracleActive.until > L.sec);
+}
+
+function isWardDisabled(wd) {
+  const L = M?.live;
+  if (!L || !wd) return false;
+  // Chỉ Mắt Tàng Hình (Stealth Ward / Đá Tỏa Sáng / Mắt Bọc Hậu) bị vô hiệu hóa hoàn toàn bởi Máy Quét Oracle!
+  if (wd.control || wd.wardType === 'farsight') return false;
+  return (wd.disabledUntil || 0) > L.sec;
+}
+
 function getShortestTotemRechargeSec(side = 'blue') {
   const L = M?.live;
   if (!L) return 0;
@@ -21214,25 +21266,51 @@ function getShortestTotemRechargeSec(side = 'blue') {
   return Number.isFinite(best) ? best : 0;
 }
 
+function getShortestOracleRechargeSec(side = 'blue') {
+  const L = M?.live;
+  if (!L) return 0;
+  const chargeDur = getOracleRechargeSec();
+  let best = Infinity;
+  L.units.filter(u => u.side === side && u.alive && u.trinket === 'oracle_lens' && (u.oracleCharges || 0) <= 0).forEach(u => {
+    const rem = Math.max(1, Math.ceil(chargeDur - (u.oracleRechargeTimer || 0)));
+    if (rem < best) best = rem;
+  });
+  return Number.isFinite(best) ? best : 0;
+}
+
 function isWardVisibleToSide(wd, viewerSide) {
   const L = M?.live;
   if (!L || !wd) return false;
   if (wd.side === viewerSide) return true;
   if (wd.control || wd.wardType === 'farsight') return true;
   if (L.sec < (wd.stealthAt || 0)) return true; // Hiện rõ trong vài giây đầu sau khi cắm rồi mới tàng hình!
-  if ((wd.revealedUntil || 0) > L.sec) return true;
+  if ((wd.revealedUntil || 0) > L.sec) return true; // Lộ bởi Hoa Soi Sáng (12s) hoặc hiệu ứng lộ toàn đội
+  if ((wd.teamRevealedUntil || 0) > L.sec) return true; // Đồng đội đánh trúng mắt khi bật Máy Quét -> cả đội thấy trong 2s!
+  if ((wd.oracleRevealedUntil || 0) > L.sec) return true; // Lộ diện & vô hiệu hóa bởi Máy Quét Oracle (+2s sau khi rời tầm quét)
   if (L.sweeps.some(sw => sw.side === viewerSide && sw.until > L.sec && Math.hypot(sw.x - wd.x, sw.y - wd.y) <= sw.r)) return true;
   if (L.wards.some(vw => vw.side === viewerSide && vw.control && vw.expiresAt > L.sec && Math.hypot(vw.x - wd.x, vw.y - wd.y) <= vw.r)) return true;
   return false;
 }
 
 // Chuẩn LMHT: Mỗi đòn đánh thường lên mắt chỉ trừ đúng 1 máu, không áp dụng hiệu ứng đòn đánh!
+// Nếu người đánh đang bật Máy Quét Oracle: cả đội nhìn thấy mắt đó trong 2 giây, VÀ đối phương sẽ thấy biểu tượng người đánh trên bản đồ nhỏ trong 2 giây!
 function damageWardByBasicAttack(ward, attacker, hits = 1) {
   const L = M?.live;
   if (!L || !ward) return false;
   const dmg = Math.max(1, Math.floor(hits));
   const curHp = ward.hp ?? (ward.control ? VISION_RULES.CONTROL_WARD_HP : ward.wardType === 'farsight' ? VISION_RULES.FARSIGHT_WARD_HP : VISION_RULES.STEALTH_WARD_HP);
   ward.hp = Math.max(0, curHp - dmg);
+  if (attacker && isUnitOracleActive(attacker)) {
+    // 1) Đánh trúng mắt khi đang bật Máy Quét -> Cả đội nhìn thấy mắt đó trong 2 giây!
+    ward.teamRevealedUntil = Math.max(ward.teamRevealedUntil || 0, L.sec + VISION_RULES.ORACLE_HIT_REVEAL_SEC);
+    // 2) Lưu ý đi gank: Chỉ khi tấn công mắt thì đối phương mới thấy biểu tượng của bạn trên bản đồ nhỏ!
+    attacker.revealedToEnemyByWardUntil = Math.max(attacker.revealedToEnemyByWardUntil || 0, L.sec + VISION_RULES.ORACLE_HIT_REVEAL_SEC);
+    if (attacker.side === 'red') {
+      attacker.lastSeenX = attacker.x;
+      attacker.lastSeenY = attacker.y;
+      attacker.lastSeenSec = L.sec;
+    }
+  }
   if (ward.hp > 0) return false;
   const idx = L.wards.indexOf(ward);
   if (idx >= 0) L.wards.splice(idx, 1);
@@ -21423,19 +21501,23 @@ function orderTeamRecall() {
   return count > 0;
 }
 
-// 📡 4 Khu vực Quét Mắt Oracle chuyên biệt (chỉ có hiệu lực khi đội có người cầm Máy Quét Oracle!)
+// 📡 4 Khu vực Quét Mắt Oracle chuyên biệt (chỉ có hiệu lực khi đội có người cầm Máy Quét Oracle & còn điểm quét!)
 const SWEEP_ZONES = {
-  top_river: { id: 'top_river', short: '🌊 Sông Trên', label: 'Sông Trên (Hang Baron / Sâu)', x: 0.345, y: 0.365, r: 0.255, rolePrio: [1, 2, 4, 0, 3], antiTpLane: null },
-  bot_river: { id: 'bot_river', short: '🌊 Sông Dưới', label: 'Sông Dưới (Hang Rồng)', x: 0.655, y: 0.635, r: 0.255, rolePrio: [4, 1, 2, 3, 0], antiTpLane: null },
-  tp_top:    { id: 'tp_top',    short: '🛡️ Chống TP Top', label: 'Bụi Chống TP Bọc Đầu Top', x: 0.215, y: 0.245, r: 0.24, rolePrio: [1, 2, 0, 4, 3], antiTpLane: 'top' },
-  tp_bot:    { id: 'tp_bot',    short: '🛡️ Chống TP Bot', label: 'Bụi Chống TP Bọc Đầu Bot', x: 0.785, y: 0.755, r: 0.24, rolePrio: [4, 1, 2, 3, 0], antiTpLane: 'bot' }
+  top_river: { id: 'top_river', short: '🌊 Sông Trên', label: 'Sông Trên (Hang Baron / Sâu)', x: 0.345, y: 0.365, patrolTo: { x: 0.425, y: 0.285 }, rolePrio: [1, 2, 4, 0, 3], antiTpLane: null },
+  bot_river: { id: 'bot_river', short: '🌊 Sông Dưới', label: 'Sông Dưới (Hang Rồng)', x: 0.655, y: 0.635, patrolTo: { x: 0.575, y: 0.715 }, rolePrio: [4, 1, 2, 3, 0], antiTpLane: null },
+  tp_top:    { id: 'tp_top',    short: '🛡️ Chống TP Top', label: 'Bụi Chống TP Bọc Đầu Top', x: 0.215, y: 0.245, patrolTo: { x: 0.295, y: 0.195 }, rolePrio: [1, 2, 0, 4, 3], antiTpLane: 'top' },
+  tp_bot:    { id: 'tp_bot',    short: '🛡️ Chống TP Bot', label: 'Bụi Chống TP Bọc Đầu Bot', x: 0.785, y: 0.755, patrolTo: { x: 0.705, y: 0.805 }, rolePrio: [4, 1, 2, 3, 0], antiTpLane: 'bot' },
+  stealth_gank: { id: 'stealth_gank', short: '🥷 Quét Lướt Gank', label: 'Bật Máy Quét Lướt Gank (Tắt mắt địch, KHÔNG đánh mắt)', x: 0.50, y: 0.50, patrolTo: null, rolePrio: [1, 4, 2, 0, 3], antiTpLane: null, avoidAttackWards: true }
 };
 
-function getSweepUnitForZone(side, zoneId) {
+function getSweepUnitForZone(side, zoneId, requireCharge = true) {
   const L = M?.live;
   if (!L) return null;
   const z = SWEEP_ZONES[zoneId] || SWEEP_ZONES.bot_river;
-  const oracleAlive = L.units.filter(u => u.side === side && u.alive && u.trinket === 'oracle_lens');
+  const oracleAlive = L.units.filter(u =>
+    u.side === side && u.alive && u.trinket === 'oracle_lens'
+    && (!requireCharge || (u.oracleCharges || 0) > 0)
+  );
   if (!oracleAlive.length) return null;
   for (const idx of z.rolePrio) {
     const found = oracleAlive.find(u => u.idx === idx && !u.recallTask);
@@ -21444,12 +21526,160 @@ function getSweepUnitForZone(side, zoneId) {
   return oracleAlive.sort((a, b) => Math.hypot(a.x - z.x, a.y - z.y) - Math.hypot(b.x - z.x, b.y - z.y))[0];
 }
 
+// 🔴 Kích hoạt Máy Quét Oracle chuẩn LMHT: 0 vàng, triệu hồi máy bay quét di chuyển theo tướng trong 6s, bán kính 600–750, 2 lần tích trữ (hồi 160–100s)
+function activateUnitOracleLens(u, opts = {}) {
+  const L = M?.live;
+  if (!L || !u || !u.alive || u.trinket !== 'oracle_lens') return false;
+  if ((u.oracleCharges || 0) <= 0) return false;
+  u.oracleCharges = Math.max(0, (u.oracleCharges || 0) - 1);
+  const radNorm = getOracleSweepRadiusNorm();
+  const radUnits = getOracleSweepRadiusUnits();
+  const dur = VISION_RULES.ORACLE_DURATION_SEC; // 6 giây chuẩn LMHT
+  const avoidAttackWards = !!opts.avoidAttackWards;
+  const sweepObj = {
+    id: `sw_${u.side}_${u.idx}_${Math.floor(L.sec)}_${randInt(10, 99)}`,
+    side: u.side,
+    ownerIdx: u.idx,
+    x: u.x,
+    y: u.y,
+    r: radNorm,
+    radiusUnits: radUnits,
+    startAt: L.sec,
+    until: L.sec + dur,
+    mobile: true,
+    avoidAttackWards,
+    label: opts.label || 'Máy Quét Oracle',
+    antiTpLane: opts.antiTpLane || null,
+    disabledWardIds: [],
+    destroyedCount: 0,
+    spottedChamps: [],
+    spottedTraps: 0
+  };
+  u.oracleActive = sweepObj;
+  L.sweeps.push(sweepObj);
+  L.fx.push({ type: 'ring', x: u.x, y: u.y, r: 6, maxR: Math.round(radNorm * 520), color: '#F43F5E', a: 0.95 });
+
+  if (u.side === 'blue') {
+    L.blueSweepBuffUntil = Math.max(L.blueSweepBuffUntil || 0, L.sec + 36);
+    if (opts.antiTpLane === 'top') L.antiTpTopUntil = Math.max(L.antiTpTopUntil || 0, L.sec + 55);
+    if (opts.antiTpLane === 'bot') L.antiTpBotUntil = Math.max(L.antiTpBotUntil || 0, L.sec + 55);
+  } else {
+    L.redSweepBuffUntil = Math.max(L.redSweepBuffUntil || 0, L.sec + 36);
+  }
+  // Quét ngay lập tức khung hình kích hoạt (bước ngang qua mắt tắt tầm nhìn tức thì!)
+  processActiveOracleSweepTick(u, sweepObj, 0);
+  if (u.side === 'blue' && !opts.silent) {
+    const modeNote = avoidAttackWards
+      ? ' • 🥷 Chế độ Lướt Gank: tắt mắt địch tức thì & KHÔNG đánh mắt (giữ ẩn trên bản đồ nhỏ!)'
+      : ` • Quét ${opts.label || 'khu vực'} (bán kính ${radUnits}, 6s di chuyển theo tướng · còn ${u.oracleCharges}/2 lần)`;
+    addLiveLog(`🔴 [MÁY QUÉT ORACLE] ${u.p.name} (${ROLES[u.idx]}) triệu hồi máy bay quét di chuyển theo tướng 6s${modeNote}`, '#F43F5E');
+  }
+  return true;
+}
+
+// Xử lý mỗi nhịp máy bay quét di chuyển theo tướng (bán kính 600–750, bóng mờ 3 màu Đỏ / Tím sẫm / Xanh nhạt, vô hiệu hóa Mắt Tàng Hình +2s)
+function processActiveOracleSweepTick(u, sw, step = 1) {
+  const L = M?.live;
+  if (!L || !u || !u.alive || !sw || sw.until <= L.sec) return;
+  sw.x = u.x;
+  sw.y = u.y;
+  sw.r = getOracleSweepRadiusNorm();
+  sw.radiusUnits = getOracleSweepRadiusUnits();
+
+  const side = u.side;
+  const enemySide = side === 'blue' ? 'red' : 'blue';
+  if (!L.sweepSilhouettes) L.sweepSilhouettes = [];
+  const pingUntil = L.sec + Math.max(1.8, step + 1.2);
+
+  // 1) Bóng mờ ĐỎ (#EF4444): Tướng địch trong bán kính quét 600–750
+  const nearEnemyChamps = L.units.filter(e => e.side === enemySide && e.alive && Math.hypot(e.x - sw.x, e.y - sw.y) <= sw.r);
+  nearEnemyChamps.forEach(e => {
+    if (side === 'blue') {
+      L.sweepSilhouettes.push({ side: 'blue', kind: 'champion', color: '#EF4444', x: e.x, y: e.y, until: pingUntil, label: e.ch.name });
+      if (!sw.spottedChamps.includes(e.p.name)) sw.spottedChamps.push(e.p.name);
+    }
+  });
+
+  // 2) Bóng mờ TÍM SẪM (#7E22CE): Bẫy & đơn vị không phải tướng (traps, quái rừng địch, Cua Kỳ Cục) trong bán kính quét
+  const nearTraps = (L.traps || []).filter(tr => tr.side === enemySide && tr.expiresAt > L.sec && Math.hypot(tr.x - sw.x, tr.y - sw.y) <= sw.r);
+  nearTraps.forEach(tr => {
+    tr.revealedUntil = Math.max(tr.revealedUntil || 0, L.sec + VISION_RULES.ORACLE_DISABLE_LINGER_SEC);
+    tr.disabledUntil = Math.max(tr.disabledUntil || 0, L.sec + VISION_RULES.ORACLE_DISABLE_LINGER_SEC);
+    if (side === 'blue') {
+      L.sweepSilhouettes.push({ side: 'blue', kind: 'trap', color: '#7E22CE', x: tr.x, y: tr.y, until: pingUntil, label: tr.name || 'Bẫy' });
+      sw.spottedTraps = (sw.spottedTraps || 0) + 1;
+    }
+    // Phá bẫy nếu không ở chế độ lướt gank ẩn
+    if (!sw.avoidAttackWards && Math.hypot(u.x - tr.x, u.y - tr.y) <= 0.068) {
+      tr.hp = Math.max(0, (tr.hp ?? 1) - 1);
+      if (tr.hp <= 0) {
+        const ti = L.traps.indexOf(tr);
+        if (ti >= 0) L.traps.splice(ti, 1);
+        L.fx.push({ type: 'ring', x: tr.x, y: tr.y, r: 3, maxR: 15, color: '#9333EA', a: 0.9 });
+        if (side === 'blue') {
+          L.bVision += 1;
+          addLiveLog(`🟣 [MÁY QUÉT] ${u.p.name} phát hiện bóng mờ tím sẫm & gỡ bỏ ${tr.name || 'bẫy địch'}!`, '#A855F7');
+        }
+      }
+    }
+  });
+  if (side === 'blue') {
+    // Quái rừng & Cua trong tầm quét khi bị khuất sương mù -> hiện bóng mờ tím sẫm!
+    (L.jungleCamps || []).forEach(camp => {
+      if (camp.alive && Math.hypot(camp.x - sw.x, camp.y - sw.y) <= sw.r) {
+        L.sweepSilhouettes.push({ side: 'blue', kind: 'non_champ', color: '#7E22CE', x: camp.x, y: camp.y, until: pingUntil });
+      }
+    });
+    (L.scuttles || []).forEach(sc => {
+      if (sc.alive && Math.hypot(sc.x - sw.x, sc.y - sw.y) <= sw.r) {
+        L.sweepSilhouettes.push({ side: 'blue', kind: 'non_champ', color: '#7E22CE', x: sc.x, y: sc.y, until: pingUntil });
+      }
+    });
+  }
+
+  // 3) Bóng mờ XANH NHẠT (#38BDF8) & Vô hiệu hóa hoàn toàn Mắt Tàng Hình (+2s duy trì sau khi rời tầm quét!)
+  const nearWards = L.wards.filter(w => w.side === enemySide && w.expiresAt > L.sec && Math.hypot(w.x - sw.x, w.y - sw.y) <= sw.r);
+  nearWards.forEach(w => {
+    const isStealthLike = !w.control && w.wardType !== 'farsight';
+    if (isStealthLike) {
+      // Lộ diện + VÔ HIỆU HÓA HOÀN TOÀN tầm nhìn ngay lập tức (duy trì thêm 2s sau khi rời tầm quét!)
+      w.disabledUntil = Math.max(w.disabledUntil || 0, L.sec + VISION_RULES.ORACLE_DISABLE_LINGER_SEC);
+      w.oracleRevealedUntil = Math.max(w.oracleRevealedUntil || 0, L.sec + VISION_RULES.ORACLE_DISABLE_LINGER_SEC);
+      if (!sw.disabledWardIds.includes(w.id)) sw.disabledWardIds.push(w.id);
+    }
+    if (side === 'blue') {
+      L.sweepSilhouettes.push({ side: 'blue', kind: 'ward', color: '#38BDF8', x: w.x, y: w.y, until: pingUntil });
+    }
+    // Nếu KHÔNG ở chế độ Lướt Gank (avoidAttackWards === false): đánh thường từng phát (1 máu/đòn) phá mắt -> cả đội thấy mắt 2s & địch thấy biểu tượng trên minimap!
+    if (!sw.avoidAttackWards && L.wards.includes(w)) {
+      const broken = damageWardByBasicAttack(w, u, 1);
+      if (broken) {
+        sw.destroyedCount = (sw.destroyedCount || 0) + 1;
+        if (side === 'blue') {
+          L.bVision += 1;
+          addLiveLog(`🔴 [MÁY QUÉT] ${u.p.name} (${ROLES[u.idx]}) phá mắt địch (+30G${w.isFlank ? ' • 🛡️ PHÁ MẮT TP BỌC ĐẦU!' : ''})`, '#0AC8B9');
+        } else {
+          addLiveLog(`🔴 ${u.p.name} (${M.red.short}) đang bật Máy Quét đánh phá mắt của bạn — vừa lộ vị trí trên bản đồ nhỏ!`, '#FDA4AF');
+        }
+      }
+    }
+  });
+}
+
 function toggleSweepZoneMenu() {
   const L = M?.live;
   if (!L || L.ended || L.keyMoment) return;
   const oracleAlive = L.units.filter(u => u.side === 'blue' && u.alive && u.trinket === 'oracle_lens');
   if (!oracleAlive.length) {
-    toast('🔴 Chưa có tuyển thủ nào cầm Máy Quét Oracle (Rừng đổi ở 03:30, SP đổi khi xong nhiệm vụ 07:30) — Quét mắt chưa có hiệu lực!', '#F97316');
+    toast('🔴 Chưa có tuyển thủ nào cầm Máy Quét Oracle (Rừng đổi ở 03:30, SP đổi ở 07:30) — phụ kiện miễn phí 0G!', '#F97316');
+    L.sweepMenuOpen = false;
+    updateControlButtons();
+    return;
+  }
+  const hasCharge = oracleAlive.some(u => (u.oracleCharges || 0) > 0);
+  if (!hasCharge) {
+    const waitSec = getShortestOracleRechargeSec('blue');
+    toast(`⏳ Máy Quét Oracle đang hết điểm tích trữ (tối đa 2 lần · hồi 160–100s theo cấp TB · còn ${waitSec}s)!`, '#F97316');
     L.sweepMenuOpen = false;
     updateControlButtons();
     return;
@@ -21463,25 +21693,25 @@ function executeTargetedSweep(zoneId) {
   const L = M?.live;
   if (!L || L.ended || L.keyMoment) return false;
   const z = SWEEP_ZONES[zoneId] || SWEEP_ZONES.bot_river;
-  const cost = 20;
-  if (L.cardCd.sweep > L.sec) {
-    toast(`📡 Quét Phá Mắt đang hồi (${Math.ceil(L.cardCd.sweep - L.sec)}s)!`, '#F97316');
-    return false;
-  }
-  if (L.energy < cost) {
-    toast('Chưa đủ Năng Lượng Chiến Thuật (cần 20⚡)!', '#E84057');
-    return false;
-  }
-  const sweeper = getSweepUnitForZone('blue', z.id);
+  const sweeper = getSweepUnitForZone('blue', z.id, true);
   if (!sweeper) {
-    toast('🔴 Không có tuyển thủ nào cầm Máy Quét Oracle đang sống — Quét mắt không có hiệu lực!', '#E84057');
+    const hasHolder = L.units.some(u => u.side === 'blue' && u.alive && u.trinket === 'oracle_lens');
+    const waitSec = getShortestOracleRechargeSec('blue');
+    toast(hasHolder
+      ? `⏳ Máy Quét Oracle đang hồi điểm (${waitSec}s · hồi 160–100s theo cấp TB)!`
+      : '🔴 Không có tuyển thủ nào cầm Máy Quét Oracle đang sống — Quét mắt không có hiệu lực!', '#E84057');
     L.sweepMenuOpen = false;
     updateControlButtons();
     return false;
   }
-  L.energy -= cost;
-  L.cardCd.sweep = L.sec + 38;
   L.sweepMenuOpen = false;
+  // Chế độ Quét Lướt Gank: bật ngay Máy Quét 6s theo tướng (0G, 0⚡), đi ngang mắt tắt tầm nhìn tức thì, KHÔNG đánh mắt để giữ ẩn trên bản đồ nhỏ!
+  if (z.avoidAttackWards) {
+    activateUnitOracleLens(sweeper, { avoidAttackWards: true, label: z.label });
+    SFX.play('ward');
+    updateControlButtons();
+    return true;
+  }
   sweeper.wardTask = null;
   sweeper.bloomTask = null;
   sweeper.recallTask = null;
@@ -21490,13 +21720,15 @@ function executeTargetedSweep(zoneId) {
     label: z.label,
     x: z.x,
     y: z.y,
-    r: z.r,
+    patrolTo: z.patrolTo || { x: z.x, y: z.y },
+    phase: 'approach',
     antiTpLane: z.antiTpLane,
+    avoidAttackWards: false,
     startedAt: L.sec
   };
   sweeper.state = 'sweep';
   SFX.play('ward');
-  addLiveLog(`📡 [QUÉT MÁY QUÉT ORACLE] HLV cử ${sweeper.p.name} (${ROLES[sweeper.idx]} 🔴) chạy ra quét mắt khu vực ${z.label}!`, '#F43F5E');
+  addLiveLog(`📡 [MÁY QUÉT ORACLE • 0G] HLV cử ${sweeper.p.name} (${ROLES[sweeper.idx]} 🔴 ${sweeper.oracleCharges}/2) chạy ra quét ${z.label}!`, '#F43F5E');
   updateControlButtons();
   return true;
 }
@@ -21505,83 +21737,96 @@ function completeUnitSweepArrival(u) {
   const L = M?.live;
   if (!L || !u || !u.sweepTask) return;
   const task = u.sweepTask;
-  u.sweepTask = null;
-  u.state = 'lane';
-  // Kiểm tra chắc chắn người thực hiện vẫn đang cầm Máy Quét Oracle!
-  if (u.trinket !== 'oracle_lens') return;
-  const side = u.side;
-  const enemySide = side === 'blue' ? 'red' : 'blue';
-  const sx = u.x, sy = u.y;
-  const sweepR = task.r || 0.25;
-  L.sweeps.push({ side, x: sx, y: sy, r: sweepR, startAt: L.sec, until: L.sec + 9 });
-  L.fx.push({ type: 'ring', x: sx, y: sy, r: 8, maxR: 72, color: side === 'blue' ? '#F43F5E' : '#FB7185', a: 1 });
-  if (side === 'blue') L.blueSweepBuffUntil = Math.max(L.blueSweepBuffUntil || 0, L.sec + 45);
-  else L.redSweepBuffUntil = Math.max(L.redSweepBuffUntil || 0, L.sec + 45);
-
-  if (side === 'blue' && task.antiTpLane === 'top') L.antiTpTopUntil = Math.max(L.antiTpTopUntil || 0, L.sec + 55);
-  if (side === 'blue' && task.antiTpLane === 'bot') L.antiTpBotUntil = Math.max(L.antiTpBotUntil || 0, L.sec + 55);
-
-  const foundEnemyWards = L.wards.filter(w => w.side === enemySide && w.expiresAt > L.sec && Math.hypot(w.x - sx, w.y - sy) <= sweepR);
-  const clearedFlank = foundEnemyWards.some(w => w.isFlank);
-  let destroyedCount = 0;
-  if (foundEnemyWards.length) {
-    foundEnemyWards.forEach(w => {
-      w.revealedUntil = Math.max(w.revealedUntil || 0, L.sec + 10);
-      // Tướng cầm Máy Quét Oracle đánh thường từng phát (mỗi đòn -1 máu, đủ 3 đòn phá Mắt Vật Tổ / 4 đòn phá Mắt Tím)
-      const neededHits = w.hp ?? (w.control ? VISION_RULES.CONTROL_WARD_HP : VISION_RULES.STEALTH_WARD_HP);
-      let broken = false;
-      for (let h = 0; h < neededHits; h++) {
-        if (damageWardByBasicAttack(w, u, 1)) { broken = true; break; }
-      }
-      if (broken) destroyedCount++;
-    });
-    if (destroyedCount > 0 && side === 'blue') {
-      L.bVision += destroyedCount;
-      L.energy = Math.min(L.maxEnergy, L.energy + 4);
-    } else if (destroyedCount > 0 && side === 'red') {
-      L.rVision += destroyedCount;
-    }
+  // Kiểm tra chắc chắn người thực hiện vẫn đang cầm Máy Quét Oracle & còn điểm!
+  if (u.trinket !== 'oracle_lens' || (u.oracleCharges || 0) <= 0) {
+    u.sweepTask = null;
+    u.state = 'lane';
+    return;
   }
-  const enemyUnits = L.units.filter(e => e.side === enemySide && e.alive && Math.hypot(e.x - sx, e.y - sy) <= sweepR);
-  enemyUnits.forEach(e => {
-    e.revealedUntil = Math.max(e.revealedUntil || 0, L.sec + 6);
-    if (side === 'blue') { e.lastSeenX = e.x; e.lastSeenY = e.y; e.lastSeenSec = L.sec; }
+  // Kích hoạt máy bay quét di chuyển theo tướng trong 6 giây và đi quét dọc khu vực mục tiêu!
+  const ok = activateUnitOracleLens(u, {
+    label: task.label,
+    antiTpLane: task.antiTpLane,
+    avoidAttackWards: !!task.avoidAttackWards,
+    silent: u.side === 'red'
   });
-  if (side === 'blue') {
-    const tpNote = task.antiTpLane
-      ? (clearedFlank ? ` • 🛡️ PHÁ SẠCH MẮT TP BỌC ĐẦU ${task.antiTpLane.toUpperCase()}!` : ` • 🛡️ Chống TP bọc đầu ${task.antiTpLane.toUpperCase()} (55s)`)
-      : '';
-    const spotTxt = enemyUnits.length ? ` • Phát hiện ${enemyUnits.map(e => e.p.name).join(', ')}!` : '';
-    if (destroyedCount) {
-      addLiveLog(`🔴 [MÁY QUÉT] ${u.p.name} (${ROLES[u.idx]}) quét ${task.label}: Phá ${destroyedCount} mắt ${M.red.short} (+${destroyedCount * 30}G, +4⚡)${tpNote}${spotTxt}`, '#0AC8B9');
-    } else {
-      addLiveLog(`🔴 [MÁY QUÉT] ${u.p.name} (${ROLES[u.idx]}) quét ${task.label}: Khu vực sạch mắt địch${tpNote}${spotTxt}`, '#38BDF8');
-    }
-  } else if (destroyedCount) {
-    addLiveLog(`🔴 ${u.p.name} (${M.red.short} • ${ROLES[u.idx]}) bật Máy Quét Oracle phá ${destroyedCount} mắt của ${M.blue.short}!`, '#FDA4AF');
+  if (!ok) {
+    u.sweepTask = null;
+    u.state = 'lane';
+    return;
+  }
+  task.phase = 'patrol';
+  task.patrolUntil = L.sec + VISION_RULES.ORACLE_DURATION_SEC;
+  if (task.patrolTo) {
+    task.x = task.patrolTo.x;
+    task.y = task.patrolTo.y;
   }
 }
 
 const TRINKET_INFO = {
   stealth_ward: { name: 'Mắt Vật Tổ', short: 'Vật Tổ', icon: '🟡', color: '#FACC15', rolesHint: '90–120s • 3 máu • Tối đa 2 điểm (hồi 210–90s theo cấp TB) • Tầm 625 • Max 3 mắt/người' },
-  oracle_lens: { name: 'Máy Quét Oracle', short: 'Máy Quét', icon: '🔴', color: '#F43F5E', rolesHint: 'JGL (03:30), SUP (xong nhiệm vụ 07:30), MID Sát Thủ (Lv9)' },
+  oracle_lens: { name: 'Máy Quét Oracle', short: 'Máy Quét', icon: '🔴', color: '#F43F5E', rolesHint: 'Miễn phí (0G) • Quét di chuyển theo tướng 6s (bán kính 600–750) • Max 2 lần (hồi 160–100s) • Bóng mờ Đỏ/Tím sẫm/Xanh nhạt • Tắt Mắt Tàng Hình (+2s)' },
   farsight: { name: 'Thấu Kính Viễn Thị', short: 'Viễn Thị', icon: '🔵', color: '#38BDF8', rolesHint: 'ADC & MID Pháp Sư/Xạ Thủ (Lv9)' }
 };
 
-// 4 vị trí Hoa Soi Sáng (Scryer's Bloom) chuẩn bản đồ Summoner's Rift hiện tại
-const SCRYER_BLOOM_SPOTS = [
-  { id: 'blue_top', side: 'blue', x: 0.295, y: 0.435, aimX: 0.345, aimY: 0.305, label: 'Rừng Trên Xanh → Hang Baron/Sâu' },
-  { id: 'blue_bot', side: 'blue', x: 0.565, y: 0.715, aimX: 0.670, aimY: 0.685, label: 'Rừng Dưới Xanh → Hang Rồng' },
-  { id: 'red_top',  side: 'red',  x: 0.435, y: 0.285, aimX: 0.330, aimY: 0.315, label: 'Rừng Trên Đỏ → Hang Baron/Sâu' },
-  { id: 'red_bot',  side: 'red',  x: 0.705, y: 0.565, aimX: 0.655, aimY: 0.695, label: 'Rừng Dưới Đỏ → Hang Rồng' }
+// 🌸 4 góc rừng Hoa Soi Sáng (Scryer's Bloom) — mỗi góc có 2 vị trí cố định chuẩn Summoner's Rift!
+// Mầm cây đầu tiên mọc ở nửa rừng gần đường cánh (spots[0]) lúc 3:00–3:30 (mất 60s để nở hoàn chỉnh).
+// Sau khi bị phá, cây mới mọc mầm lại sau 5–6,5 phút tại 1 trong 2 vị trí cố định của góc rừng đó!
+const SCRYER_BLOOM_QUADRANTS = [
+  {
+    id: 'blue_top', side: 'blue', label: 'Rừng Trên Xanh',
+    spots: [
+      { x: 0.255, y: 0.395, aimX: 0.345, aimY: 0.295, spotLabel: 'Gần Đường Trên Xanh → Hang Baron' },
+      { x: 0.315, y: 0.455, aimX: 0.365, aimY: 0.315, spotLabel: 'Cửa Bùa Xanh → Sông Trên' }
+    ]
+  },
+  {
+    id: 'blue_bot', side: 'blue', label: 'Rừng Dưới Xanh',
+    spots: [
+      { x: 0.595, y: 0.745, aimX: 0.675, aimY: 0.680, spotLabel: 'Gần Đường Dưới Xanh → Hang Rồng' },
+      { x: 0.540, y: 0.690, aimX: 0.655, aimY: 0.675, spotLabel: 'Cửa Bùa Đỏ Xanh → Sông Dưới' }
+    ]
+  },
+  {
+    id: 'red_top', side: 'red', label: 'Rừng Trên Đỏ',
+    spots: [
+      { x: 0.405, y: 0.255, aimX: 0.325, aimY: 0.315, spotLabel: 'Gần Đường Trên Đỏ → Hang Baron' },
+      { x: 0.460, y: 0.310, aimX: 0.345, aimY: 0.325, spotLabel: 'Cửa Bùa Đỏ Đỏ → Sông Trên' }
+    ]
+  },
+  {
+    id: 'red_bot', side: 'red', label: 'Rừng Dưới Đỏ',
+    spots: [
+      { x: 0.745, y: 0.605, aimX: 0.655, aimY: 0.705, spotLabel: 'Gần Đường Dưới Đỏ → Hang Rồng' },
+      { x: 0.685, y: 0.545, aimX: 0.635, aimY: 0.685, spotLabel: 'Cửa Bùa Xanh Đỏ → Sông Dưới' }
+    ]
+  }
 ];
 
 function createScryerBlooms() {
-  return SCRYER_BLOOM_SPOTS.map((sp, i) => ({
-    ...sp,
-    alive: false,
-    respawnAt: 185 + i * 7 + randInt(0, 14) // Mọc lần đầu ~03:05 - 03:35 giống LMHT thực tế
-  }));
+  return SCRYER_BLOOM_QUADRANTS.map(q => {
+    const sp = q.spots[0]; // Mầm đầu tiên mọc ở nửa rừng gần đường cánh!
+    const sproutAt = randInt(VISION_RULES.SCRYER_FIRST_SPROUT_MIN, VISION_RULES.SCRYER_FIRST_SPROUT_MAX); // 3:00 - 3:30
+    return {
+      id: q.id,
+      side: q.side,
+      quadLabel: q.label,
+      spots: q.spots,
+      spotIdx: 0,
+      x: sp.x,
+      y: sp.y,
+      aimX: sp.aimX,
+      aimY: sp.aimY,
+      label: sp.spotLabel,
+      hp: VISION_RULES.SCRYER_HP,
+      maxHp: VISION_RULES.SCRYER_HP,
+      stage: 'dormant', // 'dormant' -> 'sprouting' (60s) -> 'ready'
+      alive: false,
+      sproutAt,
+      readyAt: sproutAt + VISION_RULES.SCRYER_BLOOM_GROW_SEC, // Mất 60 giây để nở hoàn chỉnh!
+      respawnAt: sproutAt + VISION_RULES.SCRYER_BLOOM_GROW_SEC
+    };
+  });
 }
 
 function getTeamWardCounts(side) {
@@ -21862,7 +22107,7 @@ function orderUnitToWard(side, zone, isControl = false, preferredUnit = null) {
   return walker;
 }
 
-// 🌸 Hoa Soi Sáng (Scryer's Bloom): Đập hoa quét hình quạt dài làm lộ toàn bộ tướng địch & mắt địch trong 10 giây!
+// 🌸 Hoa Soi Sáng (Scryer's Bloom): Phóng phấn hoa hình nón dài 3.300 đơn vị ngược hướng góc đánh — lộ tướng 3s, mắt/bẫy/lính/quái rừng 12s!
 function isPointInScryerCone(px, py, cone) {
   const dx = px - cone.x;
   const dy = py - cone.y;
@@ -21874,88 +22119,152 @@ function isPointInScryerCone(px, py, cone) {
   return diff <= cone.halfSpread;
 }
 
-// 🌸 Chỉ kích hoạt Hoa Soi Sáng khi có tướng (thường là Rừng hoặc SP) chạy ra tận nơi đập hoa!
-function activateScryerBloomHit(side = 'blue', bloomId = null, actor = null) {
+// 🌸 Chuẩn LMHT: 1 máu, CHỈ vỡ khi nhận đòn đánh thường (kỹ năng không tác dụng), phóng phấn hoa ngược hướng góc đánh.
+// Tương tác đặc biệt: KHÔNG tính vào giao tranh, KHÔNG tiêu hao nội tại đòn đánh, KHÔNG chí mạng / KHÔNG hút máu!
+function hitScryerBloomByBasicAttack(side = 'blue', bloomId = null, actor = null, attackType = 'basic_attack') {
   const L = M?.live;
   if (!L || L.ended || !L.blooms) return false;
-  const bloom = L.blooms.find(b => b.id === bloomId && b.alive);
+  // Kỹ năng không tác dụng lên Hoa Soi Sáng — bắt buộc đòn đánh thường!
+  if (attackType !== 'basic_attack') return false;
+  const bloom = L.blooms.find(b => b.id === bloomId && b.alive && b.stage === 'ready');
   if (!bloom || !actor || !actor.alive) return false;
+
+  // 1 máu -> đòn đánh thường trừ đúng 1 máu (không chí mạng, không hút máu, không tiêu hao nội tại, không tính vào giao tranh!)
+  bloom.hp = Math.max(0, (bloom.hp ?? VISION_RULES.SCRYER_HP) - 1);
+  if (bloom.hp > 0) return false;
 
   const bloomEra = getSeasonRules(L.eraId || getActiveMatchEraId());
   const bloomW = bloomEra?.combat?.bloomWeight || 1.0;
-  const revealDur = Math.round(10 * bloomW);
-  const sweepDur = Math.round(22 * bloomW);
+  const champRevealDur = VISION_RULES.SCRYER_CHAMP_REVEAL_SEC; // 3 giây chuẩn LMHT
+  const objRevealDur = VISION_RULES.SCRYER_OBJECT_REVEAL_SEC;  // 12 giây chuẩn LMHT
   const visGain = Math.round(2 * bloomW);
 
+  // Phóng phấn hoa theo hướng ngược lại với góc đánh của tướng:
+  // Nếu tướng đứng ở (actor.x, actor.y) đánh vào hoa (bloom.x, bloom.y), phấn hoa bay về hướng (bloom - actor)!
+  const dxHit = bloom.x - actor.x;
+  const dyHit = bloom.y - actor.y;
+  const angle = Math.hypot(dxHit, dyHit) >= 0.002
+    ? Math.atan2(dyHit, dxHit)
+    : Math.atan2(bloom.aimY - bloom.y, bloom.aimX - bloom.x);
+
+  // Sau khi bị phá: mọc mầm lại sau 5–6,5 phút (300–390s) tại 1 trong 2 vị trí cố định của góc rừng, mất 60s để nở hoàn chỉnh!
+  const nextSpotIdx = Array.isArray(bloom.spots) && bloom.spots.length > 1 ? randInt(0, bloom.spots.length - 1) : 0;
+  const nextSp = Array.isArray(bloom.spots) && bloom.spots[nextSpotIdx] ? bloom.spots[nextSpotIdx] : { x: bloom.x, y: bloom.y, aimX: bloom.aimX, aimY: bloom.aimY, spotLabel: bloom.label };
+  const hitX = bloom.x, hitY = bloom.y, hitLabel = bloom.label;
   bloom.alive = false;
-  bloom.respawnAt = L.sec + randInt(210, 245); // Hồi sinh sau ~3.5 - 4 phút giống LMHT
-  const angle = Math.atan2(bloom.aimY - bloom.y, bloom.aimX - bloom.x);
+  bloom.stage = 'dormant';
+  bloom.hp = 0;
+  bloom.nextSpotIdx = nextSpotIdx;
+  bloom.sproutAt = L.sec + randInt(VISION_RULES.SCRYER_RESPAWN_MIN, VISION_RULES.SCRYER_RESPAWN_MAX); // 5–6,5 phút
+  bloom.readyAt = bloom.sproutAt + VISION_RULES.SCRYER_BLOOM_GROW_SEC; // +60s nở hoàn chỉnh
+  bloom.respawnAt = bloom.readyAt;
+  bloom.x = nextSp.x;
+  bloom.y = nextSp.y;
+  bloom.aimX = nextSp.aimX;
+  bloom.aimY = nextSp.aimY;
+  bloom.label = nextSp.spotLabel || bloom.label;
+  bloom.spotIdx = nextSpotIdx;
+
+  // Hình nón dài 3.300 đơn vị
   const cone = {
     side,
-    x: bloom.x,
-    y: bloom.y,
+    x: hitX,
+    y: hitY,
     angle,
-    halfSpread: 0.62, // ~35° mỗi bên (tổng quạt ~70°)
-    r: 0.37,
+    halfSpread: 0.56, // Hình nón dài chuẩn LMHT (~64° tổng)
+    r: VISION_RULES.SCRYER_CONE_RANGE,
+    rangeUnits: VISION_RULES.SCRYER_CONE_RANGE_UNITS,
     startAt: L.sec,
-    until: L.sec + revealDur
+    champUntil: L.sec + champRevealDur, // Tướng địch lộ 3 giây
+    objectUntil: L.sec + objRevealDur,  // Mắt, bẫy, lính, quái rừng lộ 12 giây
+    until: L.sec + objRevealDur,
+    // Metadata xác nhận quy tắc tương tác đặc biệt
+    triggersCombat: false,
+    consumesOnHitPassive: false,
+    canCrit: false,
+    appliesLifesteal: false
   };
   if (!L.scryerCones) L.scryerCones = [];
   L.scryerCones.push(cone);
-  L.fx.push({ type: 'ring', x: bloom.x, y: bloom.y, r: 6, maxR: 48, color: '#38BDF8', a: 1 });
+  L.fx.push({ type: 'ring', x: hitX, y: hitY, r: 6, maxR: 48, color: '#38BDF8', a: 1 });
 
   const enemySide = side === 'blue' ? 'red' : 'blue';
+  // 1) Lộ diện TƯỚNG ĐỊCH trong 3 giây!
   const spottedEnemies = L.units.filter(u => u.side === enemySide && u.alive && isPointInScryerCone(u.x, u.y, cone));
   spottedEnemies.forEach(u => {
-    u.revealedUntil = Math.max(u.revealedUntil || 0, L.sec + revealDur);
+    u.revealedUntil = Math.max(u.revealedUntil || 0, L.sec + champRevealDur);
     if (side === 'blue') {
       u.lastSeenX = u.x; u.lastSeenY = u.y; u.lastSeenSec = L.sec;
     }
   });
 
-  // Lộ toàn bộ mắt địch trong hình quạt (và phá ngay tối đa 2 mắt trong tầm với!)
+  // 2) Lộ diện MẮT ĐỊCH trong 12 giây (đồng đội ở gần sẽ đánh thường 1 máu/đòn phá mắt — KHÔNG tự hủy từ khoảng cách 3.300!)
   const foundWards = L.wards.filter(w => w.side === enemySide && w.expiresAt > L.sec && isPointInScryerCone(w.x, w.y, cone));
-  foundWards.forEach(w => { w.revealedUntil = Math.max(w.revealedUntil || 0, L.sec + revealDur); });
-  const cleared = foundWards.slice(0, 2);
-  if (cleared.length) {
-    L.wards = L.wards.filter(w => !cleared.includes(w));
-    cleared.forEach(w => L.fx.push({ type: 'ring', x: w.x, y: w.y, r: 4, maxR: 20, color: '#38BDF8', a: 1 }));
-    if (side === 'blue') {
-      L.bVision += Math.round(cleared.length * 3 * bloomW);
-      awardTeamGold('blue', cleared.length * 30, [actor]);
-    } else {
-      L.rVision += Math.round(cleared.length * 3 * bloomW);
-      awardTeamGold('red', cleared.length * 30, [actor]);
+  foundWards.forEach(w => {
+    w.revealedUntil = Math.max(w.revealedUntil || 0, L.sec + objRevealDur);
+    L.fx.push({ type: 'ring', x: w.x, y: w.y, r: 3, maxR: 16, color: '#38BDF8', a: 0.9 });
+  });
+
+  // 3) Lộ diện BẪY ĐỊCH trong 12 giây!
+  const foundTraps = (L.traps || []).filter(tr => tr.side === enemySide && tr.expiresAt > L.sec && isPointInScryerCone(tr.x, tr.y, cone));
+  foundTraps.forEach(tr => {
+    tr.revealedUntil = Math.max(tr.revealedUntil || 0, L.sec + objRevealDur);
+  });
+
+  // 4) Lộ diện QUÁI RỪNG & CUA KỲ CỤC trong 12 giây (cập nhật luôn bộ đếm bãi rừng địch!)
+  let revealedCamps = 0;
+  (L.jungleCamps || []).forEach(camp => {
+    if (isPointInScryerCone(camp.x, camp.y, cone)) {
+      camp.revealedUntil = Math.max(camp.revealedUntil || 0, L.sec + objRevealDur);
+      revealedCamps++;
+      if (side === 'blue' && camp.side === 'red') {
+        camp.knownAlive = camp.alive;
+        if (!camp.alive) {
+          camp.knownRespawnAt = camp.respawnAt;
+          camp.trackedByBlue = true;
+        }
+      }
     }
-  }
+  });
+
   if (side === 'blue') {
     L.bVision += visGain;
-    if (foundWards.length === 0 || cleared.length === foundWards.length) {
-      L.blueSweepBuffUntil = Math.max(L.blueSweepBuffUntil || 0, L.sec + sweepDur);
-    }
     SFX.play('ward');
-    const spTxt = spottedEnemies.length ? ` • Phát hiện ${spottedEnemies.map(u => `${u.p.name} (${ROLES[u.idx]})`).join(', ')}!` : '';
-    const wTxt = cleared.length ? ` • Phá ${cleared.length} mắt địch (+${cleared.length * 30}G)!` : (foundWards.length ? ` • Lộ ${foundWards.length} mắt địch!` : ' • Khu vực sạch mắt địch.');
-    addLiveLog(`🌸 [HOA SOI SÁNG] ${actor.p.name} (${ROLES[actor.idx]}) đã chạy tới đập hoa (${bloom.label})${wTxt}${spTxt}`, '#38BDF8');
+    const parts = [];
+    if (spottedEnemies.length) parts.push(`Lộ ${spottedEnemies.map(u => `${u.p.name} (${ROLES[u.idx]})`).join(', ')} (3s)`);
+    if (foundWards.length) parts.push(`Lộ ${foundWards.length} mắt địch (12s)`);
+    if (foundTraps.length) parts.push(`Lộ ${foundTraps.length} bẫy địch (12s)`);
+    if (revealedCamps) parts.push(`Soi ${revealedCamps} bãi quái rừng (12s)`);
+    const summaryTxt = parts.length ? ` • ${parts.join(' · ')}` : ' • Khu vực sạch bóng địch (12s)';
+    addLiveLog(`🌸 [HOA SOI SÁNG • 3.300] ${actor.p.name} (${ROLES[actor.idx]}) đánh thường phá hoa (1 máu · không vào giao tranh) tại ${hitLabel}${summaryTxt}`, '#38BDF8');
     updateControlButtons();
   } else {
     L.rVision += visGain;
-    if (foundWards.length === 0 || cleared.length === foundWards.length) {
-      L.redSweepBuffUntil = Math.max(L.redSweepBuffUntil || 0, L.sec + sweepDur);
-    }
-    if (spottedEnemies.length || cleared.length) {
-      addLiveLog(`🌸 ${actor.p.name} (${M.red.short} • ${ROLES[actor.idx]}) chạy ra đập Hoa Soi Sáng (${bloom.label})${cleared.length ? ` phá ${cleared.length} mắt của bạn` : ''}${spottedEnemies.length ? ` & phát hiện ${spottedEnemies.map(u => u.p.name).join(', ')}` : ''}!`, '#FDA4AF');
+    if (spottedEnemies.length || foundWards.length) {
+      addLiveLog(`🌸 ${actor.p.name} (${M.red.short} • ${ROLES[actor.idx]}) đánh thường Hoa Soi Sáng (${hitLabel})${foundWards.length ? ` làm lộ ${foundWards.length} mắt của bạn (12s)` : ''}${spottedEnemies.length ? ` & lộ ${spottedEnemies.map(u => u.p.name).join(', ')} (3s)` : ''}!`, '#FDA4AF');
     }
   }
   return true;
 }
 
+// Giữ tên alias tương thích ngược
+function activateScryerBloomHit(side = 'blue', bloomId = null, actor = null) {
+  return hitScryerBloomByBasicAttack(side, bloomId, actor, 'basic_attack');
+}
+
 function triggerScryerBloom(side = 'blue', preferredBloomId = null, actor = null) {
   const L = M?.live;
   if (!L || L.ended || !L.blooms) return false;
-  const aliveBlooms = L.blooms.filter(b => b.alive);
+  const aliveBlooms = L.blooms.filter(b => b.alive && b.stage === 'ready');
   if (!aliveBlooms.length) {
-    if (side === 'blue') toast('Chưa có Hoa Soi Sáng nào mọc sẵn trên bản đồ!', '#94A3B8');
+    if (side === 'blue') {
+      const sprouting = L.blooms.find(b => b.stage === 'sprouting' && b.side === 'blue') || L.blooms.find(b => b.stage === 'sprouting');
+      if (sprouting) {
+        toast(`🌱 Mầm Hoa Soi Sáng đang nở — còn ${Math.max(1, Math.ceil(sprouting.readyAt - L.sec))}s để nở hoàn chỉnh!`, '#38BDF8');
+      } else {
+        toast('Chưa có Hoa Soi Sáng nào nở sẵn trên bản đồ (mầm đầu mọc 3:00–3:30, mất 60s để nở)!', '#94A3B8');
+      }
+    }
     return false;
   }
   let bloom = preferredBloomId ? aliveBlooms.find(b => b.id === preferredBloomId) : null;
@@ -21994,23 +22303,30 @@ function triggerScryerBloom(side = 'blue', preferredBloomId = null, actor = null
     return false;
   }
 
-  // Nếu tướng đang đứng ngay cạnh hoa thì kích hoạt luôn, ngược lại PHẢI chạy ra tận nơi đập hoa!
-  if (Math.hypot(runner.x - bloom.x, runner.y - bloom.y) <= 0.06) {
-    return activateScryerBloomHit(side, bloom.id, runner);
+  // Tính góc đứng đối diện hướng muốn soi (để đòn đánh thường phóng phấn hoa ngược góc đánh đúng về phía mục tiêu!)
+  const desiredAng = Math.atan2(bloom.aimY - bloom.y, bloom.aimX - bloom.x);
+  const standX = clamp(bloom.x - Math.cos(desiredAng) * 0.032, 0.06, 0.94);
+  const standY = clamp(bloom.y - Math.sin(desiredAng) * 0.032, 0.06, 0.94);
+
+  // Nếu tướng đang đứng ngay cạnh hoa thì đánh thường kích hoạt ngay (phấn hoa bay ngược hướng góc đánh hiện tại!)
+  if (Math.hypot(runner.x - bloom.x, runner.y - bloom.y) <= 0.055) {
+    return hitScryerBloomByBasicAttack(side, bloom.id, runner, 'basic_attack');
   }
   runner.wardTask = null;
   runner.sweepTask = null;
   runner.bloomTask = {
     bloomId: bloom.id,
-    x: bloom.x,
-    y: bloom.y,
+    x: standX,
+    y: standY,
+    bloomX: bloom.x,
+    bloomY: bloom.y,
     label: bloom.label,
     startedAt: L.sec
   };
   runner.state = 'bloom';
   if (side === 'blue') {
     SFX.play('click');
-    addLiveLog(`🌸 HLV cử ${runner.p.name} (${ROLES[runner.idx]}) chạy ra đập Hoa Soi Sáng (${bloom.label})!`, '#38BDF8');
+    addLiveLog(`🌸 HLV cử ${runner.p.name} (${ROLES[runner.idx]}) chạy ra đánh thường Hoa Soi Sáng (${bloom.label})!`, '#38BDF8');
     toast(`🌸 ${runner.p.name} (${ROLES[runner.idx]}) đang chạy ra đập Hoa Soi Sáng!`, '#38BDF8');
     updateControlButtons();
   }
@@ -22021,7 +22337,7 @@ function hasWardInZone(side, zone) {
   const L = M?.live;
   if (!L) return false;
   const spots = getWardZoneCoords(side, zone);
-  return L.wards.some(w => w.side === side && w.expiresAt > L.sec && (w.zone === zone || spots.some(sp => Math.hypot(w.x - sp.x, w.y - sp.y) < 0.14)));
+  return L.wards.some(w => w.side === side && w.expiresAt > L.sec && !isWardDisabled(w) && (w.zone === zone || spots.some(sp => Math.hypot(w.x - sp.x, w.y - sp.y) < 0.14)));
 }
 
 function hasLaneBushWard(defenderSide, lane) {
@@ -22030,7 +22346,7 @@ function hasLaneBushWard(defenderSide, lane) {
   const pos = laneCoord(lane, L.lanePush[lane]);
   const laneSpots = getWardZoneCoords(defenderSide, 'lane_bush').filter(sp => sp.lane === lane);
   return L.wards.some(w =>
-    w.side === defenderSide && w.expiresAt > L.sec && (
+    w.side === defenderSide && w.expiresAt > L.sec && !isWardDisabled(w) && (
       Math.hypot(w.x - pos.x, w.y - pos.y) <= 0.22
       || laneSpots.some(sp => Math.hypot(w.x - sp.x, w.y - sp.y) <= 0.13)
     )
@@ -22041,8 +22357,8 @@ function getAmbushVisionStatus(side, x, y) {
   const L = M?.live;
   if (!L) return { hasAllyWard: false, enemyWardCount: 0, sweptClean: false, readyBoth: false };
   const enemySide = side === 'blue' ? 'red' : 'blue';
-  const allyWardsNear = L.wards.filter(w => w.side === side && w.expiresAt > L.sec && Math.hypot(w.x - x, w.y - y) <= 0.28).length;
-  const enemyWardsNear = L.wards.filter(w => w.side === enemySide && w.expiresAt > L.sec && Math.hypot(w.x - x, w.y - y) <= 0.28).length;
+  const allyWardsNear = L.wards.filter(w => w.side === side && w.expiresAt > L.sec && !isWardDisabled(w) && Math.hypot(w.x - x, w.y - y) <= 0.28).length;
+  const enemyWardsNear = L.wards.filter(w => w.side === enemySide && w.expiresAt > L.sec && !isWardDisabled(w) && Math.hypot(w.x - x, w.y - y) <= 0.28).length;
   const sweepActive = (side === 'blue' ? (L.blueSweepBuffUntil || 0) : (L.redSweepBuffUntil || 0)) > L.sec;
   const hasAllyWard = allyWardsNear >= 1;
   const sweptClean = sweepActive || enemyWardsNear === 0;
@@ -22078,12 +22394,11 @@ function getBlueVisionSources() {
     const p = laneCoord(l, L.lanePush[l] - 0.015);
     sources.push({ x: p.x, y: p.y, r: 0.088, kind: 'minion' });
   });
+  // Mắt Tàng Hình bị Máy Quét Oracle vô hiệu hóa sẽ TẮT TẦM NHÌN NGAY LẬP TỨC (không cấp nguồn tầm nhìn!)
   L.wards.forEach(w => {
-    if (w.side === 'blue' && w.expiresAt > L.sec) sources.push({ x: w.x, y: w.y, r: w.r, kind: 'ward' });
+    if (w.side === 'blue' && w.expiresAt > L.sec && !isWardDisabled(w)) sources.push({ x: w.x, y: w.y, r: w.r, kind: 'ward' });
   });
-  L.sweeps.forEach(sw => {
-    if (sw.side === 'blue' && sw.until > L.sec) sources.push({ x: sw.x, y: sw.y, r: sw.r, kind: 'sweep' });
-  });
+  // Máy Quét Oracle KHÔNG tự phá sương mù (chỉ hiện bóng mờ Đỏ/Tím sẫm/Xanh nhạt!) — giữ gọn tầm nhìn theo tướng cầm máy quét.
   // 🦀 Miếu Tầm Nhìn Cua Kỳ Cục (Scuttle Speed Shrine — 90s temporary river vision!)
   (L.scuttleShrines || []).forEach(sh => {
     if (sh.side === 'blue' && sh.expiresAt > L.sec) sources.push({ x: sh.x, y: sh.y, r: sh.r || 0.145, kind: 'shrine' });
@@ -22091,12 +22406,17 @@ function getBlueVisionSources() {
   return sources;
 }
 
-function isPointVisibleToBlue(x, y, sources = null, checkBushStealth = false) {
+function isPointVisibleToBlue(x, y, sources = null, checkBushStealth = false, targetKind = 'object') {
   const L = M?.live;
   if (!L || !L.fogOfWar) return true;
-  if (L.scryerCones && L.scryerCones.some(c => c.side === 'blue' && c.until > L.sec && isPointInScryerCone(x, y, c))) return true;
+  // Hoa Soi Sáng: lộ tướng địch 3 giây (champUntil), lộ mắt/bẫy/lính/quái rừng 12 giây (objectUntil)!
+  if (L.scryerCones && L.scryerCones.some(c => {
+    if (c.side !== 'blue') return false;
+    const exp = targetKind === 'champion' ? (c.champUntil || c.until) : (c.objectUntil || c.until);
+    return exp > L.sec && isPointInScryerCone(x, y, c);
+  })) return true;
   const list = sources || getBlueVisionSources();
-  // Real LoL Bush Stealth: an enemy hiding inside a bush cannot be seen from outside unless Blue has a ward/sweep/shrine/ally inside or right next to that bush!
+  // Real LoL Bush Stealth: an enemy hiding inside a bush cannot be seen from outside unless Blue has an active ward/shrine/ally inside or right next to that bush!
   if (checkBushStealth) {
     const bush = getBushAtPoint(x, y, 0.012);
     if (bush) {
@@ -22104,7 +22424,6 @@ function isPointVisibleToBlue(x, y, sources = null, checkBushStealth = false) {
       for (let i = 0; i < list.length; i++) {
         const s = list[i];
         const dx = bush.x - s.x, dy = bush.y - s.y;
-        if (s.kind === 'sweep' && dx * dx + dy * dy <= (s.r + bushRad) * (s.r + bushRad)) return true;
         if (s.kind === 'ward' && dx * dx + dy * dy <= (bushRad + 0.048) * (bushRad + 0.048)) return true;
         if (s.kind === 'unit' && dx * dx + dy * dy <= (bushRad + 0.050) * (bushRad + 0.050)) return true;
         if (s.kind === 'shrine' && dx * dx + dy * dy <= (bushRad + 0.060) * (bushRad + 0.060)) return true;
@@ -22234,9 +22553,9 @@ function getStagePower(side) {
 
   // Vision Advantage Modifier (Wards + Active Scuttle Vision Shrines!)
   const shrineWeight = (sh) => sh.id === 'bot' ? (era.combat.scuttleShrineBotWeight || 1.5) : (era.combat.scuttleShrineWeight || 1.5);
-  const bActiveWards = L.wards.filter(w => w.side === 'blue' && w.expiresAt > L.sec).length
+  const bActiveWards = L.wards.filter(w => w.side === 'blue' && w.expiresAt > L.sec && !isWardDisabled(w)).length
     + (L.scuttleShrines || []).filter(sh => sh.side === 'blue' && sh.expiresAt > L.sec).reduce((s, sh) => s + shrineWeight(sh), 0);
-  const rActiveWards = L.wards.filter(w => w.side === 'red' && w.expiresAt > L.sec).length
+  const rActiveWards = L.wards.filter(w => w.side === 'red' && w.expiresAt > L.sec && !isWardDisabled(w)).length
     + (L.scuttleShrines || []).filter(sh => sh.side === 'red' && sh.expiresAt > L.sec).reduce((s, sh) => s + shrineWeight(sh), 0);
   const visDiff = (side === 'blue' ? (bActiveWards - rActiveWards) : (rActiveWards - bActiveWards));
   const visCap = Math.min(2.2, era.combat.visionCap || 2.2);
@@ -22337,7 +22656,8 @@ function startLiveRiftGame() {
       k: 0, d: 0, a: 0, cs: 0, gold: 500, spentGold: 500, dmg: 0,
       buildOrder: buildUnitLoadout(bCh, i, M.draft.buildPlan || 'standard'),
       itemsBuilt: i === 4 ? 1 : 0, trinket: 'stealth_ward', supQuestDone: false, farsightCd: 0, revealedUntil: 0,
-      totemCharges: 1, totemRechargeTimer: 0, supWardCharges: 0, controlStock: i === 4 ? 1 : 0, recallTask: null,
+      totemCharges: 1, totemRechargeTimer: 0, oracleCharges: 1, oracleRechargeTimer: 0, oracleActive: null, revealedToEnemyByWardUntil: 0, lastCombatAt: 0,
+      supWardCharges: 0, controlStock: i === 4 ? 1 : 0, recallTask: null,
       bloomTask: null, sweepTask: null,
       spells: bSpells, spellCd: [0, 0],
       ultCd: 0, ultMaxCd: bUlt, baseUltMaxCd: bUlt,
@@ -22355,7 +22675,8 @@ function startLiveRiftGame() {
       k: 0, d: 0, a: 0, cs: 0, gold: 500, spentGold: 500, dmg: 0,
       buildOrder: buildUnitLoadout(rCh, i, 'standard'),
       itemsBuilt: i === 4 ? 1 : 0, trinket: 'stealth_ward', supQuestDone: false, farsightCd: 0, revealedUntil: 0,
-      totemCharges: 1, totemRechargeTimer: 0, supWardCharges: 0, controlStock: i === 4 ? 1 : 0, recallTask: null,
+      totemCharges: 1, totemRechargeTimer: 0, oracleCharges: 1, oracleRechargeTimer: 0, oracleActive: null, revealedToEnemyByWardUntil: 0, lastCombatAt: 0,
+      supWardCharges: 0, controlStock: i === 4 ? 1 : 0, recallTask: null,
       bloomTask: null, sweepTask: null,
       spells: rSpells, spellCd: [0, 0],
       ultCd: 0, ultMaxCd: rUlt, baseUltMaxCd: rUlt,
@@ -22447,9 +22768,11 @@ function startLiveRiftGame() {
     lanePush: { top: 0.50, mid: 0.50, bot: 0.50 },
     wards: [], // NO magic auto-spawned wards! Champions must physically walk to place wards!
     sweeps: [],
-    blooms: createScryerBlooms(), // 4 Hoa Soi Sáng chuẩn bản đồ Summoner's Rift
+    sweepSilhouettes: [], // Bóng mờ phân màu của Máy Quét Oracle: Đỏ (tướng), Tím sẫm (bẫy/đơn vị không phải tướng), Xanh nhạt (mắt)
+    traps: [],            // Bẫy của các tướng (Teemo, Caitlyn, Jhin, Nidalee, Shaco, Maokai, Zyra)
+    blooms: createScryerBlooms(), // 4 góc rừng Hoa Soi Sáng (mỗi góc 2 vị trí cố định, mọc mầm 3:00–3:30, nở sau 60s)
     scryerCones: [],
-    redBloomTimer: 230,
+    redBloomTimer: 265,
     blueWardTimer: 8, // Level-1 walk-to-ward starts shortly after match begins
     redWardTimer: 10,
     blueSweepBuffUntil: 0,
@@ -24799,7 +25122,7 @@ function updateControlButtons() {
 
   const cards = [
     { id: 'send_ward', cost: 15, unlock: min >= 0.3, lockTxt: '00:20', stageShow: true },
-    { id: 'sweep', cost: 20, unlock: min >= 1.2, lockTxt: '01:15', stageShow: true },
+    { id: 'sweep', cost: 0, unlock: min >= 1.2, lockTxt: '01:15', stageShow: true },
     { id: 'gank', cost: (getSeasonRules(L.eraId).cards?.gankCost ?? 25), unlock: min >= 2.5, lockTxt: '02:30', stageShow: min < 22 },
     { id: 'swap', cost: (getSeasonRules(L.eraId).cards?.swapCost ?? 30), unlock: min >= (getSeasonRules(L.eraId).cards?.swapUnlockMin ?? 4.0), lockTxt: (() => { const m = getSeasonRules(L.eraId).cards?.swapUnlockMin ?? 4.0; const mm = Math.floor(m); const ss = Math.round((m - mm) * 60); return `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`; })(), stageShow: min >= Math.max(2, (getSeasonRules(L.eraId).cards?.swapUnlockMin ?? 4.0) - 1) && min < 22 },
     { id: 'tp_gank', cost: (getSeasonRules(L.eraId).cards?.tpGankCost ?? 35), unlock: min >= 4.5 && (tpReady || L.roamLanes.length > 0), lockTxt: min < 4.5 ? '04:30' : 'Hết TP', stageShow: min >= 4 },
@@ -24863,34 +25186,49 @@ function updateControlButtons() {
   const wardBtn = $('tCard_send_ward');
   const sweepBtn = $('tCard_sweep');
   const oracleHolders = L.units.filter(u => u.side === 'blue' && u.alive && u.trinket === 'oracle_lens');
+  const oracleReadyHolders = oracleHolders.filter(u => (u.oracleCharges || 0) > 0);
+  const totalOracleCharges = oracleHolders.reduce((s, u) => s + (u.oracleCharges || 0), 0);
+  const oracleRadUnits = getOracleSweepRadiusUnits();
+  const oracleRecSec = getOracleRechargeSec();
   if (sweepBtn) {
+    const sub = sweepBtn.querySelector('.cd-tag');
     if (!oracleHolders.length) {
       sweepBtn.disabled = true;
-      const sub = sweepBtn.querySelector('.cd-tag');
       if (sub) sub.textContent = '(Cần Máy Quét)';
-      sweepBtn.title = 'Quét mắt chỉ có hiệu lực khi có tuyển thủ cầm Máy Quét Oracle (Rừng đổi ở 03:30, SP đổi ở 07:30)!';
+      sweepBtn.title = 'Máy Quét Oracle (0G): chỉ kích hoạt được khi có tuyển thủ cầm Máy Quét (Rừng đổi ở 03:30, SP đổi ở 07:30)!';
+    } else if (!oracleReadyHolders.length) {
+      const waitSec = getShortestOracleRechargeSec('blue');
+      sweepBtn.disabled = true;
+      if (sub) sub.textContent = `(Hồi ${waitSec}s)`;
+      sweepBtn.title = `Máy Quét Oracle đang hết điểm tích trữ (tối đa 2 lần · hồi ${oracleRecSec}s theo cấp TB · còn ${waitSec}s)`;
     } else {
-      sweepBtn.title = `Chọn khu vực quét mắt bằng Máy Quét Oracle (${oracleHolders.map(u => `${ROLES[u.idx]} ${u.p.name}`).join(', ')})`;
+      sweepBtn.disabled = L.ended || !!L.keyMoment;
+      if (sub) sub.textContent = `(${totalOracleCharges} lần · 0G)`;
+      sweepBtn.title = `Máy Quét Oracle (0G): triệu hồi máy bay quét di chuyển theo tướng 6s, bán kính ${oracleRadUnits} (tối đa 2 lần · hồi ${oracleRecSec}s) — ${oracleHolders.map(u => `${ROLES[u.idx]} ${u.oracleCharges || 0}/2`).join(', ')}`;
     }
   }
   const sweepMenuEl = $('sweepZoneMenu');
   if (sweepMenuEl) {
-    const showMenu = !!L.sweepMenuOpen && oracleHolders.length > 0 && !L.ended && !L.keyMoment;
+    const showMenu = !!L.sweepMenuOpen && oracleReadyHolders.length > 0 && !L.ended && !L.keyMoment;
     sweepMenuEl.classList.toggle('hidden', !showMenu);
     if (showMenu) {
-      const zoneKeys = ['top_river', 'bot_river', 'tp_top', 'tp_bot'];
+      const zoneKeys = ['top_river', 'bot_river', 'tp_top', 'tp_bot', 'stealth_gank'];
       sweepMenuEl.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-1 mb-1" style="font-size:10.5px;">
-          <span class="text-gold"><b>📡 Chọn khu vực quét mắt</b> (chỉ người cầm 🔴 Máy Quét mới quét được):</span>
+          <span class="text-gold"><b>🔴 Máy Quét Oracle (0G · 6s theo tướng · r=${oracleRadUnits} · hồi ${oracleRecSec}s)</b></span>
           <button class="btn btn-sm btn-ghost" style="padding:1px 6px;font-size:10px;" onclick="toggleSweepZoneMenu()">✕</button>
         </div>
-        <div class="flex flex-wrap gap-1">
+        <div class="flex flex-wrap gap-1 mb-1">
           ${zoneKeys.map(zk => {
             const z = SWEEP_ZONES[zk];
-            const runner = getSweepUnitForZone('blue', zk);
-            const rLbl = runner ? `${ROLES[runner.idx]} ${runner.p.name}` : 'Chưa có';
-            return `<button class="btn btn-sm btn-cyan" style="font-size:10.5px;padding:3px 8px;" ${!runner ? 'disabled' : ''} onclick="executeTargetedSweep('${zk}')" title="${escHtml(z.label)} — ${escHtml(rLbl)} cầm Máy Quét chạy ra quét">${z.short} <span class="text-gold" style="font-size:9.5px;">(${escHtml(ROLES[runner?.idx] || '—')})</span></button>`;
+            const runner = getSweepUnitForZone('blue', zk, true);
+            const rLbl = runner ? `${ROLES[runner.idx]} ${runner.p.name} (${runner.oracleCharges || 0}/2)` : 'Hết điểm';
+            const btnCls = z.avoidAttackWards ? 'btn btn-sm btn-gold' : 'btn btn-sm btn-cyan';
+            return `<button class="${btnCls}" style="font-size:10.5px;padding:3px 8px;" ${!runner ? 'disabled' : ''} onclick="executeTargetedSweep('${zk}')" title="${escHtml(z.label)} — ${escHtml(rLbl)}">${z.short} <span class="text-gold" style="font-size:9.5px;">(${runner ? `${escHtml(ROLES[runner.idx])} ${runner.oracleCharges || 0}/2` : '0/2'})</span></button>`;
           }).join('')}
+        </div>
+        <div class="text-muted" style="font-size:9.5px;line-height:1.35;">
+          Bóng mờ: <span style="color:#EF4444;">● Đỏ</span> (Tướng) · <span style="color:#A855F7;">◆ Tím sẫm</span> (Bẫy/Quái) · <span style="color:#38BDF8;">◉ Xanh nhạt</span> (Mắt · tắt tầm nhìn +2s). <b>Lướt Gank</b> tắt mắt địch ngay lập tức &amp; không đánh mắt nên không lộ trên bản đồ nhỏ!
         </div>`;
     }
   }
@@ -25149,7 +25487,7 @@ function renderLiveMatchShell() {
               <div id="sweepZoneMenu" class="card hidden mb-2" style="padding:6px 8px;border-color:rgba(244,63,94,0.55);background:rgba(244,63,94,0.10);"></div>
               <div class="coach-tac-grid">
                 <button id="tCard_send_ward" class="btn btn-sm" onclick="useTacticalCard('send_ward',15)" title="Cử Hỗ Trợ/Rừng trực tiếp đi bộ ra cắm Mắt Kiểm Soát vào vùng ưu tiên">👁️ Cử Cắm Mắt <span class="cd-tag text-cyan">(15đ)</span></button>
-                <button id="tCard_sweep" class="btn btn-sm btn-cyan" onclick="toggleSweepZoneMenu()" title="Chọn khu vực quét mắt bằng Máy Quét Oracle (Sông Trên / Sông Dưới / Bụi chống TP Top & Bot) — chỉ có hiệu lực khi có người cầm Máy Quét!">📡 Quét Phá Mắt <span class="cd-tag">(20đ)</span></button>
+                <button id="tCard_sweep" class="btn btn-sm btn-cyan" onclick="toggleSweepZoneMenu()" title="Máy Quét Oracle (0G): triệu hồi máy bay quét di chuyển theo tướng 6s, bán kính 600–750, tối đa 2 lần tích trữ (hồi 160–100s) — vô hiệu hóa Mắt Tàng Hình +2s!">📡 Máy Quét Oracle <span class="cd-tag">(0G)</span></button>
                 <button id="tCard_gank" class="btn btn-sm" onclick="useTacticalCard('gank',25)" title="Gank cánh — phá sạch mắt bụi địch trước để tỉ lệ thành công cao nhất">🎯 Gank Cánh <span class="cd-tag text-cyan">(25đ)</span><span class="tcard-cue"></span></button>
                 <button id="tCard_tp_gank" class="btn btn-sm btn-cyan" onclick="useTacticalCard('tp_gank',35)" title="TOP/MID Dịch Chuyển hoặc đảo cùng Rừng xuống cánh địch dâng cao tạo pha 4v2/5v2">🌀 TP Gank <span class="cd-tag">(35đ)</span></button>
                 <button id="tCard_swap" class="btn btn-sm" onclick="useTacticalCard('swap',30)">🔄 Đảo Trụ <span class="cd-tag text-cyan">(30đ)</span></button>
@@ -25216,7 +25554,7 @@ function bindRiftCanvasInteraction() {
   const findHit = (pt) => {
     const L = M?.live;
     if (!L) return null;
-    const hitBloom = (L.blooms || []).find(b => b.alive && Math.hypot(pt.x - b.x, pt.y - b.y) <= 0.042);
+    const hitBloom = (L.blooms || []).find(b => (b.stage === 'ready' || b.stage === 'sprouting') && Math.hypot(pt.x - b.x, pt.y - b.y) <= 0.044);
     if (hitBloom) return { type: 'bloom', item: hitBloom };
     const hitSc = (L.scuttles || []).find(sc => sc.alive && Math.hypot(pt.x - sc.x, pt.y - sc.y) <= 0.045);
     if (hitSc) return { type: 'scuttle', item: hitSc };
@@ -25231,7 +25569,9 @@ function bindRiftCanvasInteraction() {
     L.hoveredBushId = hit?.type === 'bush' ? hit.item.id : null;
     c.style.cursor = hit ? 'pointer' : 'default';
     c.title = hit?.type === 'bloom'
-      ? `🌸 Hoa Soi Sáng (${hit.item.label}) — Bấm để cử Rừng/SP chạy ra đập kích hoạt!`
+      ? (hit.item.stage === 'sprouting'
+        ? `🌱 Mầm Hoa Soi Sáng (${hit.item.label}) — đang nở hoàn chỉnh (còn ${Math.max(1, Math.ceil((hit.item.readyAt || 0) - L.sec))}s / 60s)`
+        : `🌸 Hoa Soi Sáng (${hit.item.label}) — 1 máu, chỉ vỡ bằng đòn đánh thường (phóng phấn hoa 3.300 ngược góc đánh · lộ tướng 3s, mắt/bẫy/lính/quái 12s · không vào giao tranh)`)
       : hit?.type === 'scuttle'
         ? `🦀 ${hit.item.label} — Bấm để cử Rừng ra ăn/tranh lấy Miếu Tầm Nhìn 90s`
         : hit?.type === 'bush'
@@ -26338,7 +26678,7 @@ function useTacticalCard(type, cost) {
   const min = L.sec / 60;
   const era = getSeasonRules(L.eraId || getActiveMatchEraId());
   const ec = era.cards || {};
-  const CARD_COSTS = { send_ward: 15, sweep: 20, gank: ec.gankCost ?? 25, swap: ec.swapCost ?? 30, dive: ec.diveCost ?? 35, tp_gank: ec.tpGankCost ?? 35, ult_engage: 40, ambush: 40, baron: 50, backdoor: 60 };
+  const CARD_COSTS = { send_ward: 15, sweep: 0, gank: ec.gankCost ?? 25, swap: ec.swapCost ?? 30, dive: ec.diveCost ?? 35, tp_gank: ec.tpGankCost ?? 35, ult_engage: 40, ambush: 40, baron: 50, backdoor: 60 };
   const resolvedCost = CARD_COSTS[type] ?? cost ?? 30;
   const unlockMap = {
     send_ward: min >= 0.3,
@@ -26401,7 +26741,18 @@ function useTacticalCard(type, cost) {
     const roamBoost = roamUnits.filter(u => u !== laner).length * 9;
     const freezeGankBoost = ((lane === 'top' && L.laneOrders?.TOP?.mode === 'freeze') || (lane === 'mid' && L.laneOrders?.MID?.mode === 'freeze') || (lane === 'bot' && L.laneOrders?.ADC?.mode === 'freeze')) ? 18 : 0;
     const redSeesGank = hasLaneBushWard('red', lane);
-    const blueSwept = L.blueSweepBuffUntil > L.sec;
+    let blueSwept = L.blueSweepBuffUntil > L.sec || isUnitOracleActive(jgl);
+    let stealthOracleUsed = false;
+    // 🥷 Lưu ý khi đi gank chuẩn LMHT: bật Máy Quét Oracle lướt ngang qua mắt địch tắt tầm nhìn ngay lập tức & KHÔNG đánh mắt nên không lộ biểu tượng trên minimap!
+    if (redSeesGank && !blueSwept && jgl.alive && jgl.trinket === 'oracle_lens' && (jgl.oracleCharges || 0) > 0) {
+      if (activateUnitOracleLens(jgl, { avoidAttackWards: true, label: `Lướt Gank ${lane.toUpperCase()}`, silent: true })) {
+        L.wards.filter(w => w.side === 'red' && !w.control && w.wardType !== 'farsight' && w.expiresAt > L.sec && Math.hypot(w.x - pos.x, w.y - pos.y) <= 0.24).forEach(w => {
+          w.disabledUntil = Math.max(w.disabledUntil || 0, L.sec + VISION_RULES.ORACLE_DISABLE_LINGER_SEC);
+        });
+        blueSwept = true;
+        stealthOracleUsed = true;
+      }
+    }
     const visionGankDelta = (redSeesGank && !blueSwept) ? -26 : (blueSwept ? 26 : 18);
     // Cơ chế Tốc Biến & Vị Trí Trụ: Mục tiêu mất Tốc Biến rất dễ bị gank hạ gục (trừ khi đứng sát trụ hoặc có mắt bụi)!
     const enemyNoFlash = (enemy.spellCd?.[0] || 0) > 0;
@@ -26420,7 +26771,9 @@ function useTacticalCard(type, cost) {
       extraRoam.forEach(u => { u.dmg += 340; });
       L.lanePush[lane] = clampLanePush(lane, L.lanePush[lane] + 0.08);
       const roamNote = extraRoam.length ? ` (+${extraRoam.map(u => u.p.name).join(', ')} đảo phụ!)` : '';
-      const visNote = enemyNoFlash ? ' (đối thủ mất Tốc Biến!)' : (!redSeesGank ? ' (đường không có mắt!)' : (blueSwept ? ' (đã quét sạch mắt địch!)' : ''));
+      const visNote = stealthOracleUsed
+        ? ' (🥷 bật Máy Quét lướt ngang tắt mắt địch, không đánh mắt nên không lộ minimap!)'
+        : enemyNoFlash ? ' (đối thủ mất Tốc Biến!)' : (!redSeesGank ? ' (đường không có mắt!)' : (blueSwept ? ' (đã quét/vô hiệu hóa mắt địch!)' : ''));
       addLiveLog(`${fb ? '🩸 CHIẾN CÔNG ĐẦU! ' : ''}🎯 Gank cánh ${lane.toUpperCase()} thành công${visNote}! ${jgl.p.name} phối hợp cùng ${laner.p.name}${roamNote} hạ gục ${enemy.p.name}!`, '#0AC8B9');
       if (Math.random() < 0.55) triggerRedCounterPlay('gank', { toLane: lane });
     } else if (((redSeesGank && !blueSwept) || roll > prob + 22) && rJgl.alive && enemy.alive && jgl.alive) {
@@ -26782,26 +27135,73 @@ function liveMatchTick() {
     });
   }
 
-  // Expire finished wards, radar sweeps & Scryer's Bloom reveal cones
+  // Expire finished wards, radar sweeps, silhouettes, traps & Scryer's Bloom reveal cones
   L.wards = L.wards.filter(w => w.expiresAt > L.sec);
   L.sweeps = L.sweeps.filter(sw => sw.until > L.sec);
-  if (L.scryerCones) L.scryerCones = L.scryerCones.filter(c => c.until > L.sec);
+  if (L.scryerCones) L.scryerCones = L.scryerCones.filter(c => (c.objectUntil || c.until || 0) > L.sec);
+  if (L.sweepSilhouettes) L.sweepSilhouettes = L.sweepSilhouettes.filter(s => s.until > L.sec);
+  if (L.traps) L.traps = L.traps.filter(tr => tr.expiresAt > L.sec);
 
-  // 🌸 Scryer's Bloom (Hoa Soi Sáng) Respawn & Red AI Smart Usage
+  // 🌸 Scryer's Bloom (Hoa Soi Sáng) 3-stage lifecycle:
+  // Mầm đầu tiên mọc ở nửa rừng gần đường cánh phút 3:00–3:30 (mất 60s để nở hoàn chỉnh), hồi lại sau 5–6,5 phút tại 1 trong 2 vị trí cố định!
   if (L.blooms && L.blooms.length) {
+    let firstSproutAnnounced = false;
     L.blooms.forEach(b => {
-      if (!b.alive && L.sec >= b.respawnAt) {
+      if (b.stage === 'dormant' && L.sec >= (b.sproutAt || 9999)) {
+        b.stage = 'sprouting';
+        b.alive = false;
+        b.hp = 0;
+        if (b.side === 'blue' && !L.scryerFirstSproutLogged && !firstSproutAnnounced) {
+          firstSproutAnnounced = true;
+          L.scryerFirstSproutLogged = true;
+          addLiveLog('🌱 Mầm Hoa Soi Sáng đầu tiên vừa mọc ở nửa rừng gần đường cánh (03:00–03:30) — mất 60 giây để nở hoàn chỉnh!', '#38BDF8');
+        }
+      } else if (b.stage === 'sprouting' && L.sec >= (b.readyAt || 9999)) {
+        b.stage = 'ready';
         b.alive = true;
+        b.hp = VISION_RULES.SCRYER_HP;
+        b.maxHp = VISION_RULES.SCRYER_HP;
       }
     });
-    L.redBloomTimer = (L.redBloomTimer ?? 230) - step;
+    L.redBloomTimer = (L.redBloomTimer ?? 265) - step;
     if (L.redBloomTimer <= 0) {
       L.redBloomTimer = randInt(55, 85);
-      const redReadyBloom = L.blooms.find(b => b.alive && b.side === 'red');
+      const redReadyBloom = L.blooms.find(b => b.alive && b.stage === 'ready' && b.side === 'red');
       if (redReadyBloom && !L.activePlay) {
         triggerScryerBloom('red', redReadyBloom.id);
       }
     }
+  }
+
+  // 🟣 Bẫy Tướng (Teemo, Maokai, Nidalee, Shaco, Zyra, Caitlyn, Jhin) — để Hoa Soi Sáng (lộ 12s) & Máy Quét Oracle (bóng mờ tím sẫm #7E22CE) phát hiện & gỡ bỏ!
+  if (L.tickCount % 18 === 0 && min >= 2.0 && !L.activePlay) {
+    if (!L.traps) L.traps = [];
+    const TRAP_CHAMPS = { teemo: 'Nấm Độc Teemo', maokai: 'Chồi Non Maokai', nidalee: 'Bẫy Rập Nidalee', shaco: 'Hộp Hề Shaco', zyra: 'Hạt Giống Zyra', caitlyn: 'Bẫy Yordle Caitlyn', jhin: 'Bẫy Hoa Sen Jhin' };
+    L.units.forEach(u => {
+      if (!u.alive || !TRAP_CHAMPS[u.ch.id] || u.recallTask) return;
+      const sideTraps = L.traps.filter(tr => tr.side === u.side && tr.expiresAt > L.sec);
+      if (sideTraps.length >= 3) return;
+      if (Math.random() < 0.24) {
+        const nearBush = getLiveBushes()
+          .filter(b => Math.hypot(b.x - u.x, b.y - u.y) <= 0.22)
+          .sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y))[0];
+        const tx = nearBush ? clamp(nearBush.x + (Math.random() - 0.5) * 0.014, 0.08, 0.92) : clamp(u.x + (Math.random() - 0.5) * 0.04, 0.08, 0.92);
+        const ty = nearBush ? clamp(nearBush.y + (Math.random() - 0.5) * 0.014, 0.08, 0.92) : clamp(u.y + (Math.random() - 0.5) * 0.04, 0.08, 0.92);
+        L.traps.push({
+          id: `tr_${u.side}_${u.idx}_${Math.floor(L.sec)}_${randInt(10, 99)}`,
+          side: u.side,
+          ownerIdx: u.idx,
+          name: TRAP_CHAMPS[u.ch.id],
+          x: tx,
+          y: ty,
+          hp: 1,
+          placedAt: L.sec,
+          expiresAt: L.sec + 180,
+          revealedUntil: 0,
+          disabledUntil: 0
+        });
+      }
+    });
   }
 
   // Visible non-stealth permanent wards (💎 Mắt Tím & 🔵 Thấu Kính Viễn Thị) can be cleared when enemy champions walk right past them!
@@ -27096,8 +27496,8 @@ function liveMatchTick() {
   if (L.redAI.sweepTimer <= 0) {
     L.redAI.sweepTimer = randInt(68, 96);
     const bWards = L.wards.filter(w => w.side === 'blue' && w.expiresAt > L.sec);
-    // Đối xứng chuẩn LMHT: Đội Đỏ CHỈ được quét mắt khi có người đang cầm Máy Quét Oracle & chạy ra quét!
-    const redOracleHolders = L.units.filter(u => u.side === 'red' && u.alive && u.trinket === 'oracle_lens' && !u.recallTask && !u.sweepTask);
+    // Đối xứng chuẩn LMHT: Đội Đỏ CHỈ được quét mắt khi có người cầm Máy Quét Oracle & CÒN điểm tích trữ!
+    const redOracleHolders = L.units.filter(u => u.side === 'red' && u.alive && u.trinket === 'oracle_lens' && (u.oracleCharges || 0) > 0 && !u.recallTask && !u.sweepTask);
     if (bWards.length && redOracleHolders.length && !L.activePlay) {
       const victimWard = bWards[randInt(0, bWards.length - 1)];
       const isTopWard = (victimWard.x + victimWard.y) < 0.95;
@@ -27105,13 +27505,16 @@ function liveMatchTick() {
         ? redOracleHolders.find(u => u.idx === 1)
         : redOracleHolders.find(u => u.idx === 4)) || redOracleHolders[0];
       if (redSweeper) {
+        const stealthGankSweep = redSweeper.idx === 1 && Math.random() < 0.35;
         redSweeper.sweepTask = {
           zoneId: isTopWard ? 'top_river' : 'bot_river',
           label: isTopWard ? 'Sông Trên' : 'Sông Dưới',
           x: victimWard.x,
           y: victimWard.y,
-          r: 0.22,
+          patrolTo: { x: clamp(victimWard.x + (isTopWard ? 0.05 : -0.05), 0.14, 0.86), y: clamp(victimWard.y + (isTopWard ? -0.05 : 0.05), 0.14, 0.86) },
+          phase: 'approach',
           antiTpLane: null,
+          avoidAttackWards: stealthGankSweep,
           startedAt: L.sec
         };
         redSweeper.state = 'sweep';
@@ -27291,6 +27694,21 @@ function liveMatchTick() {
         u.totemRechargeTimer = 0;
       }
     }
+    // 🔴 Authentic LoL Oracle Lens Recharge: phụ kiện 0G, tối đa 2 lần tích trữ, thời gian hồi 160–100s theo cấp độ trung bình trận đấu!
+    if (u.trinket === 'oracle_lens') {
+      const maxOracle = VISION_RULES.ORACLE_MAX_CHARGES || 2;
+      if ((u.oracleCharges ?? 1) < maxOracle) {
+        const oracleDur = getOracleRechargeSec();
+        u.oracleRechargeTimer = (u.oracleRechargeTimer || 0) + step;
+        if (u.oracleRechargeTimer >= oracleDur) {
+          u.oracleRechargeTimer -= oracleDur;
+          u.oracleCharges = Math.min(maxOracle, (u.oracleCharges || 0) + 1);
+          if (u.oracleCharges >= maxOracle) u.oracleRechargeTimer = 0;
+        }
+      } else {
+        u.oracleRechargeTimer = 0;
+      }
+    }
     // Mắt Tím & Trang Bị KHÔNG tự mua giữa đường — bắt buộc Biến Về Bệ Đá Cổ (hoặc hồi sinh) mới mua được!
     if (isSup && u.supQuestDone && (u.supWardCharges || 0) <= 0 && !u.recallTask && !L.activePlay && !L.keyMoment) {
       triggerSupportWardRecall(u, 'hết mắt Đá Tỏa Sáng');
@@ -27323,13 +27741,17 @@ function liveMatchTick() {
       u.supWardCharges = getUnitMaxSupWards(u);
       u.trinket = 'oracle_lens';
       if (u.side === 'blue') {
-        addLiveLog(`📘 ${u.p.name} (SUP) hoàn thành nâng cấp Mắt Đá Tỏa Sáng (${u.supWardCharges} mắt — hết bắt buộc phải biến về nhà nạp!) & đổi sang 🔴 Máy Quét Oracle!`, '#0AC8B9');
+        addLiveLog(`📘 ${u.p.name} (SUP) hoàn thành nâng cấp Mắt Đá Tỏa Sáng (${u.supWardCharges} mắt — hết bắt buộc phải biến về nhà nạp!) & đổi sang 🔴 Máy Quét Oracle (0G, 2 lần tích trữ)!`, '#0AC8B9');
       }
     } else if (u.idx === 2 && (u.lvl >= 9 || min >= 10.5) && u.trinket === 'stealth_ward') {
       const isRoamAssassin = u.ch.style === 'mid_assassin' || u.ch.comp === 'snowball' || u.ch.style === 'bruiser';
       u.trinket = isRoamAssassin ? 'oracle_lens' : 'farsight';
     } else if (isAdc && (u.lvl >= 9 || min >= 11.0) && u.trinket === 'stealth_ward') {
       u.trinket = 'farsight';
+    }
+    if (u.trinket !== prevTrinket && u.trinket === 'oracle_lens') {
+      u.oracleCharges = 1;
+      u.oracleRechargeTimer = 0;
     }
     if (u.side === 'blue' && u.trinket !== prevTrinket && !isSup) {
       const tInfo = TRINKET_INFO[u.trinket];
@@ -27608,22 +28030,36 @@ function liveMatchTick() {
       }
     }
 
-    // 📡 Arrival check: Tướng cầm Máy Quét Oracle tới khu vực quét mới kích hoạt quét mắt!
-    if (u.sweepTask && Math.hypot(u.x - u.sweepTask.x, u.y - u.sweepTask.y) < 0.068) {
-      completeUnitSweepArrival(u);
+    // 📡 Arrival & Patrol check: Tướng cầm Máy Quét Oracle tới khu vực quét -> bật máy bay quét di chuyển theo tướng trong 6s!
+    if (u.sweepTask) {
+      if ((u.sweepTask.phase || 'approach') === 'approach') {
+        if (Math.hypot(u.x - u.sweepTask.x, u.y - u.sweepTask.y) < 0.075) {
+          completeUnitSweepArrival(u);
+        }
+      } else if (u.sweepTask.phase === 'patrol' && L.sec >= (u.sweepTask.patrolUntil || 0)) {
+        u.sweepTask = null;
+        u.state = 'lane';
+      }
     }
 
-    // 🌸 Arrival check: Tướng chạy tới tận Hoa Soi Sáng mới đập kích hoạt!
+    // 🔴 Máy bay quét Oracle đang hoạt động: liên tục di chuyển theo tướng trong 6s, hiển thị bóng mờ 3 màu & vô hiệu hóa Mắt Tàng Hình (+2s)!
+    if (isUnitOracleActive(u)) {
+      processActiveOracleSweepTick(u, u.oracleActive, step);
+    } else if (u.oracleActive) {
+      u.oracleActive = null;
+    }
+
+    // 🌸 Arrival check: Tướng chạy tới tận Hoa Soi Sáng đang nở hoàn chỉnh mới đánh thường (1 máu) kích hoạt!
     if (u.bloomTask) {
       const targetBloom = (L.blooms || []).find(b => b.id === u.bloomTask.bloomId);
-      if (!targetBloom || !targetBloom.alive) {
+      if (!targetBloom || !targetBloom.alive || targetBloom.stage !== 'ready') {
         u.bloomTask = null;
         u.state = 'lane';
-      } else if (Math.hypot(u.x - targetBloom.x, u.y - targetBloom.y) < 0.058) {
+      } else if (Math.hypot(u.x - u.bloomTask.x, u.y - u.bloomTask.y) < 0.055 || Math.hypot(u.x - targetBloom.x, u.y - targetBloom.y) < 0.055) {
         const bid = targetBloom.id;
         u.bloomTask = null;
         u.state = 'lane';
-        activateScryerBloomHit(u.side, bid, u);
+        hitScryerBloomByBasicAttack(u.side, bid, u, 'basic_attack');
       }
     }
 
@@ -27656,12 +28092,17 @@ function liveMatchTick() {
 
   // ⚔️ Cơ chế 3 Máu & Hiện Rõ 3s Đầu Của Mắt Vật Tổ:
   // Khi mắt đang hiện rõ (3s đầu trước khi tàng hình, hoặc bị lộ bởi Máy Quét/Mắt Tím/Hoa Soi Sáng), tướng địch đứng gần sẽ đánh thường trừ đúng 1 máu/đòn!
+  // Ngoại lệ Lướt Gank: tướng đang bật Máy Quét ở chế độ Lướt Gank (avoidAttackWards) sẽ KHÔNG đánh mắt để giữ ẩn trên bản đồ nhỏ!
   const wardSnapshot = [...L.wards];
   wardSnapshot.forEach(wd => {
     if (!L.wards.includes(wd) || wd.expiresAt <= L.sec) return;
     const enemySide = wd.side === 'blue' ? 'red' : 'blue';
     if (!isWardVisibleToSide(wd, enemySide)) return;
-    const hitters = L.units.filter(u => u.side === enemySide && u.alive && !u.recallTask && Math.hypot(u.x - wd.x, u.y - wd.y) <= 0.082);
+    const hitters = L.units.filter(u =>
+      u.side === enemySide && u.alive && !u.recallTask
+      && !(isUnitOracleActive(u) && u.oracleActive.avoidAttackWards)
+      && Math.hypot(u.x - wd.x, u.y - wd.y) <= 0.082
+    );
     for (let hi = 0; hi < hitters.length; hi++) {
       if (!L.wards.includes(wd)) break;
       const killed = damageWardByBasicAttack(wd, hitters[hi], 1);
@@ -27721,10 +28162,10 @@ function liveMatchTick() {
     }
   }
 
-  // Update Fog-of-War last-seen tracking for Red champions (respects real Bush Stealth!)
+  // Update Fog-of-War last-seen tracking for Red champions (respects Bush Stealth, 3s Scryer champion reveal & 2s minimap expose when attacking wards!)
   const visSources = getBlueVisionSources();
   L.units.forEach(u => {
-    if (u.side === 'red' && u.alive && isPointVisibleToBlue(u.x, u.y, visSources, true)) {
+    if (u.side === 'red' && u.alive && ((u.revealedToEnemyByWardUntil || 0) > L.sec || isPointVisibleToBlue(u.x, u.y, visSources, true, 'champion'))) {
       u.lastSeenX = u.x;
       u.lastSeenY = u.y;
       u.lastSeenSec = L.sec;
@@ -28587,56 +29028,72 @@ function updateLiveHudAndBoard() {
     const visSrc = getBlueVisionSources();
     const walkingWarder = L.units.find(u => u.side === 'blue' && u.alive && u.wardTask);
     const walkingSweeper = L.units.find(u => u.side === 'blue' && u.alive && u.sweepTask);
+    const activeOracleUnit = L.units.find(u => u.side === 'blue' && u.alive && isUnitOracleActive(u));
     const walkingBloomer = L.units.find(u => u.side === 'blue' && u.alive && u.bloomTask);
     const recallingUnits = L.units.filter(u => u.side === 'blue' && u.alive && u.recallTask);
     const missingRed = L.fogOfWar
-      ? L.units.filter(u => u.side === 'red' && u.alive && (u.revealedUntil || 0) <= L.sec && !isPointVisibleToBlue(u.x, u.y, visSrc, true)).map(u => ROLES[u.idx])
+      ? L.units.filter(u => u.side === 'red' && u.alive && (u.revealedUntil || 0) <= L.sec && (u.revealedToEnemyByWardUntil || 0) <= L.sec && !isPointVisibleToBlue(u.x, u.y, visSrc, true, 'champion')).map(u => ROLES[u.idx])
       : [];
     const activeBlueShrines = (L.scuttleShrines || []).filter(sh => sh.side === 'blue' && sh.expiresAt > L.sec);
     const missHtml = recallingUnits.length > 1
       ? `<span style="color:#FBBF24;">🏠 <b>${recallingUnits.length} thành viên</b> đang biến về hồi HP & mua đồ...</span>`
       : recallingUnits.length === 1
         ? `<span style="color:#FBBF24;">🏠 <b>${recallingUnits[0].p.name}</b> đang về nhà hồi máu/mua đồ/nạp mắt...</span>`
-        : walkingSweeper
-          ? `<span style="color:#FB7185;">📡 <b>${walkingSweeper.p.name}</b> đang chạy ra quét ${escHtml(walkingSweeper.sweepTask.label)}...</span>`
-          : walkingBloomer
-            ? `<span class="text-cyan">🌸 <b>${walkingBloomer.p.name}</b> đang chạy ra đập Hoa Soi Sáng...</span>`
-            : walkingWarder
-              ? `<span class="text-cyan">🚶 <b>${walkingWarder.p.name}</b> đang ra cắm ${walkingWarder.wardTask.control ? 'Mắt Tím' : 'Mắt'}${walkingWarder.wardTask.bushLabel ? ` (${walkingWarder.wardTask.bushLabel})` : ''}...</span>`
-              : L.fogOfWar
-                ? (missingRed.length
-                  ? `<span class="text-orange">⚠️ Mất dấu: <b>${missingRed.join(', ')}</b></span>`
-                  : `<span class="text-green">✅ Đã thấy đủ 5 địch</span>`)
-                : `<span class="text-gold">👁️ Góc nhìn Khán Giả</span>`;
+        : activeOracleUnit
+          ? `<span style="color:#FB7185;">🔴 <b>${activeOracleUnit.p.name}</b> đang bật Máy Quét Oracle (${Math.max(1, Math.ceil(activeOracleUnit.oracleActive.until - L.sec))}s${activeOracleUnit.oracleActive.avoidAttackWards ? ' · 🥷 Lướt Gank' : ''})...</span>`
+          : walkingSweeper
+            ? `<span style="color:#FB7185;">📡 <b>${walkingSweeper.p.name}</b> đang chạy ra quét ${escHtml(walkingSweeper.sweepTask.label)}...</span>`
+            : walkingBloomer
+              ? `<span class="text-cyan">🌸 <b>${walkingBloomer.p.name}</b> đang chạy ra đánh thường Hoa Soi Sáng...</span>`
+              : walkingWarder
+                ? `<span class="text-cyan">🚶 <b>${walkingWarder.p.name}</b> đang ra cắm ${walkingWarder.wardTask.control ? 'Mắt Tím' : 'Mắt'}${walkingWarder.wardTask.bushLabel ? ` (${walkingWarder.wardTask.bushLabel})` : ''}...</span>`
+                : L.fogOfWar
+                  ? (missingRed.length
+                    ? `<span class="text-orange">⚠️ Mất dấu: <b>${missingRed.join(', ')}</b></span>`
+                    : `<span class="text-green">✅ Đã thấy đủ 5 địch</span>`)
+                  : `<span class="text-gold">👁️ Góc nhìn Khán Giả</span>`;
 
-    // Hoa Soi Sáng (Scryer's Bloom) readiness
+    // Hoa Soi Sáng (Scryer's Bloom) readiness: Mầm mọc 3:00–3:30 (60s để nở hoàn chỉnh), hồi 5–6,5 phút tại 1 trong 2 vị trí cố định!
     const blooms = L.blooms || [];
-    const readyBlueBlooms = blooms.filter(b => b.alive && b.side === 'blue');
-    const readyAnyBlooms = blooms.filter(b => b.alive);
-    const nextBlueBloom = blooms.filter(b => !b.alive && b.side === 'blue').sort((a, b) => a.respawnAt - b.respawnAt)[0];
-    const nextBloomSec = nextBlueBloom ? Math.max(0, Math.ceil(nextBlueBloom.respawnAt - L.sec)) : 0;
+    const readyBlueBlooms = blooms.filter(b => b.alive && b.stage === 'ready' && b.side === 'blue');
+    const readyAnyBlooms = blooms.filter(b => b.alive && b.stage === 'ready');
+    const sproutingBlue = blooms.filter(b => b.stage === 'sprouting' && b.side === 'blue').sort((a, b) => (a.readyAt || 0) - (b.readyAt || 0))[0];
+    const dormantBlue = blooms.filter(b => b.stage === 'dormant' && b.side === 'blue').sort((a, b) => (a.sproutAt || 0) - (b.sproutAt || 0))[0];
+    const fmtClock = (secVal) => { const s = Math.max(0, Math.ceil(secVal)); return `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`; };
     const bloomBtnHtml = readyAnyBlooms.length
-      ? `<button class="btn btn-sm" style="padding:2px 7px;font-size:10.5px;border-color:#38BDF8;color:#E0F2FE;background:rgba(56,189,248,0.16);" ${L.ended || !!L.keyMoment ? 'disabled' : ''} onclick="triggerScryerBloom('blue')" title="Cử Rừng/SP chạy ra tận nơi đập Hoa Soi Sáng (0⚡) để quét hình quạt dài làm lộ tướng & phá mắt địch!">${walkingBloomer ? `🌸 ${escHtml(walkingBloomer.p.name)} đang chạy...` : `🌸 Cử Đập Hoa (${readyBlueBlooms.length || readyAnyBlooms.length})`}</button>`
-      : `<span class="text-muted font-num" style="font-size:10.5px;" title="Hoa Soi Sáng mọc từ 03:05 và hồi sinh mỗi ~3.5 phút">🌸 Hoa: ${Math.floor(nextBloomSec / 60)}:${(nextBloomSec % 60).toString().padStart(2, '0')}</span>`;
+      ? `<button class="btn btn-sm" style="padding:2px 7px;font-size:10.5px;border-color:#38BDF8;color:#E0F2FE;background:rgba(56,189,248,0.16);" ${L.ended || !!L.keyMoment ? 'disabled' : ''} onclick="triggerScryerBloom('blue')" title="Cử Rừng/SP chạy ra đánh thường Hoa Soi Sáng (1 máu, kỹ năng không tác dụng · 0⚡ · không vào giao tranh · phóng hình nón 3.300 ngược góc đánh: lộ tướng địch 3s, mắt/bẫy/lính/quái 12s)">${walkingBloomer ? `🌸 ${escHtml(walkingBloomer.p.name)} đang chạy...` : `🌸 Đánh Hoa (${readyBlueBlooms.length || readyAnyBlooms.length})`}</button>`
+      : sproutingBlue
+        ? `<span class="text-cyan font-num" style="font-size:10.5px;" title="Mầm Hoa Soi Sáng đang mọc ở nửa rừng gần đường cánh — cần 60 giây để nở hoàn chỉnh!">🌱 Mầm nở: ${fmtClock((sproutingBlue.readyAt || 0) - L.sec)}</span>`
+        : `<span class="text-muted font-num" style="font-size:10.5px;" title="Mầm Hoa Soi Sáng đầu tiên mọc lúc 03:00–03:30 (60s để nở), sau khi phá mọc lại sau 5–6,5 phút tại 1 trong 2 vị trí cố định">🌸 Mầm Hoa: ${dormantBlue ? fmtClock((dormantBlue.sproutAt || 0) - L.sec) : '--:--'}</span>`;
 
-    // Compact 5-role trinket & ward-charge inventory line (Totem /2 + recharge timer, Sightstone /max, Control Wards /2, Pending Shop Items)
+    // Compact 5-role trinket & ward-charge inventory line (Totem /2 + recharge, Oracle Lens /2 + recharge, Sightstone /max, Control Wards /2, Pending Shop Items)
     const curTotemRecharge = getStealthWardRechargeSec();
     const curTotemDur = getStealthWardDurationSec();
+    const curOracleRecharge = getOracleRechargeSec();
+    const curOracleRadius = getOracleSweepRadiusUnits();
     const blueRoleTrinkets = L.units.filter(u => u.side === 'blue').sort((a, b) => a.idx - b.idx).map(u => {
       const ti = TRINKET_INFO[u.trinket || 'stealth_ward'] || TRINKET_INFO.stealth_ward;
       const isTotem = (u.trinket || 'stealth_ward') === 'stealth_ward';
+      const isOracle = u.trinket === 'oracle_lens';
       const totemLeftSec = (isTotem && (u.totemCharges ?? 1) < (VISION_RULES.MAX_TOTEM_CHARGES || 2))
         ? Math.max(1, Math.ceil(curTotemRecharge - (u.totemRechargeTimer || 0)))
         : 0;
+      const oracleLeftSec = (isOracle && (u.oracleCharges ?? 1) < (VISION_RULES.ORACLE_MAX_CHARGES || 2))
+        ? Math.max(1, Math.ceil(curOracleRecharge - (u.oracleRechargeTimer || 0)))
+        : 0;
+      const oracleChargePart = isOracle
+        ? `${u.oracleCharges ?? 1}/2${oracleLeftSec > 0 ? `<span class="text-muted">(${oracleLeftSec}s)</span>` : ''}`
+        : '';
       const chargeTxt = (u.idx === 4 && u.supQuestDone)
-        ? `📘${u.supWardCharges || 0}/${getUnitMaxSupWards(u)}`
-        : (isTotem ? `${u.totemCharges ?? 1}/2${totemLeftSec > 0 ? `<span class="text-muted">(${totemLeftSec}s)</span>` : ''}` : '');
+        ? `${oracleChargePart}📘${u.supWardCharges || 0}/${getUnitMaxSupWards(u)}`
+        : (isOracle ? oracleChargePart : (isTotem ? `${u.totemCharges ?? 1}/2${totemLeftSec > 0 ? `<span class="text-muted">(${totemLeftSec}s)</span>` : ''}` : ''));
       const ctrlTxt = (u.controlStock || 0) > 0 ? `💎${u.controlStock}` : '';
       const pendIt = getPendingItemsCount(u);
       const shopIcon = pendIt > 0 ? `<span style="color:#FDE047;">🛒${pendIt}</span>` : '';
-      const recIcon = u.recallTask ? '🏠' : (u.sweepTask ? '📡' : (u.bloomTask ? '🌸' : ''));
+      const recIcon = u.recallTask ? '🏠' : (isUnitOracleActive(u) ? '🔴' : (u.sweepTask ? '📡' : (u.bloomTask ? '🌸' : '')));
       const totemTip = isTotem ? ` (${u.totemCharges ?? 1}/2 điểm • hồi ${curTotemRecharge}s • tồn tại ${curTotemDur}s • 3 máu • tầm 625)` : '';
-      return `<span title="${ROLES[u.idx]} ${escHtml(u.p.name)}: ${ti.name}${totemTip}${u.idx === 4 && u.supQuestDone ? ` + Đá Tỏa Sáng (${u.supWardCharges || 0}/${getUnitMaxSupWards(u)} mắt, hết bắt buộc biến về nạp)` : ''} · Mắt Tím: ${u.controlStock || 0}/${VISION_RULES.MAX_CONTROL_STOCK || 2}${pendIt > 0 ? ` · Đủ tiền mua +${pendIt} trang bị khi Biến Về!` : ''}">${ROLES[u.idx]} ${ti.icon}${chargeTxt}${ctrlTxt}${shopIcon}${recIcon}</span>`;
+      const oracleTip = isOracle ? ` (0G • ${u.oracleCharges ?? 1}/2 lần • hồi ${curOracleRecharge}s • máy bay theo tướng 6s • r=${curOracleRadius} • tắt Mắt Tàng Hình +2s)` : '';
+      return `<span title="${ROLES[u.idx]} ${escHtml(u.p.name)}: ${ti.name}${totemTip}${oracleTip}${u.idx === 4 && u.supQuestDone ? ` + Đá Tỏa Sáng (${u.supWardCharges || 0}/${getUnitMaxSupWards(u)} mắt, hết bắt buộc biến về nạp)` : ''} · Mắt Tím: ${u.controlStock || 0}/${VISION_RULES.MAX_CONTROL_STOCK || 2}${pendIt > 0 ? ` · Đủ tiền mua +${pendIt} trang bị khi Biến Về!` : ''}">${ROLES[u.idx]} ${ti.icon}${chargeTxt}${ctrlTxt}${shopIcon}${recIcon}</span>`;
     }).join('<span class="text-muted"> · </span>');
 
     const maxStealthPerP = getMaxStealthPerPlayer(L.eraId);
@@ -29116,11 +29573,21 @@ function drawLiveRift() {
     ctx.restore();
   });
 
-  // 1.5 Ward Vision Illumination Halos (Stealth / Control / Farsight / Flank)
+  // 1.5 Ward Vision Illumination Halos (Stealth / Control / Farsight / Flank — disabled Stealth Wards emit ZERO vision!)
   activeWards.forEach(wd => {
     const redRevealed = wd.side === 'red' && (!L.fogOfWar || isWardVisibleToSide(wd, 'blue'));
     if (wd.side === 'red' && !redRevealed) return;
     const wx = mx(wd.x, wd.y), wy = my(wd.x, wd.y), wr = wd.r * w;
+    const wardDisabled = isWardDisabled(wd);
+    if (wardDisabled) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.36)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([2, 4]);
+      ctx.beginPath(); ctx.arc(wx, wy, wr * 0.65, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+      return;
+    }
     const g = ctx.createRadialGradient(wx, wy, 2, wx, wy, wr);
     if (wd.side === 'blue') {
       if (wd.control) {
@@ -29153,22 +29620,26 @@ function drawLiveRift() {
     ctx.restore();
   });
 
-  // 1.6 Active Scryer's Bloom (Hoa Soi Sáng) Sweeping Vision Cones
-  (L.scryerCones || []).filter(c => c.until > L.sec).forEach(c => {
+  // 1.6 Active Scryer's Bloom (Hoa Soi Sáng) 3,300-unit Vision Cones (3s Champion Reveal Burst + 12s Ward/Trap/Camp Reveal)
+  (L.scryerCones || []).filter(c => (c.objectUntil || c.until || 0) > L.sec).forEach(c => {
     const cx = mx(c.x, c.y), cy = my(c.x, c.y), cr = c.r * w;
     const aCenter = flipMap ? (Math.PI / 2 - c.angle) : c.angle;
-    const elapsed = clamp((L.sec - c.startAt) / 1.4, 0.2, 1);
-    const fade = clamp((c.until - L.sec) / 3.0, 0.2, 1);
+    const elapsed = clamp((L.sec - c.startAt) / 1.1, 0.25, 1);
+    const champActive = (c.champUntil || 0) > L.sec;
+    const objEnd = c.objectUntil || c.until || L.sec;
+    const fade = champActive ? 0.92 : clamp((objEnd - L.sec) / 9.0, 0.22, 0.55);
     ctx.save();
     ctx.globalAlpha = fade;
-    ctx.fillStyle = c.side === 'blue' ? 'rgba(56, 189, 248, 0.16)' : 'rgba(251, 113, 133, 0.14)';
+    ctx.fillStyle = c.side === 'blue'
+      ? (champActive ? 'rgba(56, 189, 248, 0.24)' : 'rgba(56, 189, 248, 0.10)')
+      : (champActive ? 'rgba(251, 113, 133, 0.20)' : 'rgba(251, 113, 133, 0.08)');
     ctx.beginPath();
     ctx.moveTo(cx, cy);
     ctx.arc(cx, cy, cr * elapsed, aCenter - c.halfSpread, aCenter + c.halfSpread);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = c.side === 'blue' ? 'rgba(125, 211, 252, 0.82)' : 'rgba(251, 113, 133, 0.72)';
-    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = c.side === 'blue' ? (champActive ? 'rgba(125, 211, 252, 0.92)' : 'rgba(56, 189, 248, 0.45)') : 'rgba(251, 113, 133, 0.65)';
+    ctx.lineWidth = champActive ? 2.0 : 1.1;
     ctx.beginPath();
     ctx.arc(cx, cy, cr * elapsed, aCenter - c.halfSpread, aCenter + c.halfSpread);
     ctx.stroke();
@@ -29364,27 +29835,58 @@ function drawLiveRift() {
     });
   }
 
-  // 3.75 Draw Scryer's Bloom (🌸 Hoa Soi Sáng) Jungle Plants!
+  // 3.75 Draw Scryer's Bloom (🌱 Mầm 60s đang nở + 🌸 Hoa Soi Sáng 1 máu đã nở hoàn chỉnh)!
   (L.blooms || []).forEach(b => {
-    if (!b.alive) return;
+    if (b.stage !== 'ready' && b.stage !== 'sprouting') return;
     if (b.side === 'red' && L.fogOfWar && !isPointVisibleToBlue(b.x, b.y, visSources)) return;
     const bx = mx(b.x, b.y), by = my(b.x, b.y);
     ctx.save();
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.20)';
-    ctx.beginPath(); ctx.arc(bx, by, 9, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#38BDF8';
-    for (let k = 0; k < 4; k++) {
-      const a = (Math.PI / 2) * k + Math.PI / 4;
-      ctx.beginPath();
-      ctx.ellipse(bx + Math.cos(a) * 3.4, by + Math.sin(a) * 3.4, 3.2, 1.8, a, 0, Math.PI * 2);
-      ctx.fill();
+    if (b.stage === 'sprouting') {
+      const growProg = clamp(1 - ((b.readyAt || L.sec) - L.sec) / (VISION_RULES.SCRYER_GROW_SEC || 60), 0.05, 1);
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+      ctx.beginPath(); ctx.arc(bx, by, 6.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#38BDF8';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(bx, by, 6.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * growProg); ctx.stroke();
+      ctx.fillStyle = '#5EEAD4';
+      ctx.beginPath(); ctx.arc(bx, by, 2.3, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+      ctx.beginPath(); ctx.arc(bx, by, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#38BDF8';
+      for (let k = 0; k < 4; k++) {
+        const a = (Math.PI / 2) * k + Math.PI / 4;
+        ctx.beginPath();
+        ctx.ellipse(bx + Math.cos(a) * 3.4, by + Math.sin(a) * 3.4, 3.2, 1.8, a, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#E0F2FE';
+      ctx.beginPath(); ctx.arc(bx, by, 2.2, 0, Math.PI * 2); ctx.fill();
+      // 1-HP indicator pip above ready Scryer's Bloom
+      ctx.fillStyle = '#7DD3FC';
+      ctx.fillRect(bx - 2.4, by - 10.5, 4.8, 2.0);
     }
-    ctx.fillStyle = '#E0F2FE';
-    ctx.beginPath(); ctx.arc(bx, by, 2.2, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   });
 
-  // 3.8 Draw Ward Beacons (Stealth / Control / Farsight / Flank) + Active Oracle Sweeper Radar Pulses!
+  // 3.76b Draw Champion Traps (revealed 12s by Scryer's Bloom or disabled/revealed by Oracle Lens!)
+  (L.traps || []).filter(tr => tr.expiresAt > L.sec).forEach(tr => {
+    const visibleTrap = tr.side === 'blue' || !L.fogOfWar || (tr.revealedUntil || 0) > L.sec || isPointVisibleToBlue(tr.x, tr.y, visSources, false, 'object');
+    if (!visibleTrap) return;
+    const tx = mx(tr.x, tr.y), ty = my(tr.x, tr.y);
+    const trapDisabled = (tr.disabledUntil || 0) > L.sec;
+    ctx.save();
+    if (trapDisabled) ctx.globalAlpha = 0.55;
+    ctx.fillStyle = tr.side === 'blue' ? '#A855F7' : '#7E22CE';
+    ctx.strokeStyle = trapDisabled ? '#94A3B8' : '#E9D5FF';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(tx, ty - 4.5); ctx.lineTo(tx + 4.5, ty); ctx.lineTo(tx, ty + 4.5); ctx.lineTo(tx - 4.5, ty);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  });
+
+  // 3.8 Draw Ward Beacons (Stealth / Control / Farsight / Flank — including Disabled Stealth Wards & 2s Team-Revealed Pulse!)
   activeWards.forEach(wd => {
     const redRevealed = wd.side === 'red' && (!L.fogOfWar || isWardVisibleToSide(wd, 'blue'));
     if (wd.side === 'red' && !redRevealed) return;
@@ -29392,7 +29894,15 @@ function drawLiveRift() {
     const isPermanent = wd.control || wd.wardType === 'farsight';
     const lifeRatio = isPermanent ? 1 : clamp((wd.expiresAt - L.sec) / (wd.duration || 120), 0, 1);
     const isFadingIn = !isPermanent && L.sec < (wd.stealthAt || 0);
+    const wardDisabled = isWardDisabled(wd);
+    const teamRevealed = (wd.teamRevealedUntil || 0) > L.sec;
     ctx.save();
+    if (wardDisabled) ctx.globalAlpha = 0.58;
+    if (teamRevealed) {
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.92)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(wx, wy, 10.5 + (L.tickCount % 4) * 1.1, 0, Math.PI * 2); ctx.stroke();
+    }
     if (wd.isFlank) {
       // Glowing Violet TP Flank Ward Beacon!
       const pR = 11 + (L.tickCount % 6) * 1.4;
@@ -29437,19 +29947,28 @@ function drawLiveRift() {
         ctx.lineWidth = 1.4;
         ctx.beginPath(); ctx.arc(wx, wy, 9.5, 0, Math.PI * 2); ctx.stroke();
       }
-      ctx.strokeStyle = wd.side === 'blue' ? '#FACC15' : '#FB7185';
+      ctx.strokeStyle = wardDisabled ? '#94A3B8' : (wd.side === 'blue' ? '#FACC15' : '#FB7185');
       ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.arc(wx, wy, 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * lifeRatio); ctx.stroke();
-      ctx.fillStyle = wd.side === 'blue' ? '#FDE047' : '#E84057';
+      ctx.fillStyle = wardDisabled ? '#64748B' : (wd.side === 'blue' ? '#FDE047' : '#E84057');
       ctx.beginPath();
       ctx.moveTo(wx, wy - 5.2); ctx.lineTo(wx + 4.2, wy); ctx.lineTo(wx, wy + 5.2); ctx.lineTo(wx - 4.2, wy);
       ctx.closePath(); ctx.fill();
       ctx.strokeStyle = '#050b14'; ctx.lineWidth = 1; ctx.stroke();
+      if (wardDisabled) {
+        // Vô hiệu hóa hoàn toàn bởi Máy Quét Oracle (+2s duy trì): dấu X đỏ ngang mắt!
+        ctx.strokeStyle = '#F43F5E';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(wx - 5.2, wy - 5.2); ctx.lineTo(wx + 5.2, wy + 5.2);
+        ctx.moveTo(wx + 5.2, wy - 5.2); ctx.lineTo(wx - 5.2, wy + 5.2);
+        ctx.stroke();
+      }
     }
     // Vẽ thanh máu từng vạch (3 máu cho Mắt Vật Tổ, 4 máu cho Mắt Tím) khi đang hiện rõ, bị lộ hoặc bị mất máu!
     const wMaxHp = wd.maxHp || (wd.control ? 4 : wd.wardType === 'farsight' ? 1 : 3);
     const wHp = wd.hp ?? wMaxHp;
-    if (wMaxHp > 1 && (wHp < wMaxHp || isFadingIn || (wd.revealedUntil || 0) > L.sec || wd.control)) {
+    if (wMaxHp > 1 && (wHp < wMaxHp || isFadingIn || (wd.revealedUntil || 0) > L.sec || (wd.oracleRevealedUntil || 0) > L.sec || teamRevealed || wd.control)) {
       const pipW = 3.2, gap = 1.2;
       const totalW = wMaxHp * pipW + (wMaxHp - 1) * gap;
       const startX = wx - totalW / 2;
@@ -29462,18 +29981,71 @@ function drawLiveRift() {
     ctx.restore();
   });
 
-  // Sweeper Radar VFX
+  // 🔴 Mobile Oracle Lens Sweeper Drone VFX (di chuyển theo tướng 6s, bán kính 600–750) + Bóng mờ 3 màu (Đỏ / Tím sẫm / Xanh nhạt)
   L.sweeps.filter(sw => sw.until > L.sec).forEach(sw => {
     const sx = mx(sw.x, sw.y), sy = my(sw.x, sw.y), sr = sw.r * w;
-    const pulse = ((L.sec - sw.startAt) % 2.2) / 2.2;
+    const pulse = ((L.sec - sw.startAt) % 1.6) / 1.6;
+    const isBlueSw = sw.side === 'blue';
     ctx.save();
-    ctx.fillStyle = sw.side === 'blue' ? 'rgba(250, 204, 21, 0.10)' : 'rgba(232, 64, 87, 0.10)';
+    ctx.fillStyle = isBlueSw ? 'rgba(244, 63, 94, 0.11)' : 'rgba(232, 64, 87, 0.10)';
     ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = sw.side === 'blue' ? 'rgba(250, 204, 21, 0.72)' : 'rgba(232, 64, 87, 0.72)';
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(sx, sy, Math.max(8, sr * pulse), 0, Math.PI * 2); ctx.stroke();
-    const ang = (L.sec - sw.startAt) * 3.2;
+    ctx.strokeStyle = isBlueSw ? 'rgba(251, 113, 133, 0.78)' : 'rgba(232, 64, 87, 0.68)';
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = isBlueSw ? 'rgba(253, 164, 175, 0.65)' : 'rgba(232, 64, 87, 0.55)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(sx, sy, Math.max(6, sr * pulse), 0, Math.PI * 2); ctx.stroke();
+    const ang = (L.sec - sw.startAt) * 4.2;
     ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.cos(ang) * sr, sy + Math.sin(ang) * sr); ctx.stroke();
+    // Orbiting mini drone icon above the sweeping champion
+    const dx = sx + Math.cos(ang) * 14, dy = sy + Math.sin(ang) * 14;
+    ctx.fillStyle = '#F43F5E';
+    ctx.beginPath(); ctx.arc(dx, dy, 3.2, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#FFF1F2'; ctx.lineWidth = 1; ctx.stroke();
+    if (isBlueSw) {
+      const leftS = Math.max(1, Math.ceil(sw.until - L.sec));
+      ctx.font = 'bold 8px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#FDA4AF';
+      ctx.fillText(`${sw.avoidAttackWards ? '🥷' : '🔴'}${leftS}s`, sx, sy - sr - 3);
+    }
+    ctx.restore();
+  });
+
+  // Color-coded Oracle Lens silhouettes ABOVE Fog of War: Red (#EF4444) Champions, Dark Purple (#7E22CE) Traps/Non-Champs, Light Blue (#38BDF8) Wards
+  (L.sweepSilhouettes || []).filter(s => s.side === 'blue' && s.until > L.sec).forEach(s => {
+    const sx = mx(s.x, s.y), sy = my(s.x, s.y);
+    const alpha = clamp((s.until - L.sec) / 1.8, 0.28, 0.95);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    if (s.kind === 'champion') {
+      // Đỏ (#EF4444): bóng mờ tướng địch
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.45)';
+      ctx.strokeStyle = '#EF4444';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.arc(sx, sy, 10.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#FCA5A5';
+      ctx.beginPath(); ctx.arc(sx, sy - 2.2, 3.0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(sx, sy + 5.2, 4.4, Math.PI, 0); ctx.fill();
+    } else if (s.kind === 'ward') {
+      // Xanh nhạt (#38BDF8): bóng mờ mắt địch
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+      ctx.strokeStyle = '#38BDF8';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(sx, sy, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#BAE6FD';
+      ctx.beginPath(); ctx.arc(sx, sy, 2.5, 0, Math.PI * 2); ctx.fill();
+    } else {
+      // Tím sẫm (#7E22CE): bóng mờ bẫy / đơn vị không phải tướng
+      ctx.fillStyle = 'rgba(126, 34, 206, 0.48)';
+      ctx.strokeStyle = '#A855F7';
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - 7); ctx.lineTo(sx + 7, sy); ctx.lineTo(sx, sy + 7); ctx.lineTo(sx - 7, sy);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
     ctx.restore();
   });
 
@@ -29715,7 +30287,8 @@ function drawLiveRift() {
   const isGlobalRevealed = (L.globalRevealUntil || 0) > L.sec;
   L.units.forEach(u => {
     const unitScryerRevealed = (u.revealedUntil || 0) > L.sec;
-    if (u.side === 'red' && u.alive && L.fogOfWar && !isGlobalRevealed && !unitScryerRevealed && !isPointVisibleToBlue(u.x, u.y, visSources, true)) {
+    const unitWardAttackExposed = (u.revealedToEnemyByWardUntil || 0) > L.sec;
+    if (u.side === 'red' && u.alive && L.fogOfWar && !isGlobalRevealed && !unitScryerRevealed && !unitWardAttackExposed && !isPointVisibleToBlue(u.x, u.y, visSources, true, 'champion')) {
       if (u.lastSeenSec > 0 && (L.sec - u.lastSeenSec) <= 18) {
         const gx = mx(u.lastSeenX, u.lastSeenY), gy = my(u.lastSeenX, u.lastSeenY);
         const fade = clamp(1 - (L.sec - u.lastSeenSec) / 18, 0.25, 0.85);
