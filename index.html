@@ -7500,6 +7500,93 @@ function renderCustomClubLogoPreview(sizeClass = 'asset-lg') {
   return `<div class="asset-box ${sizeClass}" style="background:linear-gradient(135deg,${col},#091428);border-color:${col};"><span id="ccLogoFallbackText">${safeShort}</span></div>`;
 }
 
+function renderCustomClubPlayersGridHtml() {
+  if (!CC) return '';
+  const q = CC.playerSearch.trim().toLowerCase();
+  let filtered = CC.marketPool.filter(x => {
+    if (CC.playerRoleFilter !== 'ALL' && x.player.role !== CC.playerRoleFilter) return false;
+    if (CC.playerSourceFilter !== 'ALL' && x.source !== CC.playerSourceFilter) return false;
+    if (q && !x.player.name.toLowerCase().includes(q) && !x.sourceLabel.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  if (CC.playerSort === 'fee_asc') filtered.sort((a, b) => a.fee - b.fee || b.player.ovr - a.player.ovr);
+  else if (CC.playerSort === 'fee_desc') filtered.sort((a, b) => b.fee - a.fee || b.player.ovr - a.player.ovr);
+  else filtered.sort((a, b) => b.player.ovr - a.player.ovr || a.fee - b.fee);
+
+  return filtered.slice(0, 90).map(item => {
+    const p = item.player;
+    const bought = ccIsUidBought(item.uid);
+    const isImp = p.originRegion !== CC.region;
+    const replacing = CC.starters[p.role];
+    const netCost = item.fee - (replacing ? replacing.fee : 0);
+    const canAfford = CC.budget >= netCost;
+    return `<div class="card flex-col justify-between gap-2" style="${bought ? 'opacity:0.55;border-color:#22C55E;' : ''}">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2" style="min-width:0;">
+          ${renderAsset('players', p.id, p.name, isImp ? '#F59E0B' : '#0AC8B9', 'asset-sm')}
+          <div style="min-width:0;">
+            <div class="flex items-center gap-1">
+              <span class="badge tier-A" style="font-size:9px;">${p.role}</span>
+              <b style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(p.name)}</b>
+            </div>
+            <div class="text-muted" style="font-size:10px;">${escHtml(item.sourceLabel)} • ${p.originRegion}${isImp ? ' (Ngoại)' : ' (Nội)'} • ${p.age}t</div>
+          </div>
+        </div>
+        <div class="text-right">
+          <div class="font-num text-gold" style="font-size:16px;font-weight:800;">${p.ovr}</div>
+          <div class="text-cyan font-num" style="font-size:10.5px;">${fmtMoney(item.fee)}</div>
+        </div>
+      </div>
+      <div class="text-muted font-num" style="font-size:10px;">MEC ${p.stats.mec} • LAN ${p.stats.lan} • MAC ${p.stats.mac} • TF ${p.stats.tf} • MEN ${p.stats.men}</div>
+      <div class="flex gap-1">
+        ${bought ? `<span class="badge tag-legend w-full text-center">✅ Đã Mua</span>` : `
+          <button class="btn btn-sm ${canAfford ? 'btn-cyan' : 'btn-ghost'} w-full" ${canAfford ? '' : 'disabled'} onclick="ccBuyPlayer('${item.uid}', false)">${replacing ? `🔄 Thay ${replacing.player.name}` : `✅ Mua Chính`}</button>
+          <button class="btn btn-sm btn-ghost" ${CC.budget >= item.fee && CC.subs.length < 3 ? '' : 'disabled'} onclick="ccBuyPlayer('${item.uid}', true)" title="Mua làm dự bị">+Dự Bị</button>
+        `}
+      </div>
+    </div>`;
+  }).join('') || `<div class="text-muted text-center" style="grid-column:1/-1;padding:24px;">Không tìm thấy tuyển thủ phù hợp.</div>`;
+}
+
+function renderCustomClubPlayersGrid() {
+  const el = $('ccMarketPlayersGrid');
+  if (el) el.innerHTML = renderCustomClubPlayersGridHtml();
+}
+
+function renderCustomClubCoachesGridHtml() {
+  if (!CC) return '';
+  const q = CC.coachSearch.trim().toLowerCase();
+  const coachesList = BASE_COACHES.filter(c => {
+    if (CC.coachRoleFilter !== 'ALL' && c.role !== CC.coachRoleFilter) return false;
+    if (q && !c.name.toLowerCase().includes(q) && !c.phil.toLowerCase().includes(q)) return false;
+    return true;
+  }).sort((a, b) => (a.tier === 'SS' ? 0 : a.tier === 'S' ? 1 : 2) - (b.tier === 'SS' ? 0 : b.tier === 'S' ? 1 : 2) || b.bonus - a.bonus);
+
+  return coachesList.slice(0, 72).map(c => {
+    const cur = CC.coaches[c.role];
+    const isMine = cur && cur.id === c.id;
+    const netCost = c.cost - (cur ? cur.cost : 0);
+    const canAfford = CC.budget >= netCost;
+    const roleName = COACH_ROLES.find(x => x.id === c.role)?.name || c.role;
+    return `<div class="card flex items-center justify-between gap-2" style="${isMine ? 'border-color:#22C55E;background:rgba(34,197,94,0.08);' : ''}">
+      <div class="flex items-center gap-2" style="min-width:0;">
+        ${renderAsset('coaches', c.id, c.name, '#C8AA6E', 'asset-sm')}
+        <div style="min-width:0;">
+          <div><b style="font-size:12px;">${escHtml(c.name)}</b> <span class="badge tier-${c.tier === 'SS' ? 'Sp' : c.tier}" style="font-size:9px;">${c.tier}</span></div>
+          <div class="text-muted" style="font-size:10px;">${roleName} • ${c.phil} (+${c.bonus}%)</div>
+          <div class="text-gold font-num" style="font-size:10.5px;">Phí ký: ${fmtMoney(c.cost)}</div>
+        </div>
+      </div>
+      ${isMine ? `<span class="badge tag-legend">Đã Thuê</span>` : `<button class="btn btn-sm ${canAfford ? 'btn-cyan' : 'btn-ghost'}" ${canAfford ? '' : 'disabled'} onclick="ccHireCoach('${c.id}')">${cur ? 'Đổi' : 'Thuê'}</button>`}
+    </div>`;
+  }).join('') || `<div class="text-muted text-center" style="grid-column:1/-1;padding:24px;">Không tìm thấy Huấn Luyện Viên phù hợp.</div>`;
+}
+
+function renderCustomClubCoachesGrid() {
+  const el = $('ccMarketCoachesGrid');
+  if (el) el.innerHTML = renderCustomClubCoachesGridHtml();
+}
+
 function renderCustomClubBuilder() {
   const wrap = $('customClubBuilder');
   if (!wrap || !CC) return;
@@ -7602,17 +7689,6 @@ function renderCustomClubBuilder() {
       </div>`;
   } else if (CC.step === 2) {
     // Step 2: Buy Roster
-    const q = CC.playerSearch.trim().toLowerCase();
-    let filtered = CC.marketPool.filter(x => {
-      if (CC.playerRoleFilter !== 'ALL' && x.player.role !== CC.playerRoleFilter) return false;
-      if (CC.playerSourceFilter !== 'ALL' && x.source !== CC.playerSourceFilter) return false;
-      if (q && !x.player.name.toLowerCase().includes(q) && !x.sourceLabel.toLowerCase().includes(q)) return false;
-      return true;
-    });
-    if (CC.playerSort === 'fee_asc') filtered.sort((a, b) => a.fee - b.fee || b.player.ovr - a.player.ovr);
-    else if (CC.playerSort === 'fee_desc') filtered.sort((a, b) => b.fee - a.fee || b.player.ovr - a.player.ovr);
-    else filtered.sort((a, b) => b.player.ovr - a.player.ovr || a.fee - b.fee);
-
     stepBody = `
       <!-- Selected 5 Starter Slots + Subs -->
       <div class="panel mb-3">
@@ -7668,66 +7744,27 @@ function renderCustomClubBuilder() {
             ${['ALL', ...ROLES].map(r => `<button class="btn btn-sm ${CC.playerRoleFilter === r ? 'btn-cyan' : 'btn-ghost'}" onclick="CC.playerRoleFilter='${r}';renderCustomClubBuilder();">${r === 'ALL' ? 'Tất Cả Vị Trí' : r}</button>`).join('')}
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <select onchange="CC.playerSourceFilter=this.value;renderCustomClubBuilder();">
+            <select onchange="CC.playerSourceFilter=this.value;renderCustomClubPlayersGrid();">
               <option value="ALL" ${CC.playerSourceFilter === 'ALL' ? 'selected' : ''}>Tất cả nguồn (${CC.marketPool.length})</option>
               <option value="fa" ${CC.playerSourceFilter === 'fa' ? 'selected' : ''}>⭐ Tự Do Quốc Tế (18)</option>
               <option value="sub" ${CC.playerSourceFilter === 'sub' ? 'selected' : ''}>🔄 Mua Đứt Dự Bị CLB</option>
               <option value="rookie" ${CC.playerSourceFilter === 'rookie' ? 'selected' : ''}>🌱 Tài Năng Trẻ ${CC.region}</option>
             </select>
-            <select onchange="CC.playerSort=this.value;renderCustomClubBuilder();">
+            <select onchange="CC.playerSort=this.value;renderCustomClubPlayersGrid();">
               <option value="ovr" ${CC.playerSort === 'ovr' ? 'selected' : ''}>Sắp xếp: OVR Cao → Thấp</option>
               <option value="fee_asc" ${CC.playerSort === 'fee_asc' ? 'selected' : ''}>Sắp xếp: Giá Thấp → Cao</option>
               <option value="fee_desc" ${CC.playerSort === 'fee_desc' ? 'selected' : ''}>Sắp xếp: Giá Cao → Thấp</option>
             </select>
-            <input type="text" placeholder="Tìm tên tuyển thủ..." value="${escHtml(CC.playerSearch)}" oninput="CC.playerSearch=this.value;renderCustomClubBuilder();" style="width:170px;">
+            <input type="text" placeholder="Tìm tên tuyển thủ..." value="${escHtml(CC.playerSearch)}" oninput="CC.playerSearch=this.value;renderCustomClubPlayersGrid();" style="width:170px;">
           </div>
         </div>
 
-        <div class="grid grid-3" style="max-height:420px;overflow-y:auto;align-content:start;">
-          ${filtered.slice(0, 90).map(item => {
-            const p = item.player;
-            const bought = ccIsUidBought(item.uid);
-            const isImp = p.originRegion !== CC.region;
-            const replacing = CC.starters[p.role];
-            const netCost = item.fee - (replacing ? replacing.fee : 0);
-            const canAfford = CC.budget >= netCost;
-            return `<div class="card flex-col justify-between gap-2" style="${bought ? 'opacity:0.55;border-color:#22C55E;' : ''}">
-              <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2" style="min-width:0;">
-                  ${renderAsset('players', p.id, p.name, isImp ? '#F59E0B' : '#0AC8B9', 'asset-sm')}
-                  <div style="min-width:0;">
-                    <div class="flex items-center gap-1">
-                      <span class="badge tier-A" style="font-size:9px;">${p.role}</span>
-                      <b style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(p.name)}</b>
-                    </div>
-                    <div class="text-muted" style="font-size:10px;">${escHtml(item.sourceLabel)} • ${p.originRegion}${isImp ? ' (Ngoại)' : ' (Nội)'} • ${p.age}t</div>
-                  </div>
-                </div>
-                <div class="text-right">
-                  <div class="font-num text-gold" style="font-size:16px;font-weight:800;">${p.ovr}</div>
-                  <div class="text-cyan font-num" style="font-size:10.5px;">${fmtMoney(item.fee)}</div>
-                </div>
-              </div>
-              <div class="text-muted font-num" style="font-size:10px;">MEC ${p.stats.mec} • LAN ${p.stats.lan} • MAC ${p.stats.mac} • TF ${p.stats.tf} • MEN ${p.stats.men}</div>
-              <div class="flex gap-1">
-                ${bought ? `<span class="badge tag-legend w-full text-center">✅ Đã Mua</span>` : `
-                  <button class="btn btn-sm ${canAfford ? 'btn-cyan' : 'btn-ghost'} w-full" ${canAfford ? '' : 'disabled'} onclick="ccBuyPlayer('${item.uid}', false)">${replacing ? `🔄 Thay ${replacing.player.name}` : `✅ Mua Chính`}</button>
-                  <button class="btn btn-sm btn-ghost" ${CC.budget >= item.fee && CC.subs.length < 3 ? '' : 'disabled'} onclick="ccBuyPlayer('${item.uid}', true)" title="Mua làm dự bị">+Dự Bị</button>
-                `}
-              </div>
-            </div>`;
-          }).join('') || `<div class="text-muted text-center" style="grid-column:1/-1;padding:24px;">Không tìm thấy tuyển thủ phù hợp.</div>`}
+        <div id="ccMarketPlayersGrid" class="grid grid-3" style="max-height:420px;overflow-y:auto;align-content:start;">
+          ${renderCustomClubPlayersGridHtml()}
         </div>
       </div>`;
   } else {
     // Step 3: Buy Coaches + Final Review & Launch Promotion Match
-    const q = CC.coachSearch.trim().toLowerCase();
-    const coachesList = BASE_COACHES.filter(c => {
-      if (CC.coachRoleFilter !== 'ALL' && c.role !== CC.coachRoleFilter) return false;
-      if (q && !c.name.toLowerCase().includes(q) && !c.phil.toLowerCase().includes(q)) return false;
-      return true;
-    }).sort((a, b) => (a.tier === 'SS' ? 0 : a.tier === 'S' ? 1 : 2) - (b.tier === 'SS' ? 0 : b.tier === 'S' ? 1 : 2) || b.bonus - a.bonus);
-
     stepBody = `
       <!-- 4 Coach Slots -->
       <div class="panel mb-3">
@@ -7767,27 +7804,10 @@ function renderCustomClubBuilder() {
             <button class="btn btn-sm ${CC.coachRoleFilter === 'ALL' ? 'btn-cyan' : 'btn-ghost'}" onclick="CC.coachRoleFilter='ALL';renderCustomClubBuilder();">Tất Cả (${BASE_COACHES.length})</button>
             ${COACH_ROLES.map(cr => `<button class="btn btn-sm ${CC.coachRoleFilter === cr.id ? 'btn-cyan' : 'btn-ghost'}" onclick="CC.coachRoleFilter='${cr.id}';renderCustomClubBuilder();">${cr.name}</button>`).join('')}
           </div>
-          <input type="text" placeholder="Tìm tên HLV hoặc triết lý..." value="${escHtml(CC.coachSearch)}" oninput="CC.coachSearch=this.value;renderCustomClubBuilder();" style="width:210px;">
+          <input type="text" placeholder="Tìm tên HLV hoặc triết lý..." value="${escHtml(CC.coachSearch)}" oninput="CC.coachSearch=this.value;renderCustomClubCoachesGrid();" style="width:210px;">
         </div>
-        <div class="grid grid-3" style="max-height:330px;overflow-y:auto;align-content:start;">
-          ${coachesList.slice(0, 72).map(c => {
-            const cur = CC.coaches[c.role];
-            const isMine = cur && cur.id === c.id;
-            const netCost = c.cost - (cur ? cur.cost : 0);
-            const canAfford = CC.budget >= netCost;
-            const roleName = COACH_ROLES.find(x => x.id === c.role)?.name || c.role;
-            return `<div class="card flex items-center justify-between gap-2" style="${isMine ? 'border-color:#22C55E;background:rgba(34,197,94,0.08);' : ''}">
-              <div class="flex items-center gap-2" style="min-width:0;">
-                ${renderAsset('coaches', c.id, c.name, '#C8AA6E', 'asset-sm')}
-                <div style="min-width:0;">
-                  <div><b style="font-size:12px;">${escHtml(c.name)}</b> <span class="badge tier-${c.tier === 'SS' ? 'Sp' : c.tier}" style="font-size:9px;">${c.tier}</span></div>
-                  <div class="text-muted" style="font-size:10px;">${roleName} • ${c.phil} (+${c.bonus}%)</div>
-                  <div class="text-gold font-num" style="font-size:10.5px;">Phí ký: ${fmtMoney(c.cost)}</div>
-                </div>
-              </div>
-              ${isMine ? `<span class="badge tag-legend">Đã Thuê</span>` : `<button class="btn btn-sm ${canAfford ? 'btn-cyan' : 'btn-ghost'}" ${canAfford ? '' : 'disabled'} onclick="ccHireCoach('${c.id}')">${cur ? 'Đổi' : 'Thuê'}</button>`}
-            </div>`;
-          }).join('')}
+        <div id="ccMarketCoachesGrid" class="grid grid-3" style="max-height:330px;overflow-y:auto;align-content:start;">
+          ${renderCustomClubCoachesGridHtml()}
         </div>
       </div>
 
