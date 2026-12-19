@@ -1458,8 +1458,9 @@ function renderAsset(cat, id, fallbackText, color = '#1e3a5f', sizeClass = 'asse
   const safeText = (fallbackText || '?').slice(0, 3).toUpperCase();
   const isTeam = cat === 'teams';
   if (url) {
+    const imgStyle = isTeam ? 'object-fit:contain;padding:3px;' : (cat === 'players' || cat === 'coaches') ? 'object-position:center 20%;' : '';
     return `<div class="asset-box ${sizeClass}" style="border-color:${color};${isTeam ? 'background:#0b162a;' : ''}">
-      <img src="${url}" alt="${safeText}" loading="lazy" ${isTeam ? 'style="object-fit:contain;padding:3px;"' : ''} onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+      <img src="${url}" alt="${safeText}" loading="lazy" ${imgStyle ? `style="${imgStyle}"` : ''} onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
       <span style="display:none;width:100%;height:100%;align-items:center;justify-content:center;background:${color};color:#fff;">${safeText}</span>
     </div>`;
   }
@@ -2510,6 +2511,7 @@ const PRIME_LEGENDS = [
   { id:'ziv_l', name:'Ziv (2015)', role:'TOP', region:'LCP', ovr:91, style:'top_tank', trait:'Đệ Nhất Đường Trên Đài Loan (ahq): +14% trụ đường cánh yếu Gnar/Maokai & mở giao tranh chuẩn xác', sig:'gnar' },
   { id:'chawy_l', name:'Chawy (2015)', role:'MID', region:'LCP', ovr:90, style:'mid_control', trait:'Ngôi Sao Đường Giữa Singapore (TPA/ahq): +14% đi đường chắc chắn Orianna/Azir & giao tranh mục tiêu', sig:'orianna' },
   { id:'maple_l', name:'Maple (2016)', role:'MID', region:'LCP', ovr:93, style:'mid_roam', trait:'Thủ Lĩnh Flash Wolves — Sát Thủ Diệt Người Hàn: +16% đảo đường LeBlanc/Taliyah & bản lĩnh quốc tế', sig:'leblanc' },
+  { id:'iwilldominate_l', name:'IWillDominate (2015)', role:'JGL', region:'LCS', ovr:90, style:'jgl_gank', trait:'Thủ Lĩnh Khu Rừng Team Liquid 2015: +15% đọc vòng rừng đối phương, gank sớm Rek’Sai/Elise & kiểm soát nhịp độ', sig:'reksai' },
 
   // === NHÂN VẬT ĐẶC BIỆT ALL-ROUNDER ===
   { id:'khoikhaukhinh', name:'KhôiKháuKhỉnh', role:'MID', region:'LCP', ovr:99, style:'mid_assassin', isAllRounder:true, fixedLegendPrice:2995000, trait:'All-Rounder Độc Nhất (OVR 99): Mỗi năm được chọn lại 1 trong 5 vị trí (TOP/JGL/MID/ADC/SUP) cùng bể 15 tướng tủ chuẩn (4 S+, 4 S, 4 A, 3 B)!', sig:'leblanc' }
@@ -2600,6 +2602,7 @@ function applyKhoiAllRounderRole(p, role, consumeYearlySwitch = false) {
   p.pool = { ...preset.pool };
   p.isAllRounder = true;
   p.fixedLegendPrice = 2995000;
+  p.salary = 450000;
   p.stats = { mec: 99, lan: 99, mac: 99, tf: 99, men: 99 };
   p.ovr = 99;
   p.pot = 99;
@@ -3423,7 +3426,8 @@ const KNOWN_PLAYER_POOLS = {
   we1less: { s:'mid_control', sp:2, c:['orianna','viktor','diana','azir','cassiopeia','varus','syndra','leblanc','ahri','taliyah'] },
   ziv: { s:'top_tank', sp:2, c:['gnar','maokai','rumble','shen','poppy','hecarim','ornn','renekton','sion','chogath'] },
   chawy: { s:'mid_control', sp:2, c:['orianna','azir','viktor','syndra','karma','ahri','leblanc','lissandra','ryze','corki'] },
-  maple: { s:'mid_roam', sp:2, c:['leblanc','taliyah','syndra','ryze','azir','orianna','zoe','galio','ahri','corki'] }
+  maple: { s:'mid_roam', sp:2, c:['leblanc','taliyah','syndra','ryze','azir','orianna','zoe','galio','ahri','corki'] },
+  iwilldominate: { s:'jgl_gank', sp:2, c:['reksai','elise','nunu','gragas','leesin','jarvaniv','khazix','sejuani','vi','nocturne'] }
 };
 
 function getKnownPlayerProfile(name, role) {
@@ -5463,7 +5467,7 @@ const KNOWN_PLAYER_FANS = {
   stanley: 116000, lilballz: 102000, dandy: 142000, blank: 115000, cuvee: 122000,
   crown: 124000, easyhoon: 134000, kuro: 118000, flame: 136000, forg1ven: 128000,
   gogoing: 132000, loveling: 116000, vizicsacsi: 108000, watch: 125000, smlz: 124000,
-  godv: 138000, we1less: 130000, ziv: 104000, chawy: 98000, maple: 126000,
+  godv: 138000, we1less: 130000, ziv: 104000, chawy: 98000, maple: 126000, meteos: 145000, iwilldominate: 132000,
   khoikhaukhinh: 260000, pyosik: 115000, juhan: 85000, delight: 98000
 };
 
@@ -6970,20 +6974,21 @@ function ensureSaveIntegrity() {
 
   // Sync regional player salaries, ADC Fearless pool depth & newly added Mental Coaches for older saves
   (G.teams || []).forEach(t => (t.roster || []).forEach(p => {
-    p.salary = calcPlayerSalary(p.ovr, t.region || p.originRegion);
+    p.salary = (p.isAllRounder || p.id === 'khoikhaukhinh') ? 450000 : calcPlayerSalary(p.ovr, t.region || p.originRegion);
     ensureFearlessPoolDepth(p);
   }));
   if (G.challengerTeam?.roster) {
     G.challengerTeam.roster.forEach(p => {
-      p.salary = calcPlayerSalary(p.ovr, G.challengerTeam.region || p.originRegion);
+      p.salary = (p.isAllRounder || p.id === 'khoikhaukhinh') ? 450000 : calcPlayerSalary(p.ovr, G.challengerTeam.region || p.originRegion);
       ensureFearlessPoolDepth(p);
     });
   }
   (G.freeAgents || []).forEach(p => {
-    p.salary = calcPlayerSalary(p.ovr, p.originRegion || 'LCK');
+    p.salary = (p.isAllRounder || p.id === 'khoikhaukhinh') ? 450000 : calcPlayerSalary(p.ovr, p.originRegion || 'LCK');
     ensureFearlessPoolDepth(p);
   });
   (G.legendsPool || []).forEach(p => {
+    if (p.isAllRounder || p.id === 'khoikhaukhinh') p.salary = 450000;
     ensureFearlessPoolDepth(p);
   });
   if (Array.isArray(G.availableCoaches)) {
@@ -12326,7 +12331,7 @@ function applyOffseasonPlayerAgingAndProgression(playerTeam) {
       }
       p.ovr = calcPlayerOvr(p);
       p.lastSeasonOvrDelta = p.ovr - oldOvr;
-      p.salary = calcPlayerSalary(p.ovr, p.originRegion || 'LCK');
+      p.salary = (p.isAllRounder || p.id === 'khoikhaukhinh') ? 450000 : calcPlayerSalary(p.ovr, p.originRegion || 'LCK');
       updatePlayerPeakSnapshot(p);
       return;
     }
@@ -12401,7 +12406,7 @@ function applyOffseasonPlayerAgingAndProgression(playerTeam) {
 
     p.ovr = calcPlayerOvr(p);
     p.lastSeasonOvrDelta = p.ovr - oldOvr;
-    p.salary = calcPlayerSalary(p.ovr, clubObj?.region || p.originRegion || 'LCK');
+    p.salary = (p.isAllRounder || p.id === 'khoikhaukhinh') ? 450000 : calcPlayerSalary(p.ovr, clubObj?.region || p.originRegion || 'LCK');
     updatePlayerPeakSnapshot(p);
   };
 
@@ -15060,7 +15065,7 @@ function openAllRounderRoleModal(playerId) {
         <div class="flex items-center justify-between gap-1 mb-1">
           <div class="flex items-center gap-1">
             <span class="badge ${isCur ? 'tier-Sp' : 'tier-S'}">${role}</span>
-            <b style="font-size:13px;">${escHtml(preset.roleTitle)}</b>
+            <b style="font-size:13px;">${escHtml(preset.styleLabel)}</b>
           </div>
           ${isCur ? `<span class="badge tier-A" style="font-size:9.5px;">✓ Vị trí hiện tại</span>` : ''}
         </div>
@@ -15128,7 +15133,7 @@ function confirmAllRounderRoleSwitch(playerId, newRole) {
   closeModal();
   updateTopBar();
   if (currentTab) switchTab(currentTab);
-  toast(`🌈 ${p.name} đã chuyển sang vị trí ${newRole} (${KHOI_ALLROUNDER_PRESETS[newRole]?.roleTitle || newRole}) kèm trọn bộ 15 tướng tủ cho Mùa ${G.season}!`, '#38BDF8');
+  toast(`🌈 ${p.name} đã chuyển sang vị trí ${newRole} (${KHOI_ALLROUNDER_PRESETS[newRole]?.styleLabel || newRole}) kèm trọn bộ 15 tướng tủ cho Mùa ${G.season}!`, '#38BDF8');
 }
 
 function openRenewContractModal(idx) {
