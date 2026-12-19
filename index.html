@@ -7755,11 +7755,11 @@ function renderCustomClubBuilder() {
               <option value="fee_asc" ${CC.playerSort === 'fee_asc' ? 'selected' : ''}>Sắp xếp: Giá Thấp → Cao</option>
               <option value="fee_desc" ${CC.playerSort === 'fee_desc' ? 'selected' : ''}>Sắp xếp: Giá Cao → Thấp</option>
             </select>
-            <input type="text" placeholder="Tìm tên tuyển thủ..." value="${escHtml(CC.playerSearch)}" oninput="CC.playerSearch=this.value;renderCustomClubPlayersGrid();" style="width:170px;">
+            <input type="text" placeholder="Tìm tên tuyển thủ..." value="${escHtml(CC.playerSearch)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" oninput="CC.playerSearch=this.value;renderCustomClubPlayersGrid();" style="width:170px;">
           </div>
         </div>
 
-        <div id="ccMarketPlayersGrid" class="grid grid-3" style="max-height:420px;overflow-y:auto;align-content:start;">
+        <div id="ccMarketPlayersGrid" class="grid grid-3" style="max-height:420px;min-height:220px;overflow-y:auto;align-content:start;">
           ${renderCustomClubPlayersGridHtml()}
         </div>
       </div>`;
@@ -7804,9 +7804,9 @@ function renderCustomClubBuilder() {
             <button class="btn btn-sm ${CC.coachRoleFilter === 'ALL' ? 'btn-cyan' : 'btn-ghost'}" onclick="CC.coachRoleFilter='ALL';renderCustomClubBuilder();">Tất Cả (${BASE_COACHES.length})</button>
             ${COACH_ROLES.map(cr => `<button class="btn btn-sm ${CC.coachRoleFilter === cr.id ? 'btn-cyan' : 'btn-ghost'}" onclick="CC.coachRoleFilter='${cr.id}';renderCustomClubBuilder();">${cr.name}</button>`).join('')}
           </div>
-          <input type="text" placeholder="Tìm tên HLV hoặc triết lý..." value="${escHtml(CC.coachSearch)}" oninput="CC.coachSearch=this.value;renderCustomClubCoachesGrid();" style="width:210px;">
+          <input type="text" placeholder="Tìm tên HLV hoặc triết lý..." value="${escHtml(CC.coachSearch)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" oninput="CC.coachSearch=this.value;renderCustomClubCoachesGrid();" style="width:210px;">
         </div>
-        <div id="ccMarketCoachesGrid" class="grid grid-3" style="max-height:330px;overflow-y:auto;align-content:start;">
+        <div id="ccMarketCoachesGrid" class="grid grid-3" style="max-height:330px;min-height:220px;overflow-y:auto;align-content:start;">
           ${renderCustomClubCoachesGridHtml()}
         </div>
       </div>
@@ -13168,6 +13168,45 @@ function confirmClubRelocation(targetRegion) {
   toast(`✈️ LỊCH SỬ! ${myTeam.name} đã chính thức chuyển từ ${oldRegion} sang thi đấu tại ${targetRegion} từ mùa ${G.season + 1}!`, '#F59E0B');
 }
 
+function renderManagerApplyRowsHtml() {
+  const mc = ensureManagerCareerObj();
+  const myTeam = getPlayerTeam();
+  const isOffseason = G.week >= 45;
+  const q = (managerApplySearch || '').trim().toLowerCase();
+  const clubs = G.teams
+    .filter(t => t.id !== myTeam.id)
+    .filter(t => managerApplyRegionFilter === 'ALL' || t.region === managerApplyRegionFilter)
+    .filter(t => !q || t.name.toLowerCase().includes(q) || t.short.toLowerCase().includes(q) || t.region.toLowerCase().includes(q))
+    .sort((a, b) => calcTeamOvr(b) - calcTeamOvr(a));
+  if (!clubs.length) {
+    return `<tr><td colspan="6" class="text-center text-muted" style="padding:18px;">Không tìm thấy CLB phù hợp.</td></tr>`;
+  }
+  return clubs.map(t => {
+    const tOvr = calcTeamOvr(t);
+    const chance = calcClubApplyChance(t);
+    const tried = mc.appliedIds.includes(t.id);
+    const chColor = chance >= 70 ? 'text-green' : chance >= 40 ? 'text-gold' : 'text-red';
+    return `
+      <tr>
+        <td><div class="flex items-center gap-2">${renderAsset('teams', t.id, t.short, t.color, 'asset-sm')}<b>${escHtml(t.name)}</b></div></td>
+        <td class="text-center"><span class="badge tier-A">${t.region}</span></td>
+        <td class="text-center font-num text-cyan">${tOvr}</td>
+        <td class="text-right font-num text-gold">${fmtMoney(t.budget)}</td>
+        <td class="text-center font-num ${chColor}"><b>${chance}%</b></td>
+        <td class="text-right">
+          ${tried
+            ? `<span class="badge tier-D">❌ Đã từ chối</span>`
+            : `<button class="btn btn-sm ${isOffseason ? 'btn-cyan' : 'btn-ghost'}" ${!isOffseason ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''} onclick="applyToManageClub('${t.id}')">📩 Ứng Tuyển</button>`}
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+function renderManagerApplyRows() {
+  const tbody = $('managerApplyTableBody');
+  if (tbody) tbody.innerHTML = renderManagerApplyRowsHtml();
+}
+
 function openManagerCareerModal(activeTab = managerCareerTab || 'offers') {
   managerCareerTab = activeTab;
   const mc = ensureManagerCareerObj();
@@ -13230,45 +13269,20 @@ function openManagerCareerModal(activeTab = managerCareerTab || 'offers') {
       ` : isOffseason ? `<div class="card text-center text-muted" style="padding:18px;">Bạn đã xử lý xong các lời mời mùa này. Bạn vẫn có thể sang tab <b>Tự Ứng Tuyển</b> hoặc <b>Chuyển Khu Vực</b>!</div>` : ''}
     `;
   } else if (managerCareerTab === 'apply') {
-    const q = (managerApplySearch || '').trim().toLowerCase();
-    const clubs = G.teams
-      .filter(t => t.id !== myTeam.id)
-      .filter(t => managerApplyRegionFilter === 'ALL' || t.region === managerApplyRegionFilter)
-      .filter(t => !q || t.name.toLowerCase().includes(q) || t.short.toLowerCase().includes(q) || t.region.toLowerCase().includes(q))
-      .sort((a, b) => calcTeamOvr(b) - calcTeamOvr(a));
-
     bodyHtml = `
       <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
         <div class="flex flex-wrap gap-1">
           <button class="btn btn-sm ${managerApplyRegionFilter === 'ALL' ? 'btn-cyan' : 'btn-ghost'}" onclick="managerApplyRegionFilter='ALL';openManagerCareerModal('apply')">Tất cả</button>
           ${REGIONS.map(r => `<button class="btn btn-sm ${managerApplyRegionFilter === r.id ? 'btn-cyan' : 'btn-ghost'}" onclick="managerApplyRegionFilter='${r.id}';openManagerCareerModal('apply')">${r.id}</button>`).join('')}
         </div>
-        <input id="managerApplySearchInput" type="text" value="${escHtml(managerApplySearch)}" placeholder="Tìm tên CLB mong muốn..." oninput="managerApplySearch=this.value;openManagerCareerModal('apply');const inp=$('managerApplySearchInput');if(inp){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length);}" style="width:210px;padding:4px 8px;font-size:12px;">
+        <input id="managerApplySearchInput" type="text" value="${escHtml(managerApplySearch)}" placeholder="Tìm tên CLB mong muốn..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" oninput="managerApplySearch=this.value;renderManagerApplyRows();" style="width:210px;padding:4px 8px;font-size:12px;">
       </div>
       ${!isOffseason ? `<div class="text-gold mb-2" style="font-size:11px;">⏳ Bạn có thể xem trước tỷ lệ duyệt hồ sơ. Nút <b>Gửi Đơn Ứng Tuyển</b> mở khóa vào Cuối Mùa (W45–47).</div>` : `<div class="text-muted mb-2" style="font-size:11px;">Chọn bất kỳ đội tuyển nào bạn muốn dẫn dắt. CLB càng mạnh hơn đội hiện tại thì tỷ lệ bị từ chối càng cao (1 lần ứng tuyển / CLB mỗi kỳ chuyển nhượng).</div>`}
-      <div class="table-scroll" style="max-height:360px;overflow-y:auto;">
+      <div class="table-scroll" style="max-height:360px;min-height:200px;overflow-y:auto;">
         <table>
           <thead><tr><th>Đội Tuyển</th><th class="text-center">Khu Vực</th><th class="text-center">OVR</th><th class="text-right">Ngân Sách</th><th class="text-center">Tỷ Lệ Duyệt</th><th class="text-right">Hành Động</th></tr></thead>
-          <tbody>
-            ${clubs.map(t => {
-              const tOvr = calcTeamOvr(t);
-              const chance = calcClubApplyChance(t);
-              const tried = mc.appliedIds.includes(t.id);
-              const chColor = chance >= 70 ? 'text-green' : chance >= 40 ? 'text-gold' : 'text-red';
-              return `
-                <tr>
-                  <td><div class="flex items-center gap-2">${renderAsset('teams', t.id, t.short, t.color, 'asset-sm')}<b>${escHtml(t.name)}</b></div></td>
-                  <td class="text-center"><span class="badge tier-A">${t.region}</span></td>
-                  <td class="text-center font-num text-cyan">${tOvr}</td>
-                  <td class="text-right font-num text-gold">${fmtMoney(t.budget)}</td>
-                  <td class="text-center font-num ${chColor}"><b>${chance}%</b></td>
-                  <td class="text-right">
-                    ${tried
-                      ? `<span class="badge tier-D">❌ Đã từ chối</span>`
-                      : `<button class="btn btn-sm ${isOffseason ? 'btn-cyan' : 'btn-ghost'}" ${!isOffseason ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''} onclick="applyToManageClub('${t.id}')">📩 Ứng Tuyển</button>`}
-                  </td>
-                </tr>`;
-            }).join('')}
+          <tbody id="managerApplyTableBody">
+            ${renderManagerApplyRowsHtml()}
           </tbody>
         </table>
       </div>
@@ -35077,6 +35091,10 @@ function attachSearchClearButtons(root = document) {
     const isSearch = inp.type === 'search' || inp.dataset.clearable === '1' || ph.includes('tìm');
     if (!isSearch) return;
     inp.dataset.clearEnhanced = '1';
+    inp.setAttribute('autocomplete', 'off');
+    inp.setAttribute('autocorrect', 'off');
+    inp.setAttribute('autocapitalize', 'off');
+    inp.setAttribute('spellcheck', 'false');
     const parent = inp.parentNode;
     if (!parent) return;
 
