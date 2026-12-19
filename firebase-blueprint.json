@@ -1,0 +1,258 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private player account preferences and cloud save sync settings stored strictly per authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Authenticated Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Coach display name shown in the game header and cloud save panel.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "autoCloudSync": {
+          "type": "boolean",
+          "description": "Whether local progress automatically debounces and syncs to the cloud auto-save slot."
+        },
+        "activeSlotId": {
+          "type": "string",
+          "description": "Currently active cloud save slot identifier, or empty string if none selected.",
+          "minLength": 0,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "providers": {
+          "type": "array",
+          "description": "Bounded list of linked authentication provider IDs (google.com, apple.com, password)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user profile was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "autoCloudSync",
+        "activeSlotId",
+        "providers",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GameSaveSlot": {
+      "title": "GameSaveSlot",
+      "description": "Metadata summary for a single cloud save slot belonging to a player.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the save owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slotId": {
+          "type": "string",
+          "description": "Save slot document ID (e.g. slot_auto, slot_1..slot_4).",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slotName": {
+          "type": "string",
+          "description": "Human-readable label for the save slot.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "teamId": {
+          "type": "string",
+          "description": "Managed club identifier.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teamName": {
+          "type": "string",
+          "description": "Managed club display name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "teamRegion": {
+          "type": "string",
+          "description": "League region code (e.g. LCK, LPL, LCP, LEC, LCS, CBLOL).",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "season": {
+          "type": "integer",
+          "description": "Current season year."
+        },
+        "week": {
+          "type": "integer",
+          "description": "Current season week (1..60)."
+        },
+        "day": {
+          "type": "integer",
+          "description": "Current day of the week (1..7)."
+        },
+        "phase": {
+          "type": "string",
+          "description": "Current competition phase (SPLIT1, FIRST_STAND, SPLIT2, MSI, SPLIT3, WORLDS, OFFSEASON).",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "ovr": {
+          "type": "integer",
+          "description": "Current team overall rating."
+        },
+        "budget": {
+          "type": "number",
+          "description": "Current club budget."
+        },
+        "trophiesCount": {
+          "type": "integer",
+          "description": "Total trophies won in this dynasty."
+        },
+        "encoding": {
+          "type": "string",
+          "description": "Binary payload encoding format used in chunk subcollection.",
+          "enum": [
+            "gzip-v1",
+            "utf8-v1"
+          ]
+        },
+        "chunkCount": {
+          "type": "integer",
+          "description": "Number of binary payload chunks stored under the chunks subcollection (1..20)."
+        },
+        "totalBytes": {
+          "type": "integer",
+          "description": "Total encoded payload size in bytes across all chunks."
+        },
+        "saveVersion": {
+          "type": "integer",
+          "description": "Save format schema version."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the save slot was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the save slot was last overwritten."
+        }
+      },
+      "required": [
+        "ownerId",
+        "slotId",
+        "slotName",
+        "teamId",
+        "teamName",
+        "teamRegion",
+        "season",
+        "week",
+        "day",
+        "phase",
+        "ovr",
+        "budget",
+        "trophiesCount",
+        "encoding",
+        "chunkCount",
+        "totalBytes",
+        "saveVersion",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GameSaveChunk": {
+      "title": "GameSaveChunk",
+      "description": "Ordered binary chunk of a compressed game state belonging to a parent GameSaveSlot.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the chunk owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "saveId": {
+          "type": "string",
+          "description": "Parent GameSaveSlot document ID.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chunkIndex": {
+          "type": "integer",
+          "description": "Zero-based index of this chunk (0..19)."
+        },
+        "payload": {
+          "type": "string",
+          "format": "byte",
+          "description": "Firestore Bytes binary slice of the encoded game save (1..500000 bytes)."
+        },
+        "byteLength": {
+          "type": "integer",
+          "description": "Exact byte size of the payload slice."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the chunk was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the chunk was updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "saveId",
+        "chunkIndex",
+        "payload",
+        "byteLength",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private user account profile and cloud sync preferences."
+    },
+    "/users/{userId}/saves/{saveId}": {
+      "schema": {
+        "$ref": "#/entities/GameSaveSlot"
+      },
+      "description": "Cloud game save slots owned by the user."
+    },
+    "/users/{userId}/saves/{saveId}/chunks/{chunkId}": {
+      "schema": {
+        "$ref": "#/entities/GameSaveChunk"
+      },
+      "description": "Binary compressed state chunks belonging to a specific cloud game save slot."
+    }
+  }
+}

@@ -1,0 +1,349 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== PRIMITIVES ====================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlotId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidChunkId(id) {
+      return id is string && id.size() >= 7 && id.size() <= 8 && id.matches('^chunk_[0-9]{1,2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    // ==================== VALIDATION BLUEPRINTS ====================
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'autoCloudSync',
+          'activeSlotId',
+          'providers',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'autoCloudSync',
+          'activeSlotId',
+          'providers',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && data.autoCloudSync is bool
+        && data.activeSlotId is string
+        && data.activeSlotId.size() <= 64
+        && data.activeSlotId.matches('^[a-zA-Z0-9_\\-]*$')
+        && data.providers is list
+        && data.providers.size() <= 5
+        && data.providers.hasOnly(['google.com', 'apple.com', 'password'])
+        && (data.providers.size() == 0 || (data.providers[0] is string && data.providers[0].size() <= 40))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGameSaveSlot(data, userId, saveId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'slotId',
+          'slotName',
+          'teamId',
+          'teamName',
+          'teamRegion',
+          'season',
+          'week',
+          'day',
+          'phase',
+          'ovr',
+          'budget',
+          'trophiesCount',
+          'encoding',
+          'chunkCount',
+          'totalBytes',
+          'saveVersion',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'slotId',
+          'slotName',
+          'teamId',
+          'teamName',
+          'teamRegion',
+          'season',
+          'week',
+          'day',
+          'phase',
+          'ovr',
+          'budget',
+          'trophiesCount',
+          'encoding',
+          'chunkCount',
+          'totalBytes',
+          'saveVersion',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.slotId is string
+        && data.slotId == saveId
+        && isValidSlotId(data.slotId)
+        && data.slotName is string
+        && data.slotName.size() >= 1
+        && data.slotName.size() <= 80
+        && data.teamId is string
+        && data.teamId.size() >= 1
+        && data.teamId.size() <= 64
+        && data.teamId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.teamName is string
+        && data.teamName.size() >= 1
+        && data.teamName.size() <= 80
+        && data.teamRegion is string
+        && data.teamRegion.size() >= 1
+        && data.teamRegion.size() <= 16
+        && data.season is int
+        && data.season >= 2020
+        && data.season <= 2999
+        && data.week is int
+        && data.week >= 1
+        && data.week <= 60
+        && data.day is int
+        && data.day >= 1
+        && data.day <= 7
+        && data.phase is string
+        && data.phase.size() >= 1
+        && data.phase.size() <= 32
+        && data.ovr is int
+        && data.ovr >= 0
+        && data.ovr <= 120
+        && data.budget is number
+        && data.budget >= -1000000000
+        && data.budget <= 100000000000
+        && data.trophiesCount is int
+        && data.trophiesCount >= 0
+        && data.trophiesCount <= 10000
+        && data.encoding is string
+        && data.encoding.size() <= 16
+        && (data.encoding == 'gzip-v1' || data.encoding == 'utf8-v1')
+        && data.chunkCount is int
+        && data.chunkCount >= 1
+        && data.chunkCount <= 20
+        && data.totalBytes is int
+        && data.totalBytes >= 1
+        && data.totalBytes <= 10000000
+        && data.saveVersion is int
+        && data.saveVersion == 1
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGameSaveChunk(data, userId, saveId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'saveId',
+          'chunkIndex',
+          'payload',
+          'byteLength',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'saveId',
+          'chunkIndex',
+          'payload',
+          'byteLength',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.saveId is string
+        && data.saveId == saveId
+        && isValidSlotId(data.saveId)
+        && data.chunkIndex is int
+        && data.chunkIndex >= 0
+        && data.chunkIndex <= 19
+        && data.payload is bytes
+        && data.payload.size() >= 1
+        && data.payload.size() <= 500000
+        && data.byteLength is int
+        && data.byteLength == data.payload.size()
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ==================== COLLECTION: /users/{userId} ====================
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update display name or providers
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'providers', 'updatedAt'])
+          // Action: Update sync preferences or active save slot
+          || incoming().diff(existing()).affectedKeys().hasOnly(['autoCloudSync', 'activeSlotId', 'updatedAt'])
+          // Action: Full profile preference update
+          || incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'autoCloudSync', 'activeSlotId', 'providers', 'updatedAt'])
+        );
+
+      allow delete: if false;
+
+      // ==================== SUBCOLLECTION: /users/{userId}/saves/{saveId} ====================
+      match /saves/{saveId} {
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidSlotId(saveId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow list: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidSlotId(saveId)
+          && isValidGameSaveSlot(incoming(), userId, saveId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidSlotId(saveId)
+          && isValidGameSaveSlot(incoming(), userId, saveId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().slotId == existing().slotId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Rename save slot
+            incoming().diff(existing()).affectedKeys().hasOnly(['slotName', 'updatedAt'])
+            // Action: Overwrite save slot metadata with new game progress
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'slotName',
+              'teamId',
+              'teamName',
+              'teamRegion',
+              'season',
+              'week',
+              'day',
+              'phase',
+              'ovr',
+              'budget',
+              'trophiesCount',
+              'encoding',
+              'chunkCount',
+              'totalBytes',
+              'saveVersion',
+              'updatedAt'
+            ])
+          )
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidSlotId(saveId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        // ==================== SUBCOLLECTION: /users/{userId}/saves/{saveId}/chunks/{chunkId} ====================
+        match /chunks/{chunkId} {
+          allow get: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidSlotId(saveId)
+            && isValidChunkId(chunkId)
+            && exists(/databases/$(database)/documents/users/$(userId)/saves/$(saveId));
+
+          allow list: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidSlotId(saveId)
+            && resource.data.ownerId == request.auth.uid
+            && resource.data.saveId == saveId;
+
+          allow create: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidSlotId(saveId)
+            && isValidChunkId(chunkId)
+            && isValidGameSaveChunk(incoming(), userId, saveId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && existsAfter(/databases/$(database)/documents/users/$(userId)/saves/$(saveId));
+
+          allow update: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidSlotId(saveId)
+            && isValidChunkId(chunkId)
+            && isValidGameSaveChunk(incoming(), userId, saveId)
+            && incoming().ownerId == existing().ownerId
+            && incoming().saveId == existing().saveId
+            && incoming().chunkIndex == existing().chunkIndex
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['payload', 'byteLength', 'updatedAt'])
+            && existsAfter(/databases/$(database)/documents/users/$(userId)/saves/$(saveId));
+
+          allow delete: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidSlotId(saveId)
+            && isValidChunkId(chunkId)
+            && exists(/databases/$(database)/documents/users/$(userId));
+        }
+      }
+    }
+  }
+}
