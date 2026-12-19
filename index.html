@@ -7229,6 +7229,7 @@ function createInitialCustomClubState(regionId = startRegionFilter || 'LCP') {
     marketPool: buildCustomMarketPool(regionId),
     playerRoleFilter: 'ALL',
     playerSourceFilter: 'ALL',
+    playerDomesticOnly: false,
     playerSearch: '',
     playerSort: 'ovr',
     coachRoleFilter: 'ALL',
@@ -7506,6 +7507,7 @@ function renderCustomClubPlayersGridHtml() {
   let filtered = CC.marketPool.filter(x => {
     if (CC.playerRoleFilter !== 'ALL' && x.player.role !== CC.playerRoleFilter) return false;
     if (CC.playerSourceFilter !== 'ALL' && x.source !== CC.playerSourceFilter) return false;
+    if (CC.playerDomesticOnly && x.player.originRegion !== CC.region) return false;
     if (q && !x.player.name.toLowerCase().includes(q) && !x.sourceLabel.toLowerCase().includes(q)) return false;
     return true;
   });
@@ -7755,6 +7757,10 @@ function renderCustomClubBuilder() {
               <option value="fee_asc" ${CC.playerSort === 'fee_asc' ? 'selected' : ''}>Sắp xếp: Giá Thấp → Cao</option>
               <option value="fee_desc" ${CC.playerSort === 'fee_desc' ? 'selected' : ''}>Sắp xếp: Giá Cao → Thấp</option>
             </select>
+            <label class="flex items-center gap-1" style="cursor:pointer;font-size:11.5px;padding:5px 9px;border-radius:6px;border:1px solid ${CC.playerDomesticOnly ? '#0AC8B9' : 'rgba(200,170,110,0.35)'};background:${CC.playerDomesticOnly ? 'rgba(10,200,185,0.16)' : '#060e1c'};color:${CC.playerDomesticOnly ? '#0AC8B9' : 'var(--text-main)'};user-select:none;white-space:nowrap;">
+              <input type="checkbox" ${CC.playerDomesticOnly ? 'checked' : ''} onchange="CC.playerDomesticOnly=this.checked;renderCustomClubPlayersGrid();this.parentElement.style.borderColor=this.checked?'#0AC8B9':'rgba(200,170,110,0.35)';this.parentElement.style.background=this.checked?'rgba(10,200,185,0.16)':'#060e1c';this.parentElement.style.color=this.checked?'#0AC8B9':'var(--text-main)';" style="accent-color:#0AC8B9;width:14px;height:14px;cursor:pointer;">
+              <span>🏠 Nội Binh (${CC.region})</span>
+            </label>
             <input type="text" placeholder="Tìm tên tuyển thủ..." value="${escHtml(CC.playerSearch)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" oninput="CC.playerSearch=this.value;renderCustomClubPlayersGrid();" style="width:170px;">
           </div>
         </div>
