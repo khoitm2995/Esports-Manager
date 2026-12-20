@@ -1553,6 +1553,7 @@ const AssetDB = {
     if (!url || this.imgPending[key]) return;
     this.imgPending[key] = true;
     const img = new Image();
+    img.referrerPolicy = 'no-referrer';
     if (url.includes('ddragon.leagueoflegends.com') || url.includes('raw.communitydragon.org') || url.startsWith('data:')) {
       img.crossOrigin = 'anonymous';
     }
@@ -1576,7 +1577,7 @@ function renderAsset(cat, id, fallbackText, color = '#1e3a5f', sizeClass = 'asse
   if (url) {
     const imgStyle = isTeam ? 'object-fit:contain;padding:3px;' : (cat === 'players' || cat === 'coaches') ? 'object-position:center 20%;' : '';
     return `<div class="asset-box ${sizeClass}" style="border-color:${color};${isTeam ? 'background:#0b162a;' : ''}">
-      <img src="${url}" alt="${safeText}" loading="lazy" ${imgStyle ? `style="${imgStyle}"` : ''} onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+      <img src="${url}" alt="${safeText}" loading="lazy" referrerpolicy="no-referrer" ${imgStyle ? `style="${imgStyle}"` : ''} onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
       <span style="display:none;width:100%;height:100%;align-items:center;justify-content:center;background:${color};color:#fff;">${safeText}</span>
     </div>`;
   }
@@ -2893,6 +2894,7 @@ const KNOWN_PLAYER_POOLS = {
   ripple: { s:'top_tank', c:['ksante','ornn','gnar','sion','renekton','aatrox','gragas','rumble'] },
   sharvel: { s:'jgl_macro', c:['vi','xinzhao','sejuani','jarvaniv','maokai','viego','leesin','poppy'] },
   lumos: { s:'sup_engage', c:['nautilus','rakan','rell','alistar','braum','thresh','renata','leona'] },
+  cloud: { s:'sup_engage', c:['nautilus','rakan','rell','alistar','leona','braum','thresh','renata','bard','karma'] },
   // HLE
   zeus: { s:'top_split', sp:3, c:['aatrox','jayce','gnar','jax','rumble','ksante','yone','gwen','gragas','camille'] },
   kanavi: { s:'jgl_carry', sp:2, c:['viego','leesin','graves','nidalee','belveth','wukong','vi','xinzhao','jarvaniv','kindred'] },
@@ -2962,7 +2964,6 @@ const KNOWN_PLAYER_POOLS = {
   roamer: { s:'mid_roam', c:['taliyah','ahri','galio','azir','orianna','sylas','corki','neeko'] },
   teddy: { s:'adc_hyper', sp:2, c:['ezreal','sivir','aphelios','varus','kaisa','jinx','xayah','caitlyn','ashe','kalista','lucian'] },
   namgung: { s:'sup_engage', c:['nautilus','rell','rakan','alistar','leona','braum','renata','thresh'] },
-  roky: { s:'mid_control', c:['azir','orianna','ahri','syndra','taliyah','corki','viktor','hwei'] },
   bull: { s:'adc_hyper', c:['kaisa','ezreal','varus','aphelios','jinx','xayah','lucian','caitlyn','ashe'] },
 
   // ==================== LPL (100 Tuyển thủ: 14 đội + dự bị) ====================
@@ -2981,7 +2982,6 @@ const KNOWN_PLAYER_POOLS = {
   hope: { s:'adc_hyper', sp:2, c:['aphelios','kaisa','jinx','varus','zeri','xayah','ezreal','sivir','lucian','caitlyn','ashe'] },
   kael: { s:'sup_engage', sp:2, c:['nautilus','rell','rakan','alistar','leona','braum','renata','thresh','lulu','karma'] },
   ale: { s:'top_split', sp:2, c:['fiora','camille','jax','gwen','ksante','aatrox','renekton','gnar','jayce','irelia'] },
-  shuai: { s:'sup_engage', c:['nautilus','rakan','rell','alistar','leona','braum','thresh','renata'] },
   // TES
   '369': { s:'top_tank', sp:2, c:['ornn','ksante','gnar','renekton','aatrox','gragas','rumble','gangplank','sion','jax'] },
   naiyou: { s:'jgl_carry', c:['viego','leesin','vi','xinzhao','jarvaniv','sejuani','wukong','maokai'] },
@@ -2990,6 +2990,8 @@ const KNOWN_PLAYER_POOLS = {
   fengyue: { s:'sup_engage', c:['rakan','nautilus','rell','alistar','leona','braum','thresh','renata'] },
   jiaqi: { s:'adc_hyper', c:['kaisa','aphelios','ezreal','jinx','varus','xayah','zeri','lucian','caitlyn'] },
   tian: { s:'jgl_carry', sp:2, c:['leesin','jarvaniv','viego','vi','xinzhao','sejuani','maokai','graves','qiyana','elise'] },
+  zuian: { s:'top_bruiser', c:['ksante','renekton','jax','aatrox','gnar','rumble','ambessa','camille','ornn','gragas'] },
+  xby: { s:'jgl_carry', c:['viego','leesin','vi','xinzhao','jarvaniv','wukong','sejuani','maokai','nidalee'] },
   // JDG
   xiaoxu: { s:'top_bruiser', c:['ksante','renekton','jax','gnar','aatrox','rumble','ornn','ambessa','camille','gragas'] },
   junjia: { s:'jgl_macro', sp:2, c:['vi','viego','leesin','xinzhao','jarvaniv','sejuani','maokai','wukong','poppy','graves'] },
@@ -3147,6 +3149,9 @@ const KNOWN_PLAYER_POOLS = {
   mikyx: { s:'sup_engage', sp:2, c:['rakan','nautilus','thresh','gragas','leona','tahmkench','braum','alistar','bard','poppy'] },
   slowq: { s:'mid_control', c:['azir','orianna','ahri','taliyah','syndra','corki','viktor','hwei'] },
   irrelevant: { s:'top_bruiser', sp:2, c:['gnar','renekton','ksante','aatrox','rumble','jax','camille','ornn','jayce','gragas'] },
+  zicssi: { s:'jgl_carry', c:['leesin','viego','vi','xinzhao','jarvaniv','sejuani','wukong','graves','nidalee'] },
+  harpoon: { s:'adc_hyper', c:['kaisa','jinx','ezreal','varus','aphelios','xayah','lucian','zeri','caitlyn','ashe'] },
+  piero: { s:'sup_engage', c:['rakan','nautilus','rell','alistar','leona','thresh','braum','renata','bard'] },
   // NAVI
   maynter: { s:'top_bruiser', c:['ksante','gnar','renekton','aatrox','rumble','jax','camille','ornn'] },
   rhilech: { s:'jgl_carry', c:['viego','leesin','vi','jarvaniv','xinzhao','sejuani','wukong','graves'] },
@@ -3232,6 +3237,9 @@ const KNOWN_PLAYER_POOLS = {
   lyonz: { s:'sup_engage', c:['nautilus','rakan','rell','alistar','leona','braum','thresh','renata'] },
   abbedagge: { s:'mid_control', c:['orianna','azir','syndra','ahri','corki','ryze','viktor','leblanc','taliyah','akali'] },
   scaryjerry: { s:'adc_hyper', c:['kaisa','ezreal','jinx','varus','aphelios','xayah','lucian','ashe'] },
+  phymini: { s:'mid_control', c:['orianna','hwei','ekko','azir','ahri','syndra','taliyah','corki','sylas','viktor'] },
+  yakkey: { s:'adc_hyper', c:['kaisa','jinx','ezreal','varus','aphelios','xayah','lucian','caitlyn','zeri'] },
+  mixtsure: { s:'sup_engage', c:['rakan','nautilus','rell','alistar','thresh','leona','braum','renata','bard','karma'] },
 
   // ==================== LCP / VCS / PCS / LJL (61 Tuyển thủ: 8 đội + dự bị) ====================
   // TSW
@@ -3241,7 +3249,6 @@ const KNOWN_PLAYER_POOLS = {
   eddie: { s:'adc_hyper', c:['aphelios','varus','jinx','kaisa','ezreal','xayah','lucian','zeri','caitlyn','ashe','sivir'] },
   bie: { s:'sup_engage', sp:2, c:['nautilus','thresh','rakan','alistar','rell','leona','braum','renata','tahmkench','pyke'] },
   pun: { s:'top_bruiser', c:['rumble','renekton','jax','sion','ksante','gnar','aatrox','ornn','camille','gragas'] },
-  jcom: { s:'jgl_macro', c:['vi','xinzhao','jarvaniv','sejuani','maokai','viego','leesin','wukong'] },
   // GAM
   kiaya: { s:'top_bruiser', sp:2, c:['aatrox','gnar','renekton','kennen','jayce','ksante','jax','rumble','camille','ornn'] },
   draktharr: { s:'jgl_carry', c:['jarvaniv','vi','leesin','viego','xinzhao','wukong','sejuani','maokai','nocturne','poppy'] },
@@ -4572,7 +4579,7 @@ const TEAM_DEFINITIONS = {
       staff:{ draft:'kkoma', mech:'tom', meta:'roach', mental:'kim_psy' } },
     { id:'geng', name:'Gen.G', short:'GEN', color:'#C8AA6E', budget:3900000, ovr:93,
       stars:['Kiin','Canyon','Chovy','Ruler','Duro'],
-      subs:[{name:'Ripple',role:'TOP',ovrOffset:-10,age:18},{name:'Sharvel',role:'JGL',ovrOffset:-9,age:18},{name:'Lumos',role:'SUP',ovrOffset:-10,age:18}],
+      subs:[{name:'Ripple',role:'TOP',ovrOffset:-10,age:18},{name:'Sharvel',role:'JGL',ovrOffset:-9,age:18},{name:'Lumos',role:'SUP',ovrOffset:-10,age:18},{name:'Cloud',role:'SUP',ovrOffset:-8,age:19}],
       staff:{ draft:'ryu', mech:'lyn', meta:'mata_an', mental:'kim_psy' } },
     { id:'hle', name:'Hanwha Life Esports', short:'HLE', color:'#F97316', budget:3700000, ovr:92,
       stars:['Zeus','Kanavi','Zeka','Gumayusi','Delight'],
@@ -4604,7 +4611,7 @@ const TEAM_DEFINITIONS = {
       staff:{ draft:'alive_c', mech:'naehyun_c', meta:'sangho_c', mental:null } },
     { id:'bro', name:'Hanjin BRION', short:'BRO', color:'#10B981', budget:1700000, ovr:82,
       stars:['Casting','GIDEON','Roamer','Teddy','Namgung'],
-      subs:[{name:'RoKy',role:'MID',ovrOffset:-4,age:19},{name:'Bull',role:'ADC',ovrOffset:-4,age:20}],
+      subs:[{name:'Bull',role:'ADC',ovrOffset:-4,age:20}],
       staff:{ draft:'ssong', mech:'duke_c', meta:'guiger', mental:null } }
   ],
   LPL: [
@@ -4614,11 +4621,11 @@ const TEAM_DEFINITIONS = {
       staff:{ draft:'daeny', mech:'easyhoon', meta:'bigwei', mental:'lin_psy' } },
     { id:'al', name:"Anyone's Legend", short:'AL', color:'#A855F7', budget:3300000, ovr:90,
       stars:['Flandre','Tarzan','Shanks','Hope','Kael'],
-      subs:[{name:'Ale',role:'TOP',ovrOffset:-3,age:24},{name:'Shuai',role:'SUP',ovrOffset:-7,age:19}],
+      subs:[{name:'Ale',role:'TOP',ovrOffset:-3,age:24}],
       staff:{ draft:'helper', mech:'teacherma', meta:'xiaobai', mental:null } },
     { id:'tes', name:'Top Esports', short:'TES', color:'#EF4444', budget:3400000, ovr:89,
       stars:['369','naiyou','Creme','JackeyLove','fengyue'],
-      subs:[{name:'JiaQi',role:'ADC',ovrOffset:-4,age:20},{name:'Tian',role:'JGL',ovrOffset:-2,age:25}],
+      subs:[{name:'JiaQi',role:'ADC',ovrOffset:-4,age:20},{name:'Tian',role:'JGL',ovrOffset:-2,age:25},{name:'ZUIAN',role:'TOP',ovrOffset:-5,age:21},{name:'XBY',role:'JGL',ovrOffset:-6,age:21}],
       staff:{ draft:'poppy_c', mech:'ben_c', meta:'despa1r', mental:null } },
     { id:'jdg', name:'JD Gaming', short:'JDG', color:'#DC2626', budget:3400000, ovr:89,
       stars:['Xiaoxu','JunJia','HongQ','GALA','Vampire'],
@@ -4696,7 +4703,7 @@ const TEAM_DEFINITIONS = {
       staff:{ draft:'pad_c', mech:'mac_c', meta:'carter_c', mental:null } },
     { id:'sk', name:'SK Gaming', short:'SK', color:'#3B82F6', budget:1700000, ovr:81,
       stars:['Wunder','Skeanz','LIDER','Jopa','Mikyx'],
-      subs:[{name:'SlowQ',role:'MID',ovrOffset:-4,age:21},{name:'Irrelevant',role:'TOP',ovrOffset:-2,age:24}],
+      subs:[{name:'SlowQ',role:'MID',ovrOffset:-4,age:21},{name:'Irrelevant',role:'TOP',ovrOffset:-2,age:24},{name:'Zicssi',role:'JGL',ovrOffset:-4,age:24},{name:'Harpoon',role:'ADC',ovrOffset:-4,age:21},{name:'Piero',role:'SUP',ovrOffset:-4,age:24}],
       staff:{ draft:'own3r', mech:'duffman', meta:'baguette', mental:null } },
     { id:'navi', name:'Natus Vincere', short:'NAVI', color:'#EAB308', budget:1850000, ovr:81,
       stars:['Maynter','Rhilech','Poby','Hans SamD','Parus'],
@@ -4738,13 +4745,13 @@ const TEAM_DEFINITIONS = {
       staff:{ draft:'swiffer', mech:'enatron', meta:'invert', mental:null } },
     { id:'dsg', name:'Disguised', short:'DSG', color:'#94A3B8', budget:1650000, ovr:79,
       stars:['Srtty','KryRa','callme','sajed','Lyonz'],
-      subs:[{name:'Abbedagge',role:'MID',ovrOffset:-2,age:26},{name:'ScaryJerry',role:'ADC',ovrOffset:-4,age:20}],
+      subs:[{name:'Abbedagge',role:'MID',ovrOffset:-2,age:26},{name:'ScaryJerry',role:'ADC',ovrOffset:-4,age:20},{name:'Phymini',role:'MID',ovrOffset:-3,age:20},{name:'Yakkey',role:'ADC',ovrOffset:-3,age:21},{name:'Mixtsure',role:'SUP',ovrOffset:-4,age:24}],
       staff:{ draft:'ido_c', mech:'westrice', meta:'mash_c', mental:null } }
   ],
   LCP: [
     { id:'ts', name:'Team Secret Whales', short:'TSW', color:'#94A3B8', budget:950000, ovr:84,
       stars:['Hiro02','Hizto','Dire','Eddie','Bie'],
-      subs:[{name:'Pun',role:'TOP',ovrOffset:-3,age:20},{name:'Jcom',role:'JGL',ovrOffset:-5,age:19}],
+      subs:[{name:'Pun',role:'TOP',ovrOffset:-3,age:20}],
       staff:{ draft:'warhorse', mech:'ciel_c', meta:'nper_c', mental:'minh_psy' } },
     { id:'gam', name:'GAM Esports', short:'GAM', color:'#EAB308', budget:980000, ovr:83,
       stars:['Kiaya','Draktharr','Aress','Artemis','Taki'],
@@ -6930,6 +6937,44 @@ function ensureSaveIntegrity() {
   (G.freeAgents || []).forEach((p, idx) => initPlayerFields(p, true, idx));
   (G.legendsPool || []).forEach((p, idx) => initPlayerFields(p, true, idx));
   (G.academyProspects || []).forEach((p, idx) => initPlayerFields(p, true, idx));
+  if (!G._rosterPatch2026v2) {
+    const removedSet = new Set(['shuai', 'jcom', 'roky']);
+    (G.teams || []).forEach(t => {
+      if (!Array.isArray(t.roster)) return;
+      t.roster = t.roster.filter(p => {
+        const k = String(p.name || '').toLowerCase();
+        if (!removedSet.has(k)) return true;
+        return t.roster.filter(x => x.role === p.role).length <= 1;
+      });
+    });
+    if (Array.isArray(G.freeAgents)) G.freeAgents = G.freeAgents.filter(p => !removedSet.has(String(p.name || '').toLowerCase()));
+    if (Array.isArray(G.academyProspects)) G.academyProspects = G.academyProspects.filter(p => !removedSet.has(String(p.name || '').toLowerCase()));
+    const existingNames = new Set();
+    (G.teams || []).forEach(t => (t.roster || []).forEach(p => existingNames.add(String(p.name || '').toLowerCase())));
+    (G.freeAgents || []).forEach(p => existingNames.add(String(p.name || '').toLowerCase()));
+    const addedSubs = [
+      { teamId:'geng', name:'Cloud', role:'SUP', ovrOffset:-8, age:19 },
+      { teamId:'tes', name:'ZUIAN', role:'TOP', ovrOffset:-5, age:21 },
+      { teamId:'tes', name:'XBY', role:'JGL', ovrOffset:-6, age:21 },
+      { teamId:'sk', name:'Zicssi', role:'JGL', ovrOffset:-4, age:24 },
+      { teamId:'sk', name:'Harpoon', role:'ADC', ovrOffset:-4, age:21 },
+      { teamId:'sk', name:'Piero', role:'SUP', ovrOffset:-4, age:24 },
+      { teamId:'dsg', name:'Phymini', role:'MID', ovrOffset:-3, age:20 },
+      { teamId:'dsg', name:'Yakkey', role:'ADC', ovrOffset:-3, age:21 },
+      { teamId:'dsg', name:'Mixtsure', role:'SUP', ovrOffset:-4, age:24 }
+    ];
+    addedSubs.forEach(a => {
+      if (existingNames.has(a.name.toLowerCase())) return;
+      const team = (G.teams || []).find(t => t.id === a.teamId);
+      if (!team || !Array.isArray(team.roster)) return;
+      const baseOvr = team.baseOvr || team.ovr || 82;
+      const np = makePlayer(a.name, a.role, team.region, clamp(baseOvr + a.ovrOffset, 65, 95), { age: a.age });
+      initPlayerFields(np, false, team.roster.length);
+      team.roster.push(np);
+      existingNames.add(a.name.toLowerCase());
+    });
+    G._rosterPatch2026v2 = true;
+  }
   if (!Array.isArray(G.transferHistory)) G.transferHistory = [];
   if (!Array.isArray(G.coachTransferHistory)) G.coachTransferHistory = [];
   ensureFinanceObj();
@@ -10268,7 +10313,7 @@ function awardEndOfSeasonRegionalAllPro() {
 // LOGICAL AI TRANSFER MARKET ENGINE (STOVE LEAGUE & MID-SEASON WINDOWS)
 // ============================================================================
 const REGIONAL_ROOKIE_POOL = {
-  LCK: ['Siwoo', 'Zinie', 'Hype', 'Calix', 'Daystar', 'Vincenzo', 'Sharvel', 'HamBak', 'Guwon', 'Rooster', 'Cloud', 'Poby', 'Loki', 'Baut', 'Casting', 'Duro', 'Way', 'Kabbie', 'Reaper', 'Dal'],
+  LCK: ['Siwoo', 'Zinie', 'Hype', 'Calix', 'Daystar', 'Vincenzo', 'Sharvel', 'HamBak', 'Guwon', 'Rooster', 'Poby', 'Loki', 'Baut', 'Casting', 'Duro', 'Way', 'Kabbie', 'Reaper', 'Dal'],
   LPL: ['Parukia', 'Starry', 'Moyan', 'Feather', 'JiaQi', 'Jwei', 'Milky', 'Heng', 'Naiyou', 'Leave', 'Xiaoxu', 'ShanksX', 'CremeX', 'Tangyuan', 'Solokill', 'AkiX', 'Niket', 'Vampire', 'BurdolX', 'Assum'],
   LEC: ['NaakNako', 'SkewMond', 'Parus', 'Thayger', 'Jopa', 'Lyncas', 'Czajek', 'Stend', 'Kamiloo', 'Daglas', 'RKR', 'Czekolad', 'Exakick', 'Zoelys', 'Fresskowy', 'Isma', 'Carlsen', 'Keduii'],
   LCS: ['Gryffinn', 'Zamudo', 'Yukino', 'DarkWings', 'Tomo', 'Zyko', 'Sheiden', 'Srtty', 'Toasty', 'Meech', 'eXyu', 'ScaryJerry', 'Chime', 'ZeyzalX', 'Kenvi', 'Bradley'],
