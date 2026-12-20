@@ -42,6 +42,11 @@
     line-height: 1.45;
     min-height: 100vh;
   }
+  button {
+    font-family: inherit;
+    color: var(--text-main);
+    -webkit-tap-highlight-color: transparent;
+  }
   ::-webkit-scrollbar { width: 6px; height: 6px; }
   ::-webkit-scrollbar-track { background: var(--bg-deep); }
   ::-webkit-scrollbar-thumb { background: var(--gold-dark); border-radius: 4px; }
@@ -98,6 +103,7 @@
     border: 1px solid rgba(200, 170, 110, 0.22);
     border-radius: 8px;
     padding: 10px;
+    color: var(--text-main);
   }
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -570,6 +576,13 @@
     background: linear-gradient(90deg, rgba(200,170,110,0.25) 0%, rgba(10,200,185,0.2) 100%);
     border-color: #C8AA6E; color: #FDE68A;
   }
+  .draft-champ-btn {
+    color: #F8FAFC;
+    font-family: inherit;
+    text-align: center;
+    transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease;
+  }
+  .draft-champ-btn b { color: #F8FAFC; letter-spacing: 0.01em; }
   .draft-pool-ban-mode {
     border-color: #F97316 !important;
     box-shadow: inset 0 0 28px rgba(239,68,68,0.12), 0 0 18px rgba(249,115,22,0.22);
@@ -611,6 +624,7 @@
   .first-sel-card {
     background: rgba(8,16,32,0.9); border: 2px solid rgba(148,163,184,0.25); border-radius: 10px;
     padding: 16px; cursor: pointer; transition: 0.18s; text-align: left; width: 100%;
+    color: var(--text-main); font-family: inherit;
   }
   .first-sel-card:hover { transform: translateY(-2px); border-color: #0AC8B9; box-shadow: 0 6px 22px rgba(10,200,185,0.28); }
   .first-sel-card.is-blue:hover { border-color: #38BDF8; box-shadow: 0 6px 22px rgba(56,189,248,0.34); }
@@ -837,6 +851,97 @@
     background: rgba(250, 204, 21, 0.10); border: 1px dashed rgba(250, 204, 21, 0.55);
   }
 
+  /* Counter Codex & Bot Synergy Guide */
+  .codex-layout {
+    display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 14px; align-items: start;
+  }
+  .codex-champ-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+    max-height: 540px; overflow-y: auto; padding-right: 2px;
+  }
+  .codex-champ-btn {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 7px 5px; border-radius: 8px; cursor: pointer;
+    background: rgba(8, 16, 30, 0.86); border: 1px solid rgba(148, 163, 184, 0.22);
+    color: #F8FAFC; font-family: inherit; text-align: center;
+    transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
+  }
+  .codex-champ-btn:hover {
+    border-color: rgba(10, 200, 185, 0.7); background: rgba(16, 34, 60, 0.94); transform: translateY(-1px);
+  }
+  .codex-champ-btn.active {
+    border-color: var(--cyan); background: rgba(10, 200, 185, 0.18);
+    box-shadow: 0 0 12px rgba(10, 200, 185, 0.32);
+  }
+  .codex-champ-name {
+    font-size: 11px; font-weight: 700; color: #F8FAFC;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+  }
+  .codex-champ-meta {
+    font-size: 9.5px; color: #94A3B8; font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+  }
+  .codex-lane-bar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+    padding: 8px 10px; border-radius: 8px;
+    background: rgba(6, 13, 25, 0.84); border: 1px solid rgba(200, 170, 110, 0.24);
+  }
+  .codex-lane-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 6px 11px; border-radius: 6px; font-size: 11.5px; font-weight: 700;
+    cursor: pointer; background: rgba(12, 24, 44, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.24); color: #CBD5E1;
+    transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+    white-space: nowrap;
+  }
+  .codex-lane-btn.is-viable { border-color: rgba(200, 170, 110, 0.45); color: #F0E6D2; }
+  .codex-lane-btn:hover { border-color: var(--cyan); color: #FFFFFF; }
+  .codex-lane-btn.active {
+    background: linear-gradient(180deg, rgba(10, 200, 185, 0.28), rgba(0, 90, 130, 0.52));
+    border-color: var(--cyan); color: #FFFFFF; box-shadow: 0 0 10px rgba(10, 200, 185, 0.28);
+  }
+  .codex-matchup-cols {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start;
+  }
+  .codex-col-win {
+    background: linear-gradient(180deg, rgba(12, 42, 34, 0.52), rgba(8, 18, 30, 0.92));
+    border: 1px solid rgba(34, 197, 94, 0.42); border-radius: 10px; padding: 12px;
+  }
+  .codex-col-lose {
+    background: linear-gradient(180deg, rgba(54, 16, 28, 0.52), rgba(8, 18, 30, 0.92));
+    border: 1px solid rgba(232, 64, 87, 0.45); border-radius: 10px; padding: 12px;
+  }
+  .codex-mu-list {
+    display: flex; flex-direction: column; gap: 6px; max-height: 410px; overflow-y: auto; padding-right: 2px;
+  }
+  .codex-mu-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    width: 100%; padding: 7px 9px; border-radius: 7px; cursor: pointer; text-align: left;
+    background: rgba(7, 15, 29, 0.85); border: 1px solid rgba(148, 163, 184, 0.16);
+    color: #F8FAFC; font-family: inherit;
+    transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
+  }
+  .codex-mu-row:hover {
+    border-color: var(--gold); background: rgba(18, 34, 58, 0.95); transform: translateX(2px);
+  }
+  .codex-synergy-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(min(285px, 100%), 1fr)); gap: 10px;
+  }
+  .codex-syn-card {
+    background: linear-gradient(150deg, rgba(14, 30, 56, 0.92), rgba(8, 16, 30, 0.96));
+    border: 1px solid rgba(200, 170, 110, 0.3); border-radius: 9px; padding: 10px 12px;
+    display: flex; flex-direction: column; gap: 8px; transition: border-color 0.15s ease;
+  }
+  .codex-syn-card:hover { border-color: var(--cyan); }
+  .codex-syn-champ-btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 7px; border-radius: 6px;
+    background: rgba(6, 13, 25, 0.86); border: 1px solid rgba(148, 163, 184, 0.22);
+    color: #F8FAFC; font-size: 11.5px; font-weight: 700; cursor: pointer;
+    transition: border-color 0.14s ease, background 0.14s ease;
+  }
+  .codex-syn-champ-btn:hover { border-color: var(--cyan); background: rgba(10, 200, 185, 0.16); }
+  .modal-box.is-codex-wide { max-width: 1140px; }
+
   @media (max-width: 1120px) {
     .bc-hud { min-width: 0; width: 100%; }
     .live-match-grid { grid-template-columns: minmax(0, 1fr); }
@@ -845,6 +950,8 @@
 
   @media (max-width: 960px) {
     .split-grid-wide, .split-grid-intl, .split-grid-worlds { grid-template-columns: minmax(0, 1fr); }
+    .codex-layout { grid-template-columns: minmax(0, 1fr); }
+    .codex-champ-grid { max-height: 250px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
 
   @media (max-width: 900px) {
@@ -943,6 +1050,8 @@
     .grid-2, .grid-3 { grid-template-columns: minmax(0, 1fr); }
     .grid-4, .grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     #draftChampGrid.grid-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .codex-matchup-cols { grid-template-columns: minmax(0, 1fr); }
+    .codex-champ-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .cc-step-btn { flex: 1 1 100%; font-size: 11.5px; padding: 8px 10px; }
     .lane-order-role { min-width: 100%; margin-bottom: 2px; }
     .lane-order-btn { font-size: 10px; padding: 3px 6px; }
@@ -1050,6 +1159,7 @@
       <button class="nav-item" data-tab="finance" onclick="switchTab('finance')">💰 Tài Chính & Fan</button>
       <button class="nav-item" data-tab="league" onclick="switchTab('league')">🏆 Giải Đấu & Danh Vọng</button>
       <button class="nav-item" data-tab="meta" onclick="switchTab('meta')">📈 Trung Tâm Thống Kê Meta</button>
+      <button class="nav-item" data-tab="codex" onclick="switchTab('codex')">📖 Cẩm Nang Khắc Chế</button>
       <button class="nav-item" data-tab="assets" onclick="switchTab('assets')">🖼️ Kho Hình Ảnh (Assets)</button>
     </aside>
     <main id="mainView" class="main-view"></main>
@@ -5101,8 +5211,18 @@ function toast(msg, color = '#0AC8B9') {
   setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 3200);
 }
 
-function closeModal() { $('genericModal').classList.add('hidden'); }
-function openModal(html) { $('genericModalBody').innerHTML = html; $('genericModal').classList.remove('hidden'); }
+function closeModal() {
+  $('genericModal').classList.add('hidden');
+  const box = $('genericModalBody');
+  if (box) box.classList.remove('is-codex-wide');
+  if (typeof CODEX !== 'undefined') CODEX.inModal = false;
+}
+function openModal(html, wide = false) {
+  const box = $('genericModalBody');
+  box.classList.toggle('is-codex-wide', !!wide);
+  box.innerHTML = html;
+  $('genericModal').classList.remove('hidden');
+}
 
 function getFearlessPoolTargetSize(ovr, isLegend = false, role = '') {
   const effOvr = isLegend ? Math.max(ovr || 90, 90) : (ovr || 75);
@@ -8379,6 +8499,7 @@ function switchTab(tab) {
   else if (tab === 'finance') renderFinance(v);
   else if (tab === 'league') renderLeague(v);
   else if (tab === 'meta') renderMetaHub(v);
+  else if (tab === 'codex') renderCounterCodex(v);
   else if (tab === 'assets') renderAssetStudio(v);
 }
 
@@ -20540,7 +20661,7 @@ function renderMetaChampRows() {
   if (countEl) countEl.textContent = `Hiển thị ${rows.length} / ${BASE_CHAMPIONS.length} tướng`;
 
   tbody.innerHTML = rows.length ? rows.map(r => `<tr>
-    <td><div class="flex items-center gap-2">${renderAsset('champions', r.c.id, r.c.name, r.c.color, 'asset-sm')}<b>${r.c.name}</b>${isBotMageChamp(r.c) ? ' <span class="badge tier-A" style="font-size:9px;padding:1px 4px;">🔮 AP Bot</span>' : ''}</div></td>
+    <td><div class="flex items-center gap-2" style="cursor:pointer;" onclick="openCounterCodexPage('${r.c.id}','${metaRoleFilter !== 'ALL' ? metaRoleFilter : r.c.role}')" title="Bấm xem Cẩm Nang Khắc Chế của ${escHtml(r.c.name)}">${renderAsset('champions', r.c.id, r.c.name, r.c.color, 'asset-sm')}<b class="scout-link">${r.c.name}</b>${isBotMageChamp(r.c) ? ' <span class="badge tier-A" style="font-size:9px;padding:1px 4px;">🔮 AP Bot</span>' : ''}</div></td>
     <td><div class="flex flex-wrap gap-1">${formatChampRoleTiersHtml(r.c, G.patch)}</div></td>
     <td><span class="badge tier-${r.tier === 'S+' ? 'Sp' : r.tier}">${r.tier}</span> ${r.chg}</td>
     <td class="font-num text-cyan">${r.pres}%</td>
@@ -20548,6 +20669,585 @@ function renderMetaChampRows() {
     <td class="font-num ${r.wr >= 52 ? 'text-green' : r.wr <= 46 ? 'text-red' : ''}">${r.wr}%</td>
     <td>${r.tag}</td>
   </tr>`).join('') : `<tr><td colspan="7" class="text-center text-muted">Không tìm thấy tướng phù hợp.</td></tr>`;
+}
+
+/* ============================================================================
+   PHẦN 10B: CẨM NANG KHẮC CHẾ TƯỚNG & CẶP BOT ĂN Ý (COUNTER & SYNERGY CODEX)
+============================================================================ */
+const CODEX = {
+  subTab: 'matchups', // 'matchups' | 'bot_duos' | 'team_combos'
+  roleFilter: 'ALL',
+  search: '',
+  selectedChampId: 'aatrox',
+  selectedLane: null,
+  botSearch: '',
+  botStyle: 'ALL',
+  inModal: false
+};
+
+const CODEX_BOT_STYLE_LABELS = {
+  allin: { label: '⚔️ Đè Đường / All-in', color: '#F97316' },
+  protect: { label: '🛡️ Bảo Kê Hypercarry', color: '#22C55E' },
+  poke: { label: '🏹 Cấu Rỉa / Ép Trụ', color: '#38BDF8' },
+  apc: { label: '🔮 Pháp Sư Bot (APC)', color: '#C084FC' }
+};
+
+function classifyCodexSynergyPair(entry) {
+  const a = BASE_CHAMPIONS.find(c => c.id === entry.pair[0]);
+  const b = BASE_CHAMPIONS.find(c => c.id === entry.pair[1]);
+  if (!a || !b) return null;
+  const aBotCarry = a.role === 'ADC' || isBotMageChamp(a);
+  const bBotCarry = b.role === 'ADC' || isBotMageChamp(b);
+  const aSup = a.role === 'SUP' || champCanPlayRole(a, 'SUP');
+  const bSup = b.role === 'SUP' || champCanPlayRole(b, 'SUP');
+  let adc = null, sup = null;
+  if (a.role === 'ADC' && bSup) { adc = a; sup = b; }
+  else if (b.role === 'ADC' && aSup) { adc = b; sup = a; }
+  else if (aBotCarry && b.role === 'SUP') { adc = a; sup = b; }
+  else if (bBotCarry && a.role === 'SUP') { adc = b; sup = a; }
+  else if (
+    (a.id === 'ziggs' && b.id === 'veigar') ||
+    (a.id === 'seraphine' && b.id === 'senna') ||
+    (a.id === 'varus' && b.id === 'ashe') ||
+    (a.id === 'taliyah' && b.id === 'pantheon') ||
+    (a.id === 'senna' && b.id === 'tahmkench') ||
+    (a.id === 'yasuo' && b.id === 'nautilus')
+  ) {
+    adc = a; sup = b;
+  }
+  const isBot = !!(adc && sup);
+  let style = 'allin';
+  if (isBot) {
+    if (isBotMageChamp(adc) && adc.role !== 'ADC') style = 'apc';
+    else if (
+      sup.style === 'sup_enchanter' || adc.style === 'adc_hyper' ||
+      ['tahmkench', 'braum', 'taric', 'zilean', 'janna', 'lulu', 'milio', 'yuumi', 'soraka', 'renata'].includes(sup.id)
+    ) style = 'protect';
+    else if (
+      sup.style === 'sup_poke' || adc.comp === 'poke' ||
+      ['karma', 'lux', 'morgana', 'zyra', 'brand', 'velkoz', 'senna', 'ashe', 'xerath'].includes(sup.id)
+    ) style = 'poke';
+    else style = 'allin';
+  }
+  return { ...entry, a, b, adc: adc || a, sup: sup || b, isBot, style };
+}
+
+function getCodexChampMatchups(champ, lane) {
+  if (!champ) return { wins: [], loses: [] };
+  const byId = new Map(BASE_CHAMPIONS.map(c => [c.id, c]));
+  const myCounters = new Set(CHAMP_COUNTERS[champ.id] || []);
+  const tierVal = (c) => TIER_RANK_VAL[getChampRoleTier(c, lane && lane !== 'ALL' ? lane : 'ALL', G?.patch)] ?? 0;
+
+  const winsMap = new Map();
+  myCounters.forEach(id => {
+    const opp = byId.get(id);
+    if (!opp || opp.id === champ.id) return;
+    if (lane && lane !== 'ALL' && !champCanPlayRole(opp, lane)) return;
+    const isMutual = (CHAMP_COUNTERS[opp.id] || []).includes(champ.id);
+    winsMap.set(opp.id, { champ: opp, isMutual, tier: getChampRoleTier(opp, lane && lane !== 'ALL' ? lane : 'ALL', G?.patch) });
+  });
+
+  const losesMap = new Map();
+  BASE_CHAMPIONS.forEach(opp => {
+    if (opp.id === champ.id) return;
+    if (!(CHAMP_COUNTERS[opp.id] || []).includes(champ.id)) return;
+    if (lane && lane !== 'ALL' && !champCanPlayRole(opp, lane)) return;
+    const isMutual = myCounters.has(opp.id);
+    losesMap.set(opp.id, { champ: opp, isMutual, tier: getChampRoleTier(opp, lane && lane !== 'ALL' ? lane : 'ALL', G?.patch) });
+  });
+
+  const sortList = (arr) => arr.sort((x, y) => {
+    const mutDiff = (x.isMutual ? 1 : 0) - (y.isMutual ? 1 : 0);
+    if (mutDiff !== 0) return mutDiff;
+    const tDiff = tierVal(y.champ) - tierVal(x.champ);
+    if (tDiff !== 0) return tDiff;
+    const roleMatchDiff = (lane && lane !== 'ALL' && x.champ.role === lane ? 0 : 1) - (lane && lane !== 'ALL' && y.champ.role === lane ? 0 : 1);
+    if (roleMatchDiff !== 0) return roleMatchDiff;
+    return x.champ.name.localeCompare(y.champ.name, 'en', { sensitivity: 'base' });
+  });
+
+  return {
+    wins: sortList([...winsMap.values()]),
+    loses: sortList([...losesMap.values()])
+  };
+}
+
+function getCodexChampSynergies(champ) {
+  if (!champ) return { bot: [], team: [] };
+  const all = CHAMP_SYNERGY_PAIRS
+    .filter(s => s.pair.includes(champ.id))
+    .map(classifyCodexSynergyPair)
+    .filter(Boolean)
+    .map(item => {
+      const partner = item.a.id === champ.id ? item.b : item.a;
+      return { ...item, partner };
+    })
+    .sort((x, y) => y.bonus - x.bonus);
+  return {
+    bot: all.filter(x => x.isBot),
+    team: all.filter(x => !x.isBot)
+  };
+}
+
+function getCodexDraftQuickState() {
+  if (!CODEX.inModal || !M || !M.draft) return null;
+  const d = M.draft;
+  if (d.step >= d.seq.length) return null;
+  const cur = d.seq[d.step];
+  if (!cur || cur.s !== 'blue') return { isMyTurn: false, type: cur?.t || 'pick' };
+  return { isMyTurn: true, type: cur.t };
+}
+
+function codexDraftPickOrBan(cid, targetLane) {
+  if (!M || !M.draft) return;
+  const d = M.draft;
+  const cur = d.seq[d.step];
+  if (!cur || cur.s !== 'blue' || isChampBlocked(cid)) return;
+  if (cur.t === 'pick' && targetLane && ROLES.includes(targetLane)) {
+    const rIdx = ROLES.indexOf(targetLane);
+    if (!d.bluePicks[rIdx]) d.targetRoleIdx = rIdx;
+  }
+  closeModal();
+  pickOrBanChamp(cid);
+}
+
+function openCounterCodexPage(champId = null, lane = null, subTab = 'matchups') {
+  CODEX.inModal = false;
+  CODEX.subTab = subTab || 'matchups';
+  if (champId) {
+    const ch = BASE_CHAMPIONS.find(c => c.id === champId);
+    if (ch) {
+      CODEX.selectedChampId = ch.id;
+      CODEX.selectedLane = (lane && (lane === 'ALL' || ROLES.includes(lane))) ? lane : ch.role;
+    }
+  }
+  switchTab('codex');
+}
+
+function openCounterCodexModal(champId = null, lane = null, subTab = 'matchups') {
+  CODEX.inModal = true;
+  CODEX.subTab = subTab || 'matchups';
+  if (champId) {
+    const ch = BASE_CHAMPIONS.find(c => c.id === champId);
+    if (ch) {
+      CODEX.selectedChampId = ch.id;
+      CODEX.selectedLane = (lane && (lane === 'ALL' || ROLES.includes(lane))) ? lane : ch.role;
+      CODEX.roleFilter = (lane && ROLES.includes(lane)) ? lane : 'ALL';
+    }
+  } else if (lane && ROLES.includes(lane)) {
+    CODEX.roleFilter = lane;
+    const curCh = BASE_CHAMPIONS.find(c => c.id === CODEX.selectedChampId);
+    if (!curCh || !champCanPlayRole(curCh, lane)) {
+      const firstInLane = BASE_CHAMPIONS.find(c => champCanPlayRole(c, lane));
+      if (firstInLane) {
+        CODEX.selectedChampId = firstInLane.id;
+        CODEX.selectedLane = lane;
+      }
+    } else {
+      CODEX.selectedLane = lane;
+    }
+  }
+  openModal('<div id="codexModalMount"></div>', true);
+  renderCounterCodex($('codexModalMount'), { isModal: true });
+}
+
+function openCounterCodexFromDraft() {
+  const d = M?.draft;
+  if (!d) return openCounterCodexModal();
+  // Smart pre-selection: if opponent already locked the lane we are targeting/filtering, show that opponent so player immediately sees who counters them!
+  const focusIdx = (d.targetRoleIdx >= 0) ? d.targetRoleIdx : (d.roleFilter && d.roleFilter !== 'ALL' ? ROLES.indexOf(d.roleFilter) : -1);
+  if (focusIdx >= 0 && d.redPicks[focusIdx]) {
+    return openCounterCodexModal(d.redPicks[focusIdx].id, ROLES[focusIdx], 'matchups');
+  }
+  if (focusIdx >= 0 && d.bluePicks[focusIdx]) {
+    return openCounterCodexModal(d.bluePicks[focusIdx].id, ROLES[focusIdx], 'matchups');
+  }
+  const anyOppIdx = d.redPicks.findIndex(Boolean);
+  if (anyOppIdx >= 0 && (d.roleFilter === 'ALL' || !d.roleFilter)) {
+    return openCounterCodexModal(d.redPicks[anyOppIdx].id, ROLES[anyOppIdx], 'matchups');
+  }
+  return openCounterCodexModal(null, d.roleFilter !== 'ALL' ? d.roleFilter : null, 'matchups');
+}
+
+function rerenderCodexHost() {
+  if (CODEX.inModal) {
+    const mEl = $('codexModalMount');
+    if (mEl) renderCounterCodex(mEl, { isModal: true });
+  } else {
+    const main = $('mainView');
+    if (main && currentTab === 'codex') renderCounterCodex(main, { isModal: false });
+  }
+}
+
+function selectCodexChamp(cid, preferredLane = null) {
+  const ch = BASE_CHAMPIONS.find(c => c.id === cid);
+  if (!ch) return;
+  CODEX.selectedChampId = ch.id;
+  if (preferredLane && (preferredLane === 'ALL' || ROLES.includes(preferredLane))) {
+    CODEX.selectedLane = preferredLane;
+  } else if (CODEX.roleFilter !== 'ALL' && champCanPlayRole(ch, CODEX.roleFilter)) {
+    CODEX.selectedLane = CODEX.roleFilter;
+  } else {
+    CODEX.selectedLane = ch.role;
+  }
+  if (CODEX.subTab !== 'matchups') {
+    CODEX.subTab = 'matchups';
+    rerenderCodexHost();
+    return;
+  }
+  document.querySelectorAll('.codex-champ-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.cid === ch.id);
+  });
+  renderCodexDetail();
+}
+
+function selectCodexLane(lane) {
+  CODEX.selectedLane = lane;
+  renderCodexDetail();
+}
+
+function renderCodexChampList() {
+  const grid = $('codexChampGrid');
+  if (!grid) return;
+  const q = (CODEX.search || '').trim().toLowerCase();
+  const list = BASE_CHAMPIONS.filter(c => {
+    if (CODEX.roleFilter !== 'ALL' && !champCanPlayRole(c, CODEX.roleFilter)) return false;
+    if (q && !c.name.toLowerCase().includes(q) && !c.id.toLowerCase().includes(q)) return false;
+    return true;
+  }).sort((a, b) => {
+    const ta = TIER_RANK_VAL[getChampRoleTier(a, CODEX.roleFilter, G?.patch)] ?? 0;
+    const tb = TIER_RANK_VAL[getChampRoleTier(b, CODEX.roleFilter, G?.patch)] ?? 0;
+    return (tb - ta) || a.name.localeCompare(b.name, 'en', { sensitivity: 'base' });
+  });
+  const countEl = $('codexChampCount');
+  if (countEl) countEl.textContent = `${list.length}/${BASE_CHAMPIONS.length} tướng`;
+
+  grid.innerHTML = list.length ? list.map(c => {
+    const tier = getChampRoleTier(c, CODEX.roleFilter, G?.patch);
+    const active = c.id === CODEX.selectedChampId;
+    const roleTxt = CODEX.roleFilter !== 'ALL' ? CODEX.roleFilter : formatChampRolesLabel(c, 2);
+    return `<button class="codex-champ-btn ${active ? 'active' : ''}" data-cid="${c.id}" onclick="selectCodexChamp('${c.id}')">
+      ${renderAsset('champions', c.id, c.name, c.color, 'asset-md')}
+      <span class="codex-champ-name">${escHtml(c.name)}</span>
+      <span class="codex-champ-meta">${roleTxt} · ${tier}</span>
+    </button>`;
+  }).join('') : `<div class="text-muted text-center" style="grid-column:1/-1;padding:24px;">Không tìm thấy tướng phù hợp.</div>`;
+}
+
+function renderCodexMatchupRow(item, kind, activeLane, draftQuick) {
+  const o = item.champ;
+  const traits = getChampTraits(o).slice(0, 2).join(' · ');
+  const blocked = draftQuick && isChampBlocked(o.id);
+  const canQuickAct = draftQuick && draftQuick.isMyTurn && !blocked;
+  const quickBtn = canQuickAct
+    ? (draftQuick.type === 'ban'
+      ? `<button class="btn btn-sm btn-red" style="padding:2px 7px;font-size:10px;white-space:nowrap;" onclick="event.stopPropagation();codexDraftPickOrBan('${o.id}','${activeLane}')" title="Cấm ngay ${escHtml(o.name)}">🚫 Cấm</button>`
+      : `<button class="btn btn-sm btn-cyan" style="padding:2px 7px;font-size:10px;white-space:nowrap;" onclick="event.stopPropagation();codexDraftPickOrBan('${o.id}','${activeLane}')" title="Chọn ngay ${escHtml(o.name)}">⚔️ Chọn</button>`)
+    : (blocked ? `<span class="text-muted" style="font-size:10px;white-space:nowrap;">Đã khóa</span>` : '');
+  const statusTxt = item.isMutual
+    ? `<span style="font-size:10px;font-weight:700;color:#FACC15;white-space:nowrap;">⚖️ Kèo kỹ năng</span>`
+    : (kind === 'win'
+      ? `<span style="font-size:10px;font-weight:800;color:#4ADE80;white-space:nowrap;">+8.5 Kèo trên</span>`
+      : `<span style="font-size:10px;font-weight:800;color:#FB7185;white-space:nowrap;">-8.5 Bị khắc</span>`);
+
+  return `<div class="codex-mu-row" style="${blocked ? 'opacity:0.48;' : ''}" onclick="selectCodexChamp('${o.id}','${activeLane !== 'ALL' && champCanPlayRole(o, activeLane) ? activeLane : o.role}')" title="Bấm xem chi tiết khắc chế của ${escHtml(o.name)}">
+    <div class="flex items-center gap-2" style="min-width:0;flex:1;">
+      ${renderAsset('champions', o.id, o.name, o.color, 'asset-sm')}
+      <div style="min-width:0;">
+        <div class="flex items-center gap-1 flex-wrap">
+          <b style="color:#F8FAFC;font-size:12px;">${escHtml(o.name)}</b>
+          <span class="badge tier-${item.tier === 'S+' ? 'Sp' : item.tier}" style="font-size:9px;padding:1px 4px;">${item.tier}</span>
+          ${o.role !== activeLane && activeLane !== 'ALL' ? `<span class="text-muted" style="font-size:9.5px;">Flex</span>` : ''}
+        </div>
+        <div class="text-muted" style="font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(traits || formatChampRolesLabel(o, 3))}</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-2" style="flex-shrink:0;">
+      ${statusTxt}
+      ${quickBtn}
+    </div>
+  </div>`;
+}
+
+function renderCodexDetail() {
+  const mount = $('codexDetailMount');
+  if (!mount) return;
+  const ch = BASE_CHAMPIONS.find(c => c.id === CODEX.selectedChampId) || BASE_CHAMPIONS[0];
+  if (!ch) return;
+  CODEX.selectedChampId = ch.id;
+  const viableRoles = getChampRoles(ch);
+  const activeLane = (CODEX.selectedLane && (CODEX.selectedLane === 'ALL' || ROLES.includes(CODEX.selectedLane)))
+    ? CODEX.selectedLane
+    : ch.role;
+  CODEX.selectedLane = activeLane;
+
+  const isViableLane = activeLane === 'ALL' || viableRoles.includes(activeLane);
+  const laneTier = getChampRoleTier(ch, activeLane, G?.patch);
+  const traits = getChampTraits(ch);
+  const skills = CHAMP_SKILLS[ch.id] || [];
+  const { wins, loses } = getCodexChampMatchups(ch, activeLane);
+  const syns = getCodexChampSynergies(ch);
+  const draftQuick = getCodexDraftQuickState();
+  const blockedSelf = draftQuick && isChampBlocked(ch.id);
+  const selfActionBtn = (draftQuick && draftQuick.isMyTurn && !blockedSelf)
+    ? (draftQuick.type === 'ban'
+      ? `<button class="btn btn-sm btn-red" onclick="codexDraftPickOrBan('${ch.id}','${activeLane}')">🚫 Cấm ${escHtml(ch.name)} Ngay</button>`
+      : `<button class="btn btn-sm btn-cyan" onclick="codexDraftPickOrBan('${ch.id}','${activeLane}')">⚔️ Chọn ${escHtml(ch.name)} Ngay</button>`)
+    : '';
+
+  const topBanAdvice = loses.filter(x => !x.isMutual).slice(0, 3).map(x => x.champ.name);
+  const laneLabelText = activeLane === 'ALL' ? 'Mọi đường' : `Đường ${activeLane}`;
+
+  mount.innerHTML = `
+    <div class="panel flex-col gap-3">
+      <!-- Champion Header -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3" style="min-width:0;">
+          ${renderAsset('champions', ch.id, ch.name, ch.color, 'asset-lg')}
+          <div style="min-width:0;">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="font-title" style="font-size:20px;color:#F8FAFC;line-height:1.15;">${escHtml(ch.name)}</h3>
+              <span class="badge tier-${laneTier === 'S+' ? 'Sp' : laneTier}">${activeLane === 'ALL' ? 'Meta' : activeLane} · Tier ${laneTier}</span>
+              ${isBotMageChamp(ch) ? '<span class="badge tier-A">🔮 Pháp Sư Bot (APC)</span>' : ''}
+            </div>
+            <div class="text-muted mt-1" style="font-size:11.5px;">
+              Đường sở trường: <b style="color:#F0E6D2;">${viableRoles.join(' / ')}</b>
+              ${traits.length ? ` · ${traits.join(' · ')}` : ''}
+            </div>
+            ${skills.length ? `<div class="mt-1" style="font-size:11px;color:#7DD3FC;">${skills.map(s => `${s.icon} <b>${escHtml(s.name)}</b>: ${escHtml(s.desc)}`).join(' · ')}</div>` : ''}
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          ${selfActionBtn}
+        </div>
+      </div>
+
+      <!-- Lane Selector (Chọn Đường) -->
+      <div class="codex-lane-bar">
+        <span style="font-size:11px;font-weight:800;color:var(--gold);margin-right:4px;">🧭 Chọn đường đối đầu:</span>
+        ${ROLES.map(r => {
+          const viable = viableRoles.includes(r);
+          const t = getChampRoleTier(ch, r, G?.patch);
+          const isAct = activeLane === r;
+          return `<button class="codex-lane-btn ${viable ? 'is-viable' : ''} ${isAct ? 'active' : ''}" onclick="selectCodexLane('${r}')" title="${viable ? `${ch.name} đi tốt ở ${r} (Tier ${t})` : `${ch.name} hiếm khi đi ${r} — vẫn có thể xem kèo`}">
+            <span>${r}</span>
+            ${viable ? `<span style="font-size:9.5px;opacity:0.9;color:${isAct ? '#FEF08A' : 'var(--cyan)'};">${t}</span>` : `<span style="font-size:9px;opacity:0.5;">Phụ</span>`}
+          </button>`;
+        }).join('')}
+        <button class="codex-lane-btn ${activeLane === 'ALL' ? 'active' : ''}" onclick="selectCodexLane('ALL')">🌐 Tất cả đường</button>
+      </div>
+
+      ${!isViableLane ? `<div class="text-muted" style="font-size:11px;padding:6px 10px;border-radius:6px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.35);color:#FDE68A;">⚠️ ${escHtml(ch.name)} không phải tướng chính của đường ${activeLane} (đường mạnh nhất: ${viableRoles.join('/')}). Danh sách dưới đây hiển thị tương khắc với các tướng đi đường ${activeLane}.</div>` : ''}
+
+      ${topBanAdvice.length ? `<div style="font-size:11.5px;padding:7px 10px;border-radius:7px;background:rgba(15,28,50,0.85);border:1px solid rgba(200,170,110,0.26);color:#E2E8F0;">
+        💡 <b class="text-gold">Gợi ý Cấm/Chọn (${laneLabelText}):</b> Nếu muốn pick sớm <b>${escHtml(ch.name)}</b>, hãy cân nhắc cấm <b style="color:#FDA4AF;">${topBanAdvice.map(escHtml).join(', ')}</b>.
+      </div>` : ''}
+
+      <!-- 2 Columns: Thắng khi đối đầu với... vs Thua khi đối đầu với... -->
+      <div class="codex-matchup-cols">
+        <div class="codex-col-win">
+          <div class="flex items-center justify-between gap-2 mb-2" style="padding-bottom:7px;border-bottom:1px solid rgba(34,197,94,0.28);">
+            <div>
+              <div style="font-size:13px;font-weight:800;color:#4ADE80;">✅ THẮNG KHI ĐỐI ĐẦU VỚI...</div>
+              <div class="text-muted" style="font-size:10.5px;">${escHtml(ch.name)} khắc chế ở ${laneLabelText}</div>
+            </div>
+            <span class="font-num" style="font-size:12px;font-weight:800;color:#86EFAC;">${wins.length} tướng</span>
+          </div>
+          <div class="codex-mu-list">
+            ${wins.length ? wins.map(item => renderCodexMatchupRow(item, 'win', activeLane, draftQuick)).join('') : `<div class="text-muted text-center" style="padding:20px 8px;font-size:11.5px;">Chưa có kèo thắng rõ rệt ở ${laneLabelText}. Hãy thử đổi sang đường chính (${viableRoles.join('/')}) hoặc chọn "Tất cả đường".</div>`}
+          </div>
+        </div>
+
+        <div class="codex-col-lose">
+          <div class="flex items-center justify-between gap-2 mb-2" style="padding-bottom:7px;border-bottom:1px solid rgba(232,64,87,0.3);">
+            <div>
+              <div style="font-size:13px;font-weight:800;color:#FB7185;">⚠️ THUA KHI ĐỐI ĐẦU VỚI...</div>
+              <div class="text-muted" style="font-size:10.5px;">Các tướng khắc chế ${escHtml(ch.name)} ở ${laneLabelText}</div>
+            </div>
+            <span class="font-num" style="font-size:12px;font-weight:800;color:#FDA4AF;">${loses.length} tướng</span>
+          </div>
+          <div class="codex-mu-list">
+            ${loses.length ? loses.map(item => renderCodexMatchupRow(item, 'lose', activeLane, draftQuick)).join('') : `<div class="text-muted text-center" style="padding:20px 8px;font-size:11.5px;">Không có khắc tinh cứng ở ${laneLabelText}.</div>`}
+          </div>
+        </div>
+      </div>
+
+      <!-- Bot Lane Synergy & Team Combos for this champion -->
+      ${(syns.bot.length || syns.team.length || activeLane === 'ADC' || activeLane === 'SUP') ? `
+        <div class="card" style="border-color:rgba(10,200,185,0.38);background:rgba(8,22,40,0.88);">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div>
+              <b style="color:var(--cyan);font-size:13px;">🤝 ${syns.bot.length ? `Cặp Bot Ăn Ý Cùng ${escHtml(ch.name)}` : `Combo Phối Hợp Ăn Ý Cùng ${escHtml(ch.name)}`}</b>
+              <div class="text-muted" style="font-size:10.5px;">Kích hoạt cộng điểm phối hợp thật khi khóa cùng đội trong Cấm/Chọn</div>
+            </div>
+            <button class="btn btn-sm btn-ghost" onclick="CODEX.subTab='bot_duos';rerenderCodexHost()">Xem toàn bộ Cặp Bot Ăn Ý →</button>
+          </div>
+          ${syns.bot.length ? `
+            <div class="codex-synergy-grid">
+              ${syns.bot.map(s => {
+                const st = CODEX_BOT_STYLE_LABELS[s.style] || CODEX_BOT_STYLE_LABELS.allin;
+                const pBlocked = draftQuick && isChampBlocked(s.partner.id);
+                const pAct = (draftQuick && draftQuick.isMyTurn && !pBlocked)
+                  ? (draftQuick.type === 'ban'
+                    ? `<button class="btn btn-sm btn-red" style="padding:2px 7px;font-size:10px;" onclick="event.stopPropagation();codexDraftPickOrBan('${s.partner.id}','${s.partner.role}')">🚫 Cấm</button>`
+                    : `<button class="btn btn-sm btn-cyan" style="padding:2px 7px;font-size:10px;" onclick="event.stopPropagation();codexDraftPickOrBan('${s.partner.id}','${s.partner.role}')">⚔️ Chọn</button>`)
+                  : '';
+                return `<div class="codex-syn-card" style="padding:9px 10px;">
+                  <div class="flex items-center justify-between gap-2">
+                    <button class="codex-syn-champ-btn" onclick="selectCodexChamp('${s.partner.id}','${s.partner.role}')">
+                      ${renderAsset('champions', s.partner.id, s.partner.name, s.partner.color, 'asset-sm')}
+                      <span>${escHtml(s.partner.name)}</span>
+                      <span class="text-muted" style="font-size:9.5px;">(${s.partner.role})</span>
+                    </button>
+                    <div class="flex items-center gap-1">
+                      <span class="font-num" style="font-size:11.5px;font-weight:800;color:#FACC15;">+${s.bonus.toFixed(1)}</span>
+                      ${pAct}
+                    </div>
+                  </div>
+                  <div style="font-size:11.5px;font-weight:700;color:#F0E6D2;">${escHtml(s.label)}</div>
+                  <div style="font-size:10px;font-weight:700;color:${st.color};">${st.label}</div>
+                </div>`;
+              }).join('')}
+            </div>
+          ` : (activeLane === 'ADC' || activeLane === 'SUP' ? `<div class="text-muted" style="font-size:11px;">Chưa có cặp Bot cố định riêng cho ${escHtml(ch.name)} — ưu tiên ghép theo chất tướng (Mở giao tranh + Đè đường hoặc Bảo kê + Hypercarry).</div>` : '')}
+          ${syns.team.length ? `
+            <div class="mt-2" style="${syns.bot.length ? 'padding-top:8px;border-top:1px solid rgba(148,163,184,0.16);' : ''}">
+              <div class="text-gold mb-1" style="font-size:11px;font-weight:700;">💥 Phối Hợp Toàn Đội (Cross-Lane):</div>
+              <div class="flex flex-wrap gap-2">
+                ${syns.team.map(s => `<button class="codex-syn-champ-btn" onclick="selectCodexChamp('${s.partner.id}','${s.partner.role}')">
+                  ${renderAsset('champions', s.partner.id, s.partner.name, s.partner.color, 'asset-xs')}
+                  <span>${escHtml(s.partner.name)}</span>
+                  <span class="text-muted" style="font-size:10px;">· ${escHtml(s.label)}</span>
+                  <span class="font-num" style="color:#FACC15;font-size:10.5px;">+${s.bonus.toFixed(1)}</span>
+                </button>`).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      ` : ''}
+    </div>`;
+}
+
+function renderCodexBotDuosList() {
+  const grid = $('codexBotGrid');
+  if (!grid) return;
+  const q = (CODEX.botSearch || '').trim().toLowerCase();
+  const isTeamMode = CODEX.subTab === 'team_combos';
+  const draftQuick = getCodexDraftQuickState();
+  const list = CHAMP_SYNERGY_PAIRS
+    .map(classifyCodexSynergyPair)
+    .filter(Boolean)
+    .filter(item => isTeamMode ? !item.isBot : item.isBot)
+    .filter(item => {
+      if (!isTeamMode && CODEX.botStyle !== 'ALL' && item.style !== CODEX.botStyle) return false;
+      if (q) {
+        const hay = `${item.adc.name} ${item.adc.id} ${item.sup.name} ${item.sup.id} ${item.label}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    })
+    .sort((x, y) => y.bonus - x.bonus || x.adc.name.localeCompare(y.adc.name));
+
+  const countEl = $('codexBotCount');
+  if (countEl) countEl.textContent = `${list.length} cặp đôi`;
+
+  grid.innerHTML = list.length ? list.map(item => {
+    const st = CODEX_BOT_STYLE_LABELS[item.style] || CODEX_BOT_STYLE_LABELS.allin;
+    const adcLane = item.isBot ? 'ADC' : item.adc.role;
+    const supLane = item.isBot ? 'SUP' : item.sup.role;
+    const adcTier = getChampRoleTier(item.adc, adcLane, G?.patch);
+    const supTier = getChampRoleTier(item.sup, supLane, G?.patch);
+    const adcBlocked = draftQuick && isChampBlocked(item.adc.id);
+    const supBlocked = draftQuick && isChampBlocked(item.sup.id);
+    return `<div class="codex-syn-card">
+      <div class="flex items-center justify-between gap-2">
+        <span style="font-size:12.5px;font-weight:800;color:#F0E6D2;">${escHtml(item.label)}</span>
+        <span class="font-num" style="font-size:12px;font-weight:900;color:#FACC15;white-space:nowrap;">+${item.bonus.toFixed(1)} Syn</span>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button class="codex-syn-champ-btn" style="${adcBlocked ? 'opacity:0.45;' : ''}" onclick="selectCodexChamp('${item.adc.id}','${adcLane}')" title="Xem khắc chế của ${escHtml(item.adc.name)} (${adcLane})">
+          ${renderAsset('champions', item.adc.id, item.adc.name, item.adc.color, 'asset-sm')}
+          <span>${escHtml(item.adc.name)}</span>
+          <span class="text-cyan" style="font-size:9.5px;">${adcLane} ${adcTier}</span>
+        </button>
+        <span class="text-gold" style="font-weight:900;">+</span>
+        <button class="codex-syn-champ-btn" style="${supBlocked ? 'opacity:0.45;' : ''}" onclick="selectCodexChamp('${item.sup.id}','${supLane}')" title="Xem khắc chế của ${escHtml(item.sup.name)} (${supLane})">
+          ${renderAsset('champions', item.sup.id, item.sup.name, item.sup.color, 'asset-sm')}
+          <span>${escHtml(item.sup.name)}</span>
+          <span class="text-gold" style="font-size:9.5px;">${supLane} ${supTier}</span>
+        </button>
+      </div>
+      <div class="flex items-center justify-between gap-2" style="padding-top:4px;border-top:1px solid rgba(148,163,184,0.14);">
+        <span style="font-size:10.5px;font-weight:700;color:${isTeamMode ? '#38BDF8' : st.color};">${isTeamMode ? `💥 ${item.adc.role} + ${item.sup.role}` : st.label}</span>
+        <span class="text-muted" style="font-size:10px;">Bấm tên tướng để xem kèo</span>
+      </div>
+    </div>`;
+  }).join('') : `<div class="text-muted text-center" style="grid-column:1/-1;padding:24px;">Không tìm thấy cặp đôi phù hợp.</div>`;
+}
+
+function renderCounterCodex(el, opts = {}) {
+  if (!el) return;
+  const isModal = !!opts.isModal;
+  CODEX.inModal = isModal;
+  const botCount = CHAMP_SYNERGY_PAIRS.map(classifyCodexSynergyPair).filter(x => x && x.isBot).length;
+  const teamCount = CHAMP_SYNERGY_PAIRS.map(classifyCodexSynergyPair).filter(x => x && !x.isBot).length;
+
+  el.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+      <div>
+        <h2 class="font-title text-gold-bright">📖 Cẩm Nang Khắc Chế Tướng & Cặp Bot Ăn Ý</h2>
+        <p class="text-muted" style="font-size:12px;">Tra cứu kèo Thắng / Thua theo từng đường & bộ đôi Đường Dưới đồng bộ 100% với hệ thống Cấm/Chọn.</p>
+      </div>
+      ${isModal ? `<button class="btn btn-sm btn-ghost" onclick="closeModal()">✕ Quay Lại Cấm/Chọn</button>` : ''}
+    </div>
+
+    <div class="subtabs">
+      <button class="subtab ${CODEX.subTab === 'matchups' ? 'active' : ''}" onclick="CODEX.subTab='matchups';rerenderCodexHost()">⚔️ Khắc Chế Tướng Theo Đường (${BASE_CHAMPIONS.length})</button>
+      <button class="subtab ${CODEX.subTab === 'bot_duos' ? 'active' : ''}" onclick="CODEX.subTab='bot_duos';rerenderCodexHost()">🤝 Cặp Bot Ăn Ý (${botCount})</button>
+      <button class="subtab ${CODEX.subTab === 'team_combos' ? 'active' : ''}" onclick="CODEX.subTab='team_combos';rerenderCodexHost()">💥 Combo Phối Hợp Đội (${teamCount})</button>
+    </div>
+
+    ${CODEX.subTab === 'matchups' ? `
+      <div class="codex-layout">
+        <div class="panel flex-col gap-2" style="padding:10px;">
+          <div class="flex flex-wrap gap-1">
+            ${['ALL', ...ROLES].map(r => `<button class="btn btn-sm ${CODEX.roleFilter === r ? 'btn-cyan' : 'btn-ghost'}" style="padding:4px 8px;" onclick="CODEX.roleFilter='${r}';rerenderCodexHost()">${r}</button>`).join('')}
+          </div>
+          <div class="flex items-center gap-2">
+            <input type="text" class="w-full" placeholder="Tìm tướng cần tra kèo..." value="${(CODEX.search || '').replace(/"/g, '&quot;')}" oninput="CODEX.search=this.value;renderCodexChampList()">
+            <span id="codexChampCount" class="text-cyan font-num" style="font-size:10.5px;white-space:nowrap;"></span>
+          </div>
+          <div id="codexChampGrid" class="codex-champ-grid"></div>
+        </div>
+        <div id="codexDetailMount"></div>
+      </div>
+    ` : `
+      <div class="panel flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          ${CODEX.subTab === 'bot_duos' ? `
+            <div class="flex flex-wrap gap-1">
+              <button class="btn btn-sm ${CODEX.botStyle === 'ALL' ? 'btn-cyan' : 'btn-ghost'}" onclick="CODEX.botStyle='ALL';rerenderCodexHost()">Tất Cả</button>
+              <button class="btn btn-sm ${CODEX.botStyle === 'allin' ? 'btn-cyan' : 'btn-ghost'}" onclick="CODEX.botStyle='allin';rerenderCodexHost()">⚔️ Đè Đường / All-in</button>
+              <button class="btn btn-sm ${CODEX.botStyle === 'protect' ? 'btn-cyan' : 'btn-ghost'}" onclick="CODEX.botStyle='protect';rerenderCodexHost()">🛡️ Bảo Kê Hypercarry</button>
+              <button class="btn btn-sm ${CODEX.botStyle === 'poke' ? 'btn-cyan' : 'btn-ghost'}" onclick="CODEX.botStyle='poke';rerenderCodexHost()">🏹 Cấu Rỉa / Ép Trụ</button>
+              <button class="btn btn-sm ${CODEX.botStyle === 'apc' ? 'btn-cyan' : 'btn-ghost'}" onclick="CODEX.botStyle='apc';rerenderCodexHost()">🔮 Pháp Sư Bot (APC)</button>
+            </div>
+          ` : `<div class="text-gold" style="font-size:12px;font-weight:700;">Các cặp phối hợp chiêu cuối mạnh giữa Top / Rừng / Mid / Bot</div>`}
+          <div class="flex items-center gap-2" style="min-width:220px;flex:1;max-width:340px;">
+            <input type="text" class="w-full" placeholder="Tìm tên tướng hoặc lối đánh..." value="${(CODEX.botSearch || '').replace(/"/g, '&quot;')}" oninput="CODEX.botSearch=this.value;renderCodexBotDuosList()">
+            <span id="codexBotCount" class="text-cyan font-num" style="font-size:11px;white-space:nowrap;"></span>
+          </div>
+        </div>
+        <div id="codexBotGrid" class="codex-synergy-grid"></div>
+      </div>
+    `}`;
+
+  if (CODEX.subTab === 'matchups') {
+    renderCodexChampList();
+    renderCodexDetail();
+  } else {
+    renderCodexBotDuosList();
+  }
 }
 
 /* ============================================================================
@@ -22113,6 +22813,35 @@ const CHAMP_SYNERGY_PAIRS = [
   { pair: ['yunara','lulu'], bonus: 3.2, label: 'Tốc Đánh + Bảo Kê Đỉnh' },
   { pair: ['yunara','milio'], bonus: 3.0, label: 'Tầm Bắn + Tăng Tốc' },
   { pair: ['yunara','thresh'], bonus: 2.9, label: 'Lồng Đèn Giữ Nhịp' },
+  // Iconic Additional Bot Lane Synergies (covering all ADCs & SUPs)
+  { pair: ['sivir','yuumi'], bonus: 3.3, label: 'Siêu Tốc Bất Tử Đẩy Đường' },
+  { pair: ['sivir','karma'], bonus: 3.0, label: 'Tăng Tốc Ép Giao Tranh' },
+  { pair: ['smolder','milio'], bonus: 3.2, label: 'Rồng Nhỏ Lớn Nhanh An Toàn' },
+  { pair: ['smolder','yuumi'], bonus: 3.0, label: 'Nuôi Rồng Cuối Trận' },
+  { pair: ['tristana','rell'], bonus: 3.2, label: 'Nhảy Nổ Bom + Hút Gom' },
+  { pair: ['tristana','blitzcrank'], bonus: 3.1, label: 'Kéo Tay + Dồn Bom Cấp 2' },
+  { pair: ['tristana','nautilus'], bonus: 3.0, label: 'Khóa Cứng + Nổ Bọc Thuốc Súng' },
+  { pair: ['twitch','lulu'], bonus: 3.5, label: 'Chuột Tàng Hình + Khổng Lồ' },
+  { pair: ['twitch','yuumi'], bonus: 3.4, label: 'Tàng Hình Ám Sát Bất Ngờ' },
+  { pair: ['vayne','lulu'], bonus: 3.3, label: 'Thợ Săn Quái Vật + Bảo Kê' },
+  { pair: ['vayne','janna'], bonus: 3.1, label: 'Đẩy Lùi + Tự Do Bắn Chuẩn' },
+  { pair: ['vayne','zilean'], bonus: 3.0, label: 'Tăng Tốc + Hồi Sinh Gánh Đội' },
+  { pair: ['senna','tahmkench'], bonus: 3.5, label: 'Senna Nhịn Lính + Cá Trê Bất Tử' },
+  { pair: ['jinx','tahmkench'], bonus: 3.1, label: 'Nuốt Cứu Xạ Thủ Bắn Cuối Trận' },
+  { pair: ['jinx','zilean'], bonus: 3.0, label: 'Hồi Sinh + Siêu Tốc Bắn' },
+  { pair: ['draven','janna'], bonus: 3.2, label: 'Khiên Tăng Công + Ném Rìu Đè Bot' },
+  { pair: ['lucian','braum'], bonus: 3.3, label: 'Nội Tại Kép Choáng Cấp 1' },
+  { pair: ['lucian','milio'], bonus: 3.2, label: 'Lửa Nóng + Bắn Kép Cực Đau' },
+  { pair: ['ezreal','bard'], bonus: 3.0, label: 'Thả Rông Đảo Gank Toàn Đồ' },
+  { pair: ['caitlyn','bard'], bonus: 2.9, label: 'Cấu Rỉa & Hầm Cổng Bọc Hậu' },
+  { pair: ['kaisa','blitzcrank'], bonus: 3.0, label: 'Kéo Vào + Dồn Hư Không' },
+  { pair: ['missfortune','leona'], bonus: 3.3, label: 'Thái Dương Hạ San + Bão Đạn' },
+  { pair: ['jhin','brand'], bonus: 3.0, label: 'Thiêu Đốt + Trói Nổ Sát Thương' },
+  { pair: ['jhin','velkoz'], bonus: 2.9, label: 'Bắn Tỉa + Laser Cấu Rỉa' },
+  { pair: ['ashe','zyra'], bonus: 3.1, label: 'Làm Chậm + Cây Đè Nghẹt Bot' },
+  { pair: ['varus','ashe'], bonus: 3.2, label: 'Song Xạ Thủ Cấu Rỉa + Choáng R' },
+  { pair: ['samira','pantheon'], bonus: 3.1, label: 'Nhảy Choáng Cấp 2 + Liên Xạ' },
+  { pair: ['taliyah','pantheon'], bonus: 3.4, label: 'Choáng Chỉ Điểm + Quăng Địa Chấn' },
   // Bot Mage (APC) + Support & Flex Synergies
   { pair: ['seraphine','sona'], bonus: 3.4, label: 'Song Ca Hồi Máu + Mê Hoặc' },
   { pair: ['seraphine','senna'], bonus: 3.2, label: 'Cấu Rỉa & Ép Trụ Đôi' },
@@ -23342,6 +24071,7 @@ function renderDraftScreen() {
                 </div>
               </div>
               <div class="flex items-center gap-1">
+                ${c ? `<button class="btn btn-sm btn-ghost" style="padding:1px 5px;font-size:10px;" onclick="event.stopPropagation();openCounterCodexModal('${c.id}','${r}','matchups')" title="Xem Cẩm Nang Khắc Chế & Cặp Bot cho ${escHtml(c.name)} (${r})">📖</button>` : ''}
                 ${c ? `<button class="btn btn-sm btn-ghost" style="padding:1px 5px;font-size:10px;${isSwapSrc ? 'border-color:#F59E0B;color:#FCD34D;' : ''}" onclick="event.stopPropagation();swapDraftBlueSlot(${i})" title="${isSwapSrc ? 'Hủy đổi đường' : 'Đổi đường (Flex Swap) tướng này sang vị trí khác'}">⇄</button>` : ''}
                 ${c ? `<span class="badge tier-${mast === 'S+' ? 'Sp' : mast}" title="Độ thông thạo ${mu?.myMast || getMasteryPercent(p, c, i)}%">${mast} • ${mu?.myMast || getMasteryPercent(p, c, i)}%</span>` : ''}
               </div>
@@ -23442,7 +24172,10 @@ function renderDraftScreen() {
                 ${c ? renderAsset('champions', c.id, c.name, c.color, 'asset-sm') : `<div class="asset-box asset-sm">${r}</div>`}
                 <div style="min-width:0;"><div style="font-size:10.5px;" class="text-muted">${r} • ${escHtml(p.name)} (${p.ovr})</div><div class="flex items-center gap-1 flex-wrap"><b>${c ? c.name : '...'}</b>${oppLaneTierBadge}${oppFlexTag}</div></div>
               </div>
-              ${c ? `<span class="badge tier-${mast === 'S+' ? 'Sp' : mast}" title="Độ thông thạo ${mastPct}%">${mast} • ${mastPct}%</span>` : ''}
+              <div class="flex items-center gap-1">
+                ${c ? `<button class="btn btn-sm btn-ghost" style="padding:1px 5px;font-size:10px;" onclick="event.stopPropagation();openCounterCodexModal('${c.id}','${r}','matchups')" title="Tra ngay tướng khắc chế ${escHtml(c.name)} ở đường ${r}">📖</button>` : ''}
+                ${c ? `<span class="badge tier-${mast === 'S+' ? 'Sp' : mast}" title="Độ thông thạo ${mastPct}%">${mast} • ${mastPct}%</span>` : ''}
+              </div>
             </div>
             ${c ? `<div class="flex flex-wrap gap-1" style="margin-top:2px;">
               ${traits.map(t => `<span class="draft-intel-badge is-trait">${t}</span>`).join('')}
@@ -23498,6 +24231,8 @@ function renderDraftScreen() {
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <button id="btnDraftSoundToggle" class="btn btn-sm btn-ghost" onclick="SFX.toggleMute()" title="Bật / Tắt Âm Thanh">${SFX.isMuted() ? '🔇' : '🔊'}</button>
+        <button class="btn btn-sm btn-gold" onclick="openCounterCodexFromDraft()" title="Mở Cẩm Nang Khắc Chế Tướng & Cặp Bot Ăn Ý ngay trong lúc Cấm/Chọn">📖 Cẩm Nang Khắc Chế</button>
+        <button class="btn btn-sm btn-ghost" onclick="openCounterCodexModal(null, null, 'bot_duos')" title="Xem nhanh các Cặp Bot Ăn Ý (ADC + SUP)">🤝 Cặp Bot</button>
         <span class="badge tier-S" title="Chuẩn thi đấu chuyên nghiệp: 5 lượt Cấm mỗi đội">🛡️ 5 Cấm Chuẩn Pro</span>
         <button class="btn btn-sm" ${done ? 'disabled' : ''} onclick="autoDraft()">✨ Cấm/Chọn Nhanh AI</button>
         <button class="btn btn-cyan" ${!done ? 'disabled' : ''} onclick="startLiveRiftGame()">▶ Vào Trận Ván ${M.gameNum}</button>
