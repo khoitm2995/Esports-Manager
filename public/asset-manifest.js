@@ -682,7 +682,7 @@
     "saber":LE+"1768348992461_saber.png",
     "saint":LE+"1769150214608_AME_LCS26S1_LYON_SAINT.png",
     "sajed":LE+"1769149802626_AME_LCS26S1_DSG_SAJED.png",
-    "sasi":https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/4/49/LGD_sasi_2026_Split_1.png",
+    "sasi":LE+"1687588273483_placeholder.png",
     "scaryjerry":LE+"1737571940877_SC_LTAMediaDay_DSG-Broadcast_ScaryJerry_049.png",
     "scout":LE+"1769088313446_LCK_NS_Scout_F.png",
     "selfmade":LE+"1642003900086_selfmade.png",
