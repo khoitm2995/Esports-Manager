@@ -28606,6 +28606,11 @@ function orderUnitToSweepSpot(spot) {
   return sweeper;
 }
 
+function fmtTimer(secLeft) {
+  const s = Math.max(0, Math.ceil(Number(secLeft) || 0));
+  return `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
+}
+
 function orderJungleCampAction(campId, action = 'farm') {
   const L = M?.live;
   if (!L || L.ended) return false;
@@ -28630,6 +28635,18 @@ function orderJungleCampAction(campId, action = 'farm') {
     toast(`🐺 Đã hủy lệnh bãi ${camp.name} — Rừng quay lại vòng rừng tự động.`, '#94A3B8');
     return true;
   }
+  // Nếu bãi rừng địch ĐÃ BIẾT RÕ là đã bị ăn rồi (có tầm nhìn / đã ghi giờ hồi / tắt sương mù) và còn lâu mới hồi -> báo ngay, không cử Rừng đi uổng công!
+  if (camp.side === 'red') {
+    const knownEmpty = (!L.fogOfWar || !camp.knownAlive) && !camp.alive;
+    const waitLeft = Math.max(0, Math.ceil((camp.respawnAt || camp.knownRespawnAt || 0) - L.sec));
+    if (knownEmpty && waitLeft > 12) {
+      if (bJgl.manualCampOrder?.campId === camp.id) bJgl.manualCampOrder = null;
+      toast(`⏳ ${camp.name} đã bị ăn rồi (hồi sau ${fmtTimer(waitLeft)}) — đợi gần hồi hãy sang cướp!`, '#38BDF8');
+      addLiveLog(`⏳ [CƯỚP RỪNG] ${camp.name} đã bị ăn (hồi sau ${fmtTimer(waitLeft)}) — ${bJgl.p.name} giữ vòng rừng thay vì sang bãi trống.`, '#94A3B8');
+      updateControlButtons();
+      return false;
+    }
+  }
   bJgl.recallTask = null;
   bJgl.wardTask = null;
   bJgl.sweepTask = null;
@@ -28647,8 +28664,11 @@ function orderJungleCampAction(campId, action = 'farm') {
   bJgl.targetCampId = camp.id;
   SFX.play('tactic');
   if (camp.side === 'red') {
-    addLiveLog(`🗡️ [CƯỚP RỪNG] HLV cử ${bJgl.p.name} băng sông sang cướp ${camp.name}!`, '#F97316');
-    toast(`🗡️ ${bJgl.p.name} đang di chuyển sang cướp ${camp.name}!`, '#F97316');
+    const soonTxt = (!L.fogOfWar || !camp.knownAlive) && !camp.alive && camp.respawnAt > L.sec
+      ? ` (sắp hồi sau ${fmtTimer(camp.respawnAt - L.sec)})`
+      : '';
+    addLiveLog(`🗡️ [CƯỚP RỪNG] HLV cử ${bJgl.p.name} băng sông sang cướp ${camp.name}${soonTxt}!`, '#F97316');
+    toast(`🗡️ ${bJgl.p.name} đang di chuyển sang cướp ${camp.name}${soonTxt}!`, '#F97316');
   } else {
     const waitTxt = !camp.alive && camp.respawnAt > L.sec ? ` (chờ hồi ${fmtTimer(Math.ceil(camp.respawnAt - L.sec))})` : '';
     addLiveLog(`🐺 [ĂN QUÁI RỪNG] HLV cử ${bJgl.p.name} ưu tiên ra ăn ${camp.name}${waitTxt}!`, '#0AC8B9');
@@ -29251,7 +29271,7 @@ function renderBushPopover() {
         <div class="text-muted mb-1" style="font-size:9.5px;">${statusTxt}</div>
         <div class="flex flex-col gap-1">
           ${isEnemy ? `
-            <button class="btn btn-sm" style="font-size:10.5px;padding:3px 7px;justify-content:flex-start;border-color:rgba(249,115,22,0.7);color:#FED7AA;background:rgba(249,115,22,0.18);" onclick="pickCampPopoverAction('${camp.id}','steal')">🗡️ Cử Rừng Sang Cướp Bãi Này</button>
+            <button class="btn btn-sm" style="font-size:10.5px;padding:3px 7px;justify-content:flex-start;border-color:${(!showAlive && showRespawnAt > L.sec + 12) ? 'rgba(148,163,184,0.45)' : 'rgba(249,115,22,0.7)'};color:${(!showAlive && showRespawnAt > L.sec + 12) ? '#94A3B8' : '#FED7AA'};background:${(!showAlive && showRespawnAt > L.sec + 12) ? 'rgba(51,65,85,0.28)' : 'rgba(249,115,22,0.18)'};" onclick="pickCampPopoverAction('${camp.id}','steal')">${(!showAlive && showRespawnAt > L.sec + 12) ? `⏳ Đã Bị Ăn (Hồi ${fmtTimer(showRespawnAt - L.sec)})` : '🗡️ Cử Rừng Sang Cướp Bãi Này'}</button>
             <button class="btn btn-sm" style="font-size:10.5px;padding:3px 7px;justify-content:flex-start;" onclick="pickCampPopoverAction('${camp.id}','ward_stealth')">🟡 Cắm Mắt Canh Bãi Này</button>
             <button class="btn btn-sm" style="font-size:10.5px;padding:3px 7px;justify-content:flex-start;border-color:rgba(56,189,248,0.65);color:#BAE6FD;background:rgba(56,189,248,0.15);${canFarsight ? '' : 'opacity:0.45;'}" ${canFarsight ? '' : 'disabled'} onclick="pickCampPopoverAction('${camp.id}','farsight')" title="${canFarsight ? 'Soi từ xa bãi quái bằng Thấu Kính Viễn Thị (1 máu, thấy địch & đồng hồ hồi bãi quái)' : 'Cần có tướng cầm Thấu Kính Viễn Thị (Lv9+) và còn điểm tích trữ'}">🔵 Soi Thấu Kính ${farTag}</button>
             <button class="btn btn-sm" style="font-size:10.5px;padding:3px 7px;justify-content:flex-start;border-color:rgba(244,63,94,0.6);color:#FDA4AF;background:rgba(244,63,94,0.14);" onclick="pickCampPopoverAction('${camp.id}','sweep')">📡 Quét Phá Mắt ${sweepTag}</button>
@@ -36072,13 +36092,15 @@ function liveMatchTick() {
           const mc = (L.jungleCamps || []).find(c => c.id === u.manualCampOrder.campId);
           if (!mc) {
             u.manualCampOrder = null;
-          } else if (mc.side === 'red' && !mc.alive && Math.hypot(u.x - mc.x, u.y - mc.y) <= 0.085) {
+          } else if (mc.side === 'red' && !mc.alive && (Math.hypot(u.x - mc.x, u.y - mc.y) <= 0.135 || (!mc.knownAlive && (mc.respawnAt || 0) - L.sec > 12))) {
+            u.manualCampOrder = null;
+            if (u.targetCampId === mc.id) u.targetCampId = null;
             mc.knownAlive = false;
             mc.knownRespawnAt = mc.respawnAt;
             mc.trackedByBlue = true;
             const leftS = Math.max(0, Math.ceil((mc.respawnAt || 0) - L.sec));
             addLiveLog(`👁️ ${u.p.name} sang cướp ${mc.name} nhưng bãi đã trống (hồi sau ${fmtTimer(leftS)}) — đã ghi giờ hồi & quay về!`, '#38BDF8');
-            u.manualCampOrder = null;
+            toast(`👁️ ${mc.name} đã bị ăn (hồi sau ${fmtTimer(leftS)}) — ${u.p.name} quay về!`, '#38BDF8');
           } else {
             manualCampTarget = mc;
           }
@@ -38282,11 +38304,7 @@ function drawLiveRift() {
     ctx.restore();
   });
 
-  // 2. Official Riot Monster Portraits in Top Pit & Bot Pit
-  const fmtTimer = (secLeft) => {
-    const s = Math.max(0, Math.ceil(secLeft));
-    return `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
-  };
+  // 2. Official Riot Monster Portraits in Top Pit & Bot Pit (uses global fmtTimer)
   const drawPit = (px, py, alive, ringColor, mapAssetId, fallbackIcon, subTxt, spotId = null) => {
     const cx = px * w, cy = py * h, rad = Math.max(15, w * 0.036);
     const img = AssetDB.getCanvasImg('map', mapAssetId);
