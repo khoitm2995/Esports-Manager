@@ -31,7 +31,7 @@
         },
         "providers": {
           "type": "array",
-          "description": "Bounded list of linked authentication provider IDs (google.com, facebook.com, apple.com, password)."
+          "description": "Bounded list of linked authentication provider IDs (google.com, facebook.com, apple.com, password, phone)."
         },
         "createdAt": {
           "type": "string",

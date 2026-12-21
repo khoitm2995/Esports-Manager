@@ -1,10 +1,13 @@
 import {
+  ConfirmationResult,
+  RecaptchaVerifier,
   User,
   createUserWithEmailAndPassword,
   onAuthStateChanged,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
+  signInWithPhoneNumber,
   signInWithPopup,
   signOut,
   updateProfile,
@@ -46,7 +49,7 @@ const MAX_CHUNK_BYTES = 450_000;
 const MAX_CHUNKS = 20;
 const MAX_TOTAL_BYTES = 10_000_000;
 const ID_PATTERN = /^[a-zA-Z0-9_\-]+$/;
-const ALLOWED_PROVIDERS = new Set(['google.com', 'facebook.com', 'apple.com', 'password']);
+const ALLOWED_PROVIDERS = new Set(['google.com', 'facebook.com', 'apple.com', 'password', 'phone']);
 
 const SLOT_DEFS = [
   { id: 'slot_auto', label: 'Tự Động Đồng Bộ (Auto)', isAuto: true },
@@ -136,7 +139,7 @@ export interface CloudAuthApi {
   refreshUI: () => void;
 }
 
-type AuthTab = 'login' | 'register' | 'reset';
+type AuthTab = 'login' | 'register' | 'phone';
 
 // ==================== MODULE STATE ====================
 let authReady = false;
@@ -148,6 +151,8 @@ let isSyncing = false;
 let isAuthBusy = false;
 let modalOpen = false;
 let activeAuthTab: AuthTab = 'login';
+let showForgotPassword = false;
+let pendingResetEmail = '';
 let authErrorMsg = '';
 let authInfoMsg = '';
 let showProviderConsoleHint = false;
@@ -158,6 +163,14 @@ let confirmingLoadSlotId: string | null = null;
 let lastSyncedHash = '';
 let autoSyncTimer: ReturnType<typeof setTimeout> | null = null;
 let lastSyncTimeMs = 0;
+
+// Phone Auth (SMS OTP) state
+let recaptchaVerifier: RecaptchaVerifier | null = null;
+let phoneConfirmation: ConfirmationResult | null = null;
+let pendingPhoneE164 = '';
+let pendingPhoneCountryCode = '+84';
+let pendingPhoneRaw = '';
+let pendingPhoneCoachName = '';
 
 // ==================== HELPERS ====================
 function esc(s: unknown): string {
@@ -256,6 +269,10 @@ function getDisplayNameForUser(user: User): string {
   if (user.email) {
     return sanitizeText(user.email.split('@')[0], 'HLV', MAX_DISPLAY_NAME_LEN);
   }
+  if (user.phoneNumber) {
+    const tail = user.phoneNumber.slice(-4);
+    return sanitizeText(`HLV ${tail}`, 'Huấn Luyện Viên', MAX_DISPLAY_NAME_LEN);
+  }
   return 'Huấn Luyện Viên';
 }
 
@@ -269,9 +286,24 @@ function getInitials(name: string): string {
 function getProviderLabel(providerId: string): string {
   if (providerId === 'google.com') return 'Google';
   if (providerId === 'facebook.com') return 'Facebook';
+  if (providerId === 'phone') return 'SĐT (SMS)';
   if (providerId === 'apple.com') return 'Apple';
   if (providerId === 'password') return 'Email';
   return providerId;
+}
+
+function normalizePhoneE164(countryCode: string, rawInput: string): string | null {
+  const cleaned = String(rawInput || '').replace(/[\s\-().]/g, '');
+  if (!cleaned) return null;
+  let full = cleaned;
+  if (!full.startsWith('+')) {
+    const digitsOnly = full.replace(/^0+/, '');
+    if (!/^\d+$/.test(digitsOnly)) return null;
+    const cc = countryCode.startsWith('+') ? countryCode : `+${countryCode}`;
+    full = `${cc}${digitsOnly}`;
+  }
+  if (!/^\+[1-9]\d{7,14}$/.test(full)) return null;
+  return full;
 }
 
 function isQuotaError(err: unknown): { isQuota: boolean; isFreeTierMetric: boolean } {
@@ -307,8 +339,41 @@ function mapAuthError(err: unknown): { message: string; showConsoleHint: boolean
     case 'auth/configuration-not-found':
       return {
         message:
-          'Phương thức đăng nhập này chưa được bật trong Firebase Console. Hiện tại Google đã sẵn sàng ngay; bạn có thể bật thêm Email/Mật khẩu và Facebook trong mục Authentication → Sign-in method.',
+          'Phương thức đăng nhập này chưa được bật trong Firebase Console. Hiện tại Google đã sẵn sàng ngay; bạn có thể bật thêm Email/Mật khẩu, Facebook và Phone (SĐT) trong mục Authentication → Sign-in method.',
         showConsoleHint: true,
+      };
+    case 'auth/billing-not-enabled':
+      return {
+        message:
+          'Firebase yêu cầu bật gói Blaze (hoặc thêm số điện thoại thử nghiệm trong Firebase Console → Authentication → Sign-in method → Phone) để gửi SMS OTP.',
+        showConsoleHint: true,
+      };
+    case 'auth/invalid-phone-number':
+      return {
+        message: 'Số điện thoại không đúng định dạng. Vui lòng kiểm tra mã quốc gia và số điện thoại (VD: 0912345678).',
+        showConsoleHint: false,
+      };
+    case 'auth/missing-phone-number':
+      return { message: 'Vui lòng nhập số điện thoại của bạn.', showConsoleHint: false };
+    case 'auth/invalid-verification-code':
+      return {
+        message: 'Mã xác thực OTP không chính xác. Vui lòng kiểm tra lại 6 chữ số trong tin nhắn SMS.',
+        showConsoleHint: false,
+      };
+    case 'auth/code-expired':
+      return {
+        message: 'Mã OTP đã hết hạn. Vui lòng nhấn "Gửi lại mã OTP" để nhận mã mới.',
+        showConsoleHint: false,
+      };
+    case 'auth/quota-exceeded':
+      return {
+        message: 'Đã vượt giới hạn gửi tin nhắn SMS OTP trong ngày của Firebase. Vui lòng thử lại sau hoặc dùng Google/Email.',
+        showConsoleHint: false,
+      };
+    case 'auth/captcha-check-failed':
+      return {
+        message: 'Xác thực chống robot (reCAPTCHA) không thành công. Vui lòng thử lại.',
+        showConsoleHint: false,
       };
     case 'auth/invalid-email':
       return { message: 'Địa chỉ email không hợp lệ.', showConsoleHint: false };
@@ -333,7 +398,7 @@ function mapAuthError(err: unknown): { message: string; showConsoleHint: boolean
     case 'auth/account-exists-with-different-credential':
       return {
         message:
-          'Email này đã liên kết với phương thức đăng nhập khác (ví dụ Google). Hãy đăng nhập bằng phương thức cũ.',
+          'Tài khoản này đã liên kết với phương thức đăng nhập khác (ví dụ Google). Hãy đăng nhập bằng phương thức cũ.',
         showConsoleHint: false,
       };
     case 'auth/network-request-failed':
@@ -415,7 +480,7 @@ function concatUint8Arrays(arrays: Uint8Array[]): Uint8Array {
 function isUserVerifiedForCloud(user: User | null): boolean {
   if (!user) return false;
   if (user.emailVerified) return true;
-  return user.providerData.some((p) => p.providerId === 'facebook.com');
+  return user.providerData.some((p) => p.providerId === 'facebook.com' || p.providerId === 'phone');
 }
 
 function isVerifiedSignedIn(): boolean {
@@ -438,11 +503,11 @@ async function ensureUserProfile(user: User): Promise<UserProfileDoc | null> {
   }
 
   const providers = extractProviders(user);
-  const fallbackName = sanitizeText(
-    user.displayName || (user.email ? user.email.split('@')[0] : 'HLV'),
-    'Huấn Luyện Viên',
-    MAX_DISPLAY_NAME_LEN
-  );
+  const preferredName =
+    pendingPhoneCoachName ||
+    user.displayName ||
+    (user.email ? user.email.split('@')[0] : user.phoneNumber ? `HLV ${user.phoneNumber.slice(-4)}` : 'HLV');
+  const fallbackName = sanitizeText(preferredName, 'Huấn Luyện Viên', MAX_DISPLAY_NAME_LEN);
 
   if (!snap.exists()) {
     const newProfile = {
@@ -1114,6 +1179,134 @@ async function handlePasswordReset(email: string): Promise<void> {
   }
 }
 
+function resetRecaptchaVerifier(): void {
+  if (recaptchaVerifier) {
+    try {
+      recaptchaVerifier.clear();
+    } catch {
+      // Ignore cleanup errors if widget was already torn down
+    }
+    recaptchaVerifier = null;
+  }
+  const existingEl = document.getElementById('firebase-recaptcha-container');
+  if (existingEl) {
+    existingEl.remove();
+  }
+}
+
+function ensureRecaptchaVerifier(): RecaptchaVerifier {
+  resetRecaptchaVerifier();
+  const container = document.createElement('div');
+  container.id = 'firebase-recaptcha-container';
+  container.style.cssText = 'position:fixed;bottom:0;right:0;z-index:20000;';
+  document.body.appendChild(container);
+
+  recaptchaVerifier = new RecaptchaVerifier(auth, container, {
+    size: 'invisible',
+    'expired-callback': () => {
+      resetRecaptchaVerifier();
+    },
+  });
+  return recaptchaVerifier;
+}
+
+function clearPhoneFlowState(): void {
+  phoneConfirmation = null;
+  pendingPhoneE164 = '';
+  pendingPhoneCoachName = '';
+  resetRecaptchaVerifier();
+}
+
+async function handlePhoneSendOtp(
+  countryCode: string,
+  rawPhone: string,
+  coachName: string
+): Promise<void> {
+  if (isAuthBusy) return;
+  pendingPhoneCountryCode = countryCode || '+84';
+  pendingPhoneRaw = rawPhone.trim();
+  pendingPhoneCoachName = sanitizeText(coachName, '', MAX_DISPLAY_NAME_LEN);
+
+  const normalized = normalizePhoneE164(pendingPhoneCountryCode, pendingPhoneRaw);
+  if (!normalized) {
+    authErrorMsg =
+      'Số điện thoại chưa hợp lệ. Hãy nhập số di động đúng (VD: 0912345678 hoặc kèm mã quốc gia +84912345678).';
+    renderAllUI();
+    return;
+  }
+
+  isAuthBusy = true;
+  authErrorMsg = '';
+  authInfoMsg = '';
+  showProviderConsoleHint = false;
+  renderAllUI();
+
+  try {
+    const verifier = ensureRecaptchaVerifier();
+    const confirmation = await signInWithPhoneNumber(auth, normalized, verifier);
+    phoneConfirmation = confirmation;
+    pendingPhoneE164 = normalized;
+    authInfoMsg = `Đã gửi mã OTP 6 chữ số qua SMS tới ${normalized}. Vui lòng nhập mã bên dưới để hoàn tất!`;
+    toast(`📲 Đã gửi mã OTP tới ${normalized}!`, '#0AC8B9');
+  } catch (error) {
+    resetRecaptchaVerifier();
+    const mapped = mapAuthError(error);
+    authErrorMsg = mapped.message;
+    showProviderConsoleHint = mapped.showConsoleHint;
+  } finally {
+    isAuthBusy = false;
+    renderAllUI();
+  }
+}
+
+async function handlePhoneVerifyOtp(rawOtp: string): Promise<void> {
+  if (isAuthBusy || !phoneConfirmation) return;
+  const otp = String(rawOtp || '').replace(/\D/g, '');
+  if (otp.length < 6) {
+    authErrorMsg = 'Vui lòng nhập đủ 6 chữ số mã OTP trong tin nhắn SMS.';
+    renderAllUI();
+    return;
+  }
+
+  isAuthBusy = true;
+  authErrorMsg = '';
+  authInfoMsg = '';
+  showProviderConsoleHint = false;
+  renderAllUI();
+
+  const desiredName = pendingPhoneCoachName;
+  try {
+    const cred = await phoneConfirmation.confirm(otp);
+    if (desiredName && (!cred.user.displayName || cred.user.displayName !== desiredName)) {
+      await updateProfile(cred.user, { displayName: desiredName });
+      const uid = sanitizeId(cred.user.uid, '', MAX_ID_LEN);
+      if (uid && userProfile && userProfile.displayName !== desiredName) {
+        try {
+          await updateDoc(doc(db, 'users', uid), {
+            displayName: desiredName,
+            updatedAt: serverTimestamp(),
+          });
+          userProfile.displayName = desiredName;
+        } catch {
+          // Profile may still be initializing via onAuthStateChanged
+        }
+      }
+    }
+    clearPhoneFlowState();
+    toast(
+      `✅ Xác thực SĐT thành công! Chào mừng ${desiredName || cred.user.displayName || cred.user.phoneNumber || 'HLV'}!`,
+      '#22C55E'
+    );
+  } catch (error) {
+    const mapped = mapAuthError(error);
+    authErrorMsg = mapped.message;
+    showProviderConsoleHint = mapped.showConsoleHint;
+  } finally {
+    isAuthBusy = false;
+    renderAllUI();
+  }
+}
+
 async function handleResendVerification(): Promise<void> {
   if (!currentUser || isAuthBusy) return;
   isAuthBusy = true;
@@ -1283,7 +1476,7 @@ function renderStartAuthBar(): void {
           ${renderAvatarHtml(null, 38)}
           <div>
             <div class="font-title text-gold-bright" style="font-size:14px;">☁️ Tài Khoản & Lưu Game Đám Mây</div>
-            <div class="text-muted" style="font-size:12px;">Đăng nhập bằng Google, Facebook hoặc Email để đồng bộ đội tuyển trên mọi thiết bị</div>
+            <div class="text-muted" style="font-size:12px;">Đăng nhập bằng Google, Facebook, SĐT hoặc Email để đồng bộ đội tuyển trên mọi thiết bị</div>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
@@ -1386,26 +1579,47 @@ function renderSignedOutModalContent(): string {
     <div class="flex gap-2 mb-3">
       <button type="button" class="btn btn-sm ${activeAuthTab === 'login' ? 'btn-gold' : 'btn-ghost'}" style="flex:1;" data-auth-tab="login">Đăng Nhập</button>
       <button type="button" class="btn btn-sm ${activeAuthTab === 'register' ? 'btn-cyan' : 'btn-ghost'}" style="flex:1;" data-auth-tab="register">Tạo Tài Khoản</button>
-      <button type="button" class="btn btn-sm ${activeAuthTab === 'reset' ? 'btn-gold' : 'btn-ghost'}" style="flex:0.85;" data-auth-tab="reset">Quên MK</button>
+      <button type="button" class="btn btn-sm ${activeAuthTab === 'phone' ? 'btn-green' : 'btn-ghost'}" style="flex:1;" data-auth-tab="phone">📱 SĐT (OTP)</button>
     </div>`;
 
   let formHtml = '';
   if (activeAuthTab === 'login') {
-    formHtml = `
-      ${socialSection}
-      <form id="cloudLoginForm" class="flex flex-col gap-2">
-        <div>
-          <label class="text-muted" style="font-size:11.5px;display:block;margin-bottom:4px;">Email</label>
-          <input id="authLoginEmail" type="email" autocomplete="email" placeholder="hlv@example.com" required style="width:100%;" />
-        </div>
-        <div>
-          <label class="text-muted" style="font-size:11.5px;display:block;margin-bottom:4px;">Mật khẩu</label>
-          <input id="authLoginPass" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu" required style="width:100%;" />
-        </div>
-        <button type="submit" class="btn btn-gold mt-2" style="width:100%;padding:10px;" ${isAuthBusy ? 'disabled' : ''}>
-          ${isAuthBusy ? '⏳ Đang đăng nhập...' : '🔐 Đăng Nhập Vào Tài Khoản'}
-        </button>
-      </form>`;
+    if (showForgotPassword) {
+      formHtml = `
+        <form id="cloudResetForm" class="flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <strong class="text-gold-bright" style="font-size:13.5px;">🔑 Đặt Lại Mật Khẩu</strong>
+            <button type="button" id="btnBackToLogin" class="btn btn-sm btn-ghost" style="padding:3px 8px;font-size:11.5px;" ${isAuthBusy ? 'disabled' : ''}>← Quay lại Đăng Nhập</button>
+          </div>
+          <p class="text-muted" style="font-size:12.5px;">Nhập email đã đăng ký tài khoản mật khẩu. Hệ thống sẽ gửi đường dẫn đặt lại mật khẩu vào hộp thư của bạn.</p>
+          <div>
+            <label class="text-muted" style="font-size:11.5px;display:block;margin-bottom:4px;">Email tài khoản</label>
+            <input id="authResetEmail" type="email" autocomplete="email" value="${esc(pendingResetEmail)}" placeholder="hlv@example.com" required style="width:100%;" />
+          </div>
+          <button type="submit" class="btn btn-gold mt-2" style="width:100%;padding:10px;" ${isAuthBusy ? 'disabled' : ''}>
+            ${isAuthBusy ? '⏳ Đang gửi...' : '📧 Gửi Email Đặt Lại Mật Khẩu'}
+          </button>
+        </form>`;
+    } else {
+      formHtml = `
+        ${socialSection}
+        <form id="cloudLoginForm" class="flex flex-col gap-2">
+          <div>
+            <label class="text-muted" style="font-size:11.5px;display:block;margin-bottom:4px;">Email</label>
+            <input id="authLoginEmail" type="email" autocomplete="email" value="${esc(pendingResetEmail)}" placeholder="hlv@example.com" required style="width:100%;" />
+          </div>
+          <div>
+            <div class="flex items-center justify-between" style="margin-bottom:4px;">
+              <label class="text-muted" style="font-size:11.5px;">Mật khẩu</label>
+              <button type="button" id="btnOpenForgotPass" style="background:none;border:none;padding:0;color:var(--cyan);font-size:11.5px;cursor:pointer;text-decoration:underline;" ${isAuthBusy ? 'disabled' : ''}>Quên mật khẩu?</button>
+            </div>
+            <input id="authLoginPass" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu" required style="width:100%;" />
+          </div>
+          <button type="submit" class="btn btn-gold mt-2" style="width:100%;padding:10px;" ${isAuthBusy ? 'disabled' : ''}>
+            ${isAuthBusy ? '⏳ Đang đăng nhập...' : '🔐 Đăng Nhập Vào Tài Khoản'}
+          </button>
+        </form>`;
+    }
   } else if (activeAuthTab === 'register') {
     formHtml = `
       ${socialSection}
@@ -1432,18 +1646,65 @@ function renderSignedOutModalContent(): string {
           ${isAuthBusy ? '⏳ Đang tạo tài khoản...' : '✨ Tạo Tài Khoản Mới'}
         </button>
       </form>`;
-  } else {
-    formHtml = `
-      <form id="cloudResetForm" class="flex flex-col gap-2">
-        <p class="text-muted" style="font-size:12.5px;">Nhập email đã đăng ký tài khoản mật khẩu. Hệ thống sẽ gửi đường dẫn đặt lại mật khẩu vào hộp thư của bạn.</p>
-        <div>
-          <label class="text-muted" style="font-size:11.5px;display:block;margin-bottom:4px;">Email tài khoản</label>
-          <input id="authResetEmail" type="email" autocomplete="email" placeholder="hlv@example.com" required style="width:100%;" />
-        </div>
-        <button type="submit" class="btn btn-gold mt-2" style="width:100%;padding:10px;" ${isAuthBusy ? 'disabled' : ''}>
-          ${isAuthBusy ? '⏳ Đang gửi...' : '📧 Gửi Email Đặt Lại Mật Khẩu'}
-        </button>
-      </form>`;
+  } else if (activeAuthTab === 'phone') {
+    const countryOptions = [
+      { code: '+84', label: '🇻🇳 +84 (VN)' },
+      { code: '+1', label: '🇺🇸 +1 (US/CA)' },
+      { code: '+82', label: '🇰🇷 +82 (KR)' },
+      { code: '+81', label: '🇯🇵 +81 (JP)' },
+      { code: '+65', label: '🇸🇬 +65 (SG)' },
+      { code: '+61', label: '🇦🇺 +61 (AU)' },
+      { code: '+44', label: '🇬🇧 +44 (UK)' },
+    ];
+    if (!phoneConfirmation) {
+      formHtml = `
+        <form id="cloudPhoneSendForm" class="flex flex-col gap-2">
+          <p class="text-muted" style="font-size:12px;">
+            Tạo tài khoản mới hoặc đăng nhập nhanh bằng <b>Số Điện Thoại (SMS OTP)</b>. Nếu SĐT chưa có tài khoản, hệ thống sẽ tự động tạo mới cho bạn.
+          </p>
+          <div>
+            <label class="text-muted" style="font-size:11.5px;display:block;margin-bottom:4px;">Tên HLV hiển thị (tùy chọn khi tạo mới)</label>
+            <input id="authPhoneName" type="text" maxlength="${MAX_DISPLAY_NAME_LEN}" value="${esc(pendingPhoneCoachName)}" placeholder="VD: HLV kkOma, HLV Khôi..." style="width:100%;" />
+          </div>
+          <div>
+            <label class="text-muted" style="font-size:11.5px;display:block;margin-bottom:4px;">Số điện thoại</label>
+            <div style="display:grid;grid-template-columns:126px 1fr;gap:8px;">
+              <select id="authPhoneCode" style="width:100%;">
+                ${countryOptions
+                  .map(
+                    (opt) =>
+                      `<option value="${opt.code}" ${pendingPhoneCountryCode === opt.code ? 'selected' : ''}>${opt.label}</option>`
+                  )
+                  .join('')}
+              </select>
+              <input id="authPhoneNumber" type="tel" autocomplete="tel" value="${esc(pendingPhoneRaw)}" placeholder="0912 345 678" required style="width:100%;" />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-green mt-2" style="width:100%;padding:10px;" ${isAuthBusy ? 'disabled' : ''}>
+            ${isAuthBusy ? '⏳ Đang gửi mã OTP...' : '📲 Gửi Mã Xác Thực OTP (SMS)'}
+          </button>
+        </form>`;
+    } else {
+      formHtml = `
+        <form id="cloudPhoneVerifyForm" class="flex flex-col gap-2">
+          <div class="card" style="padding:10px 12px;border-color:rgba(10,200,185,0.45);background:rgba(10,40,60,0.45);font-size:12.5px;">
+            <div class="flex items-center justify-between gap-2">
+              <span>Mã OTP đã gửi tới <b class="text-cyan">${esc(pendingPhoneE164)}</b></span>
+              <button type="button" id="btnPhoneChangeNumber" class="btn btn-sm btn-ghost" style="padding:2px 8px;font-size:11px;" ${isAuthBusy ? 'disabled' : ''}>Đổi SĐT</button>
+            </div>
+          </div>
+          <div>
+            <label class="text-muted" style="font-size:11.5px;display:block;margin-bottom:4px;">Nhập mã OTP (6 chữ số)</label>
+            <input id="authPhoneOtp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required style="width:100%;text-align:center;font-size:18px;letter-spacing:6px;font-weight:700;" />
+          </div>
+          <button type="submit" class="btn btn-green mt-2" style="width:100%;padding:10px;" ${isAuthBusy ? 'disabled' : ''}>
+            ${isAuthBusy ? '⏳ Đang xác thực...' : '✅ Xác Nhận OTP & Tạo / Đăng Nhập'}
+          </button>
+          <button type="button" id="btnPhoneResendOtp" class="btn btn-sm btn-ghost" style="width:100%;" ${isAuthBusy ? 'disabled' : ''}>
+            🔄 Gửi lại mã OTP mới
+          </button>
+        </form>`;
+    }
   }
 
   const alertHtml = `
@@ -1456,7 +1717,7 @@ function renderSignedOutModalContent(): string {
                 ? `<div class="mt-2" style="font-size:11.5px;color:#FDE68A;">
                     👉 Hướng dẫn nhanh: Mở <b>Firebase Console → Authentication → Sign-in method</b> tại:<br/>
                     <span style="word-break:break-all;color:#67E8F9;user-select:all;">${esc(consoleProvidersUrl)}</span><br/>
-                    sau đó bật <b>Email/Password</b> và/hoặc <b>Facebook</b>. (Đăng nhập <b>Google</b> đã hoạt động ngay!)
+                    sau đó bật <b>Phone (SĐT)</b>, <b>Email/Password</b> và/hoặc <b>Facebook</b>. (Đăng nhập <b>Google</b> đã hoạt động ngay!)
                   </div>`
                 : ''
             }
@@ -1537,7 +1798,7 @@ function renderSignedInModalContent(user: User): string {
                     <button type="button" id="btnStartEditName" class="btn btn-sm btn-ghost" style="padding:2px 6px;font-size:11px;" title="Đổi tên hiển thị">✏️</button>
                   </div>`
             }
-            <div class="text-muted" style="font-size:12px;">${esc(user.email || 'Tài khoản liên kết')}</div>
+            <div class="text-muted" style="font-size:12px;">${esc(user.email || user.phoneNumber || 'Tài khoản liên kết')}</div>
             <div class="flex flex-wrap items-center gap-1 mt-1">
               ${providers
                 .map((p) => `<span class="badge tier-A" style="font-size:10px;">${esc(getProviderLabel(p))}</span>`)
@@ -1695,12 +1956,39 @@ function wireModalEvents(overlay: HTMLElement): void {
   overlay.querySelectorAll<HTMLElement>('[data-auth-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
       activeAuthTab = (btn.dataset.authTab as AuthTab) || 'login';
+      showForgotPassword = false;
       authErrorMsg = '';
       authInfoMsg = '';
       showProviderConsoleHint = false;
       renderModal();
     });
   });
+
+  const openForgotBtn = overlay.querySelector('#btnOpenForgotPass');
+  if (openForgotBtn) {
+    openForgotBtn.addEventListener('click', () => {
+      const typedEmail = (overlay.querySelector('#authLoginEmail') as HTMLInputElement)?.value?.trim() || '';
+      if (typedEmail) pendingResetEmail = typedEmail;
+      showForgotPassword = true;
+      authErrorMsg = '';
+      authInfoMsg = '';
+      showProviderConsoleHint = false;
+      renderModal();
+    });
+  }
+
+  const backToLoginBtn = overlay.querySelector('#btnBackToLogin');
+  if (backToLoginBtn) {
+    backToLoginBtn.addEventListener('click', () => {
+      const typedEmail = (overlay.querySelector('#authResetEmail') as HTMLInputElement)?.value?.trim() || '';
+      if (typedEmail) pendingResetEmail = typedEmail;
+      showForgotPassword = false;
+      authErrorMsg = '';
+      authInfoMsg = '';
+      showProviderConsoleHint = false;
+      renderModal();
+    });
+  }
 
   const googleBtn = overlay.querySelector('#btnAuthGoogle');
   if (googleBtn) googleBtn.addEventListener('click', () => void handleGoogleLogin());
@@ -1735,7 +2023,45 @@ function wireModalEvents(overlay: HTMLElement): void {
     resetForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const email = (overlay.querySelector('#authResetEmail') as HTMLInputElement)?.value || '';
+      pendingResetEmail = email.trim();
       void handlePasswordReset(email);
+    });
+  }
+
+  const phoneSendForm = overlay.querySelector<HTMLFormElement>('#cloudPhoneSendForm');
+  if (phoneSendForm) {
+    phoneSendForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const code = (overlay.querySelector('#authPhoneCode') as HTMLSelectElement)?.value || '+84';
+      const phone = (overlay.querySelector('#authPhoneNumber') as HTMLInputElement)?.value || '';
+      const name = (overlay.querySelector('#authPhoneName') as HTMLInputElement)?.value || '';
+      void handlePhoneSendOtp(code, phone, name);
+    });
+  }
+
+  const phoneVerifyForm = overlay.querySelector<HTMLFormElement>('#cloudPhoneVerifyForm');
+  if (phoneVerifyForm) {
+    phoneVerifyForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const otp = (overlay.querySelector('#authPhoneOtp') as HTMLInputElement)?.value || '';
+      void handlePhoneVerifyOtp(otp);
+    });
+  }
+
+  const changePhoneBtn = overlay.querySelector('#btnPhoneChangeNumber');
+  if (changePhoneBtn) {
+    changePhoneBtn.addEventListener('click', () => {
+      clearPhoneFlowState();
+      authErrorMsg = '';
+      authInfoMsg = '';
+      renderModal();
+    });
+  }
+
+  const resendOtpBtn = overlay.querySelector('#btnPhoneResendOtp');
+  if (resendOtpBtn) {
+    resendOtpBtn.addEventListener('click', () => {
+      void handlePhoneSendOtp(pendingPhoneCountryCode, pendingPhoneRaw, pendingPhoneCoachName);
     });
   }
 
@@ -1869,6 +2195,7 @@ function renderModal(): void {
   if (!modalOpen) {
     overlay.classList.add('hidden');
     overlay.innerHTML = '';
+    resetRecaptchaVerifier();
     return;
   }
 
@@ -1917,6 +2244,7 @@ window.CloudAuth = {
     if (!currentUser) {
       activeAuthTab = initialTab;
     }
+    showForgotPassword = false;
     authErrorMsg = '';
     authInfoMsg = '';
     showProviderConsoleHint = false;
