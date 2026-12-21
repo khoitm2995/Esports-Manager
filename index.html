@@ -15714,7 +15714,9 @@ function renderPlayerDetailCard(p, idx, isStarter) {
   const weekUndos = getPlayerWeekUndoList(p);
   const totalRefundTp = weekUndos.reduce((s, u) => s + u.cost, 0);
 
-  const curMyReg = getPlayerTeam()?.region;
+  const team = getPlayerTeam();
+  const curMyReg = team?.region;
+  const trainCap = getPlayerTrainingSeasonCap(p, team);
   const resInfo = getPlayerResidencyStatus(p, curMyReg);
   const resBadge = resInfo.naturalized
     ? `<span class="badge tier-A" style="font-size:9px;" title="Đã thi đấu đủ 3 năm tại ${curMyReg} — được tính là Nội binh">🛂 Nhập tịch ${curMyReg}</span>`
@@ -15761,7 +15763,7 @@ function renderPlayerDetailCard(p, idx, isStarter) {
       <span class="badge tag-${ps.res}">${ps.name}</span>
       ${p.rookieNerves ? '<span class="badge tier-D" title="Tân binh bị trừ nhẹ Đầu trận tại giải Quốc tế — xóa bằng buổi Phân Tích VOD">⚠️ Tân binh run tay</span>' : ''}
       <span class="badge ${(p.personalTp || 0) > 0 ? 'tier-S' : 'tier-B'}" style="font-size:10px;${(p.personalTp || 0) > 0 ? 'background:rgba(245,158,11,0.22);border-color:#F59E0B;color:#FDE68A;' : ''}" title="Điểm TP Riêng tích lũy từ danh hiệu MVP của ${escHtml(p.name)}. Khi nâng chỉ số sẽ tự ưu tiên dùng TP Riêng trước, phần thiếu cộng dồn từ TP Đội (${G.tp} TP). Tổng khả dụng: ${(p.personalTp || 0) + (G.tp || 0)} TP.">⭐ TP Riêng: <b>${Math.floor(p.personalTp || 0)}</b> <span style="opacity:0.8;">(+${G.tp} TP Đội = ${Math.floor(p.personalTp || 0) + (G.tp || 0)})</span></span>
-      <span class="text-muted" style="font-size:10.5px;margin-left:auto;">🏋️ Tập: <b class="${(p.seasonTrainingStatGain || 0) >= getPlayerTrainingSeasonCap(p, team) ? 'text-gold' : 'text-cyan'}" title="Trần tăng chỉ số từ Huấn Luyện nhóm mùa này (mở rộng theo Ban HLV & độ tuổi)">${p.seasonTrainingStatGain || 0}/${getPlayerTrainingSeasonCap(p, team)}</b> • 📈 Trận: <b class="text-cyan">${p.seasonStatGain || 0}/12</b> • TP mùa: <b class="${(p.seasonManualTpGain || 0) >= MAX_MANUAL_TP_GAINS_PER_SEASON ? 'text-gold' : 'text-green'}">${p.seasonManualTpGain || 0}/${MAX_MANUAL_TP_GAINS_PER_SEASON}</b> • MVP: <b class="text-gold">${Math.round(p.mvpPoints || 0)}</b></span>
+      <span class="text-muted" style="font-size:10.5px;margin-left:auto;">🏋️ Tập: <b class="${(p.seasonTrainingStatGain || 0) >= trainCap ? 'text-gold' : 'text-cyan'}" title="Trần tăng chỉ số từ Huấn Luyện nhóm mùa này (mở rộng theo Ban HLV & độ tuổi)">${p.seasonTrainingStatGain || 0}/${trainCap}</b> • 📈 Trận: <b class="text-cyan">${p.seasonStatGain || 0}/12</b> • TP mùa: <b class="${(p.seasonManualTpGain || 0) >= MAX_MANUAL_TP_GAINS_PER_SEASON ? 'text-gold' : 'text-green'}">${p.seasonManualTpGain || 0}/${MAX_MANUAL_TP_GAINS_PER_SEASON}</b> • MVP: <b class="text-gold">${Math.round(p.mvpPoints || 0)}</b></span>
     </div>
     ${awardPills ? `<div class="flex flex-wrap items-center gap-1">${awardPills}</div>` : ''}
     ${p.legacyTrait ? `<div class="text-gold" style="font-size:11px;">🌟 ${p.legacyTrait}</div>` : ''}
