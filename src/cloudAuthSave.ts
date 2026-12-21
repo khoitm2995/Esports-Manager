@@ -27,9 +27,9 @@ import {
 import {
   FIREBASE_PROJECT_ID,
   FIRESTORE_DATABASE_ID,
-  appleProvider,
   auth,
   db,
+  facebookProvider,
   googleProvider,
 } from './firebase';
 import { OperationType, handleFirestoreError } from './firestoreErrors';
@@ -46,7 +46,7 @@ const MAX_CHUNK_BYTES = 450_000;
 const MAX_CHUNKS = 20;
 const MAX_TOTAL_BYTES = 10_000_000;
 const ID_PATTERN = /^[a-zA-Z0-9_\-]+$/;
-const ALLOWED_PROVIDERS = new Set(['google.com', 'apple.com', 'password']);
+const ALLOWED_PROVIDERS = new Set(['google.com', 'facebook.com', 'apple.com', 'password']);
 
 const SLOT_DEFS = [
   { id: 'slot_auto', label: 'Tự Động Đồng Bộ (Auto)', isAuto: true },
@@ -268,6 +268,7 @@ function getInitials(name: string): string {
 
 function getProviderLabel(providerId: string): string {
   if (providerId === 'google.com') return 'Google';
+  if (providerId === 'facebook.com') return 'Facebook';
   if (providerId === 'apple.com') return 'Apple';
   if (providerId === 'password') return 'Email';
   return providerId;
@@ -306,7 +307,7 @@ function mapAuthError(err: unknown): { message: string; showConsoleHint: boolean
     case 'auth/configuration-not-found':
       return {
         message:
-          'Phương thức đăng nhập này chưa được bật trong Firebase Console. Hiện tại Google đã sẵn sàng ngay; bạn có thể bật thêm Email/Mật khẩu và Apple trong mục Authentication → Sign-in method.',
+          'Phương thức đăng nhập này chưa được bật trong Firebase Console. Hiện tại Google đã sẵn sàng ngay; bạn có thể bật thêm Email/Mật khẩu và Facebook trong mục Authentication → Sign-in method.',
         showConsoleHint: true,
       };
     case 'auth/invalid-email':
@@ -319,7 +320,7 @@ function mapAuthError(err: unknown): { message: string; showConsoleHint: boolean
       return { message: 'Email hoặc mật khẩu chưa chính xác.', showConsoleHint: false };
     case 'auth/email-already-in-use':
       return {
-        message: 'Email này đã được đăng ký. Hãy chuyển sang tab Đăng Nhập hoặc dùng Google/Apple.',
+        message: 'Email này đã được đăng ký. Hãy chuyển sang tab Đăng Nhập hoặc dùng Google/Facebook.',
         showConsoleHint: false,
       };
     case 'auth/weak-password':
@@ -411,12 +412,18 @@ function concatUint8Arrays(arrays: Uint8Array[]): Uint8Array {
 }
 
 // ==================== FIRESTORE OPERATIONS ====================
+function isUserVerifiedForCloud(user: User | null): boolean {
+  if (!user) return false;
+  if (user.emailVerified) return true;
+  return user.providerData.some((p) => p.providerId === 'facebook.com');
+}
+
 function isVerifiedSignedIn(): boolean {
-  return Boolean(authReady && currentUser && currentUser.emailVerified);
+  return Boolean(authReady && currentUser && isUserVerifiedForCloud(currentUser));
 }
 
 async function ensureUserProfile(user: User): Promise<UserProfileDoc | null> {
-  if (!user.emailVerified) return null;
+  if (!isUserVerifiedForCloud(user)) return null;
   const uid = sanitizeId(user.uid, '', MAX_ID_LEN);
   if (!uid) return null;
 
@@ -966,7 +973,7 @@ async function handleGoogleLogin(): Promise<void> {
   }
 }
 
-async function handleAppleLogin(): Promise<void> {
+async function handleFacebookLogin(): Promise<void> {
   if (isAuthBusy) return;
   isAuthBusy = true;
   authErrorMsg = '';
@@ -975,8 +982,8 @@ async function handleAppleLogin(): Promise<void> {
   renderAllUI();
 
   try {
-    const cred = await signInWithPopup(auth, appleProvider);
-    toast(`✅ Đăng nhập Apple thành công (${cred.user.displayName || cred.user.email || 'HLV'})!`, '#22C55E');
+    const cred = await signInWithPopup(auth, facebookProvider);
+    toast(`✅ Đăng nhập Facebook thành công (${cred.user.displayName || cred.user.email || 'HLV'})!`, '#22C55E');
   } catch (error) {
     const mapped = mapAuthError(error);
     authErrorMsg = mapped.message;
@@ -1137,7 +1144,7 @@ async function handleRecheckVerification(): Promise<void> {
     await currentUser.reload();
     await currentUser.getIdToken(true);
     currentUser = auth.currentUser;
-    if (currentUser?.emailVerified) {
+    if (isUserVerifiedForCloud(currentUser) && currentUser) {
       authInfoMsg = 'Email đã được xác minh thành công! Đã mở khóa Lưu Đám Mây.';
       toast('✅ Tài khoản đã được xác minh! Đã mở khóa Lưu Đám Mây.', '#22C55E');
       await ensureUserProfile(currentUser);
@@ -1253,8 +1260,8 @@ function renderGoogleSvg(): string {
   return `<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true" style="flex-shrink:0;"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`;
 }
 
-function renderAppleSvg(): string {
-  return `<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="flex-shrink:0;"><path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/></svg>`;
+function renderFacebookSvg(): string {
+  return `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="flex-shrink:0;"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>`;
 }
 
 function renderStartAuthBar(): void {
@@ -1276,7 +1283,7 @@ function renderStartAuthBar(): void {
           ${renderAvatarHtml(null, 38)}
           <div>
             <div class="font-title text-gold-bright" style="font-size:14px;">☁️ Tài Khoản & Lưu Game Đám Mây</div>
-            <div class="text-muted" style="font-size:12px;">Đăng nhập bằng Google, Apple hoặc Email để đồng bộ đội tuyển trên mọi thiết bị</div>
+            <div class="text-muted" style="font-size:12px;">Đăng nhập bằng Google, Facebook hoặc Email để đồng bộ đội tuyển trên mọi thiết bị</div>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
@@ -1290,7 +1297,8 @@ function renderStartAuthBar(): void {
   const name = getDisplayNameForUser(currentUser);
   const latest = getMostRecentCloudSlot();
   const count = Object.keys(cloudSlots).length;
-  const verifiedBadge = currentUser.emailVerified
+  const isVerified = isUserVerifiedForCloud(currentUser);
+  const verifiedBadge = isVerified
     ? `<span class="badge tier-A" style="font-size:10px;">☁️ Đã bật Đám mây (${count}/5 ô)</span>`
     : `<span class="badge tier-C" style="font-size:10px;">⚠️ Chưa xác minh email</span>`;
 
@@ -1309,7 +1317,7 @@ function renderStartAuthBar(): void {
                 ? `Bản lưu mới nhất: <b class="text-cyan">${esc(latest.teamName)}</b> (${esc(latest.teamRegion)} • Mùa ${latest.season} T${latest.week} • OVR ${latest.ovr})`
                 : isLoadingSlots
                   ? 'Đang kiểm tra các bản lưu trên Đám mây...'
-                  : currentUser.emailVerified
+                  : isVerified
                     ? 'Chưa có bản lưu nào trên Đám mây — chọn đội bên dưới để bắt đầu!'
                     : 'Xác minh email để tải & đồng bộ bản lưu Đám mây'
             }
@@ -1318,7 +1326,7 @@ function renderStartAuthBar(): void {
       </div>
       <div class="flex flex-wrap items-center gap-2">
         ${
-          latest && currentUser.emailVerified
+          latest && isVerified
             ? `<button class="btn btn-sm btn-green" onclick="window.CloudAuth.loadLatestCloudSave()" ${isSyncing ? 'disabled' : ''}>📥 Tiếp Tục Bản Lưu Cloud</button>`
             : ''
         }
@@ -1345,12 +1353,13 @@ function renderTopAuthButton(): void {
   }
 
   const shortName = getDisplayNameForUser(currentUser).slice(0, 12);
-  const icon = isSyncing ? '⏳' : currentUser.emailVerified ? '☁️' : '⚠️';
+  const isVerified = isUserVerifiedForCloud(currentUser);
+  const icon = isSyncing ? '⏳' : isVerified ? '☁️' : '⚠️';
   btn.innerHTML = `${icon} ${esc(shortName)}`;
-  btn.title = currentUser.emailVerified
+  btn.title = isVerified
     ? `Tài khoản: ${getDisplayNameForUser(currentUser)} — Nhấn để mở Lưu Đám Mây`
     : 'Email chưa xác minh — Nhấn để xem hướng dẫn xác minh';
-  btn.style.borderColor = currentUser.emailVerified ? 'rgba(10,200,185,0.65)' : 'rgba(245,158,11,0.75)';
+  btn.style.borderColor = isVerified ? 'rgba(10,200,185,0.65)' : 'rgba(245,158,11,0.75)';
 }
 
 function renderSignedOutModalContent(): string {
@@ -1362,9 +1371,9 @@ function renderSignedOutModalContent(): string {
         ${renderGoogleSvg()}
         <span>Google</span>
       </button>
-      <button type="button" id="btnAuthApple" class="btn" ${isAuthBusy ? 'disabled' : ''} style="background:#000000;color:#ffffff;border-color:#374151;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 12px;font-weight:700;">
-        ${renderAppleSvg()}
-        <span>Apple</span>
+      <button type="button" id="btnAuthFacebook" class="btn" ${isAuthBusy ? 'disabled' : ''} style="background:#1877F2;color:#ffffff;border-color:#166FE5;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 12px;font-weight:700;">
+        ${renderFacebookSvg()}
+        <span>Facebook</span>
       </button>
     </div>
     <div style="display:flex;align-items:center;gap:10px;margin:12px 0 14px;color:var(--text-muted);font-size:11.5px;">
@@ -1447,7 +1456,7 @@ function renderSignedOutModalContent(): string {
                 ? `<div class="mt-2" style="font-size:11.5px;color:#FDE68A;">
                     👉 Hướng dẫn nhanh: Mở <b>Firebase Console → Authentication → Sign-in method</b> tại:<br/>
                     <span style="word-break:break-all;color:#67E8F9;user-select:all;">${esc(consoleProvidersUrl)}</span><br/>
-                    sau đó bật <b>Email/Password</b> và/hoặc <b>Apple</b>. (Đăng nhập <b>Google</b> đã hoạt động ngay!)
+                    sau đó bật <b>Email/Password</b> và/hoặc <b>Facebook</b>. (Đăng nhập <b>Google</b> đã hoạt động ngay!)
                   </div>`
                 : ''
             }
@@ -1482,8 +1491,9 @@ function renderSignedInModalContent(user: User): string {
   const hasGame = Boolean(window.GameBridge?.hasActiveGame());
   const summary = hasGame ? window.GameBridge?.getGameSummary() : null;
   const autoSyncOn = userProfile ? userProfile.autoCloudSync : true;
+  const isVerified = isUserVerifiedForCloud(user);
 
-  const verifyBanner = !user.emailVerified
+  const verifyBanner = !isVerified
     ? `
       <div class="card mb-3" style="padding:12px;border-color:rgba(245,158,11,0.75);background:rgba(245,158,11,0.12);">
         <div style="font-weight:700;color:#FDE68A;font-size:13px;">⚠️ Tài khoản chưa xác minh Email</div>
@@ -1533,7 +1543,7 @@ function renderSignedInModalContent(user: User): string {
                 .map((p) => `<span class="badge tier-A" style="font-size:10px;">${esc(getProviderLabel(p))}</span>`)
                 .join('')}
               ${
-                user.emailVerified
+                isVerified
                   ? `<span class="badge tier-S" style="font-size:10px;">Đã xác minh</span>`
                   : `<span class="badge tier-C" style="font-size:10px;">Chờ xác minh</span>`
               }
@@ -1557,7 +1567,7 @@ function renderSignedInModalContent(user: User): string {
             </div>
           </div>
           ${
-            user.emailVerified
+            isVerified
               ? `<button type="button" id="btnQuickCloudSave" class="btn btn-sm btn-gold" ${isSyncing ? 'disabled' : ''}>${isSyncing ? '⏳ Đang lưu...' : '☁️ Lưu Ngay (Auto)'}</button>`
               : ''
           }
@@ -1565,7 +1575,7 @@ function renderSignedInModalContent(user: User): string {
       </div>`
       : '';
 
-  const controlsBar = user.emailVerified
+  const controlsBar = isVerified
     ? `
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div class="flex items-center gap-2">
@@ -1580,7 +1590,7 @@ function renderSignedInModalContent(user: User): string {
       </div>`
     : '';
 
-  const slotsHtml = user.emailVerified
+  const slotsHtml = isVerified
     ? `<div class="flex flex-col gap-2">
         ${SLOT_DEFS.map((def) => {
           const slot = cloudSlots[def.id];
@@ -1695,8 +1705,8 @@ function wireModalEvents(overlay: HTMLElement): void {
   const googleBtn = overlay.querySelector('#btnAuthGoogle');
   if (googleBtn) googleBtn.addEventListener('click', () => void handleGoogleLogin());
 
-  const appleBtn = overlay.querySelector('#btnAuthApple');
-  if (appleBtn) appleBtn.addEventListener('click', () => void handleAppleLogin());
+  const facebookBtn = overlay.querySelector('#btnAuthFacebook');
+  if (facebookBtn) facebookBtn.addEventListener('click', () => void handleFacebookLogin());
 
   const loginForm = overlay.querySelector<HTMLFormElement>('#cloudLoginForm');
   if (loginForm) {
@@ -1892,7 +1902,7 @@ onAuthStateChanged(auth, async (user) => {
   lastSyncedHash = '';
   renderAllUI();
 
-  if (user && user.emailVerified) {
+  if (user && isUserVerifiedForCloud(user)) {
     try {
       await ensureUserProfile(user);
       await fetchCloudSaveSlots(false);
