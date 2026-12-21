@@ -4424,6 +4424,8 @@ function runAiCoachTransferWave(phase = 'offseason_w2') {
             t.coaches[rk] = null;
             c.contractYears = 0;
             c.contractEndSeason = 0;
+            c.releasedByTeamId = t.id;
+            c.releasedSeason = G.season;
             syncCoachToPool(c);
             logCoachTransferEvent({
               kind: 'release',
@@ -4439,11 +4441,13 @@ function runAiCoachTransferWave(phase = 'offseason_w2') {
             });
             if (rk === 'draft' && c.ovr >= 82) headlines.push(`${c.name} rời ${t.short} (Tự Do)`);
           }
-        } else if (rk === 'draft' && perf.score <= -0.8 && c.ovr < targetOvr && Math.random() < 0.32) {
+        } else if (rk === 'draft' && perf.score <= -0.8 && c.ovr < targetOvr && c.lastTransferSeason !== G.season && Math.random() < 0.32) {
           // Dramatic Sacking of underperforming Head Coach!
           t.coaches[rk] = null;
           c.contractYears = 0;
           c.contractEndSeason = 0;
+          c.releasedByTeamId = t.id;
+          c.releasedSeason = G.season;
           syncCoachToPool(c);
           logCoachTransferEvent({
             kind: 'sack',
@@ -4502,6 +4506,7 @@ function runAiCoachTransferWave(phase = 'offseason_w2') {
       if (t.coaches[rk]) continue;
       const candidates = (G.availableCoaches || [])
         .filter(c => c.role === rk && !employedIds.has(c.id))
+        .filter(c => isFinal || !(c.releasedByTeamId === t.id && c.releasedSeason === G.season))
         .map(c => { initCoachAttributes(c, { seasonYear: G.season, employed: false }); return c; })
         .filter(c => isFinal || c.cost <= Math.max(150000, t.budget * 0.25))
         .sort((a, b) => b.ovr - a.ovr);
@@ -4519,6 +4524,10 @@ function runAiCoachTransferWave(phase = 'offseason_w2') {
       const hired = JSON.parse(JSON.stringify(pick));
       hired.contractYears = yrs;
       hired.contractEndSeason = G.season + yrs;
+      hired.lastTransferSeason = G.season;
+      hired.lastTransferWeek = G.week;
+      delete hired.releasedByTeamId;
+      delete hired.releasedSeason;
       t.coaches[rk] = hired;
       employedIds.add(hired.id);
       syncCoachToPool(hired);
@@ -4551,7 +4560,8 @@ function runAiCoachTransferWave(phase = 'offseason_w2') {
       (t.offseasonStrategy === 'contender' || t.ovr >= 84) &&
       t.budget >= 1500000 &&
       t.coaches?.draft &&
-      (t.coaches.draft.ovr || 75) < 83
+      (t.coaches.draft.ovr || 75) < 83 &&
+      t.coaches.draft.lastTransferSeason !== G.season
     );
 
     for (const buyer of richNeedHead) {
@@ -4560,7 +4570,7 @@ function runAiCoachTransferWave(phase = 'offseason_w2') {
       G.teams.forEach(seller => {
         if (seller.id === buyer.id || (playerTeam && seller.id === playerTeam.id)) return;
         const c = seller.coaches?.draft;
-        if (!c) return;
+        if (!c || c.lastTransferSeason === G.season) return;
         initCoachAttributes(c, { seasonYear: G.season, employed: true });
         if (c.ovr >= (buyer.coaches.draft.ovr || 75) + 4 && seller.ovr < buyer.ovr) {
           const isExp = (c.contractEndSeason || G.season) <= G.season;
@@ -4576,6 +4586,8 @@ function runAiCoachTransferWave(phase = 'offseason_w2') {
       const oldCoach = buyer.coaches.draft;
       oldCoach.contractYears = 0;
       oldCoach.contractEndSeason = 0;
+      oldCoach.releasedByTeamId = buyer.id;
+      oldCoach.releasedSeason = G.season;
       syncCoachToPool(oldCoach);
       employedIds.delete(oldCoach.id);
 
@@ -4585,6 +4597,10 @@ function runAiCoachTransferWave(phase = 'offseason_w2') {
       const moved = JSON.parse(JSON.stringify(chosen.c));
       moved.contractYears = 2;
       moved.contractEndSeason = G.season + 2;
+      moved.lastTransferSeason = G.season;
+      moved.lastTransferWeek = G.week;
+      delete moved.releasedByTeamId;
+      delete moved.releasedSeason;
       buyer.coaches.draft = moved;
       syncCoachToPool(moved);
       buyouts++;
@@ -6382,8 +6398,54 @@ function getPlayerResidencyStatus(p, region) {
   return { domestic: false, naturalized: false, tenure, needed: RESIDENCY_YEARS_REQUIRED };
 }
 
+function getRegionImportMax(region) {
+  return region === 'LCK' ? 1 : 2;
+}
+
+function getImportViolationToastMsg(region) {
+  if (region === 'CBLOL') {
+    return 'Vi phạm Luật CBLOL: Tối đa 2 ngoại binh + 1 suất LCS (tối thiểu 2 nội binh CBLOL) trong đội hình chính!';
+  }
+  if (region === 'LCK') {
+    return 'Vi phạm Luật LCK: Mỗi đội LCK chỉ được dùng tối đa 1 ngoại binh trong đội hình chính!';
+  }
+  return `Vi phạm Luật Ngoại Binh: Tối đa ${getRegionImportMax(region)} ngoại binh trong đội hình chính!`;
+}
+
+function getRegionImportBreakdown(players, region) {
+  const list = (players || []).filter(Boolean);
+  let domestic = 0, lcsPartners = 0, otherImports = 0;
+  list.forEach(p => {
+    if (isPlayerDomesticForRegion(p, region)) domestic++;
+    else if (region === 'CBLOL' && p.originRegion === 'LCS') lcsPartners++;
+    else otherImports++;
+  });
+  const lcsSlotUsed = region === 'CBLOL' ? Math.min(1, lcsPartners) : 0;
+  const overflowLcs = region === 'CBLOL' ? Math.max(0, lcsPartners - 1) : 0;
+  const effectiveImports = otherImports + overflowLcs;
+  const importMax = getRegionImportMax(region);
+  return {
+    domestic,
+    lcsPartners,
+    lcsSlotUsed,
+    lcsSlotMax: region === 'CBLOL' ? 1 : 0,
+    effectiveImports,
+    importMax,
+    valid: effectiveImports <= importMax
+  };
+}
+
+function getImportRuleLabel(team) {
+  if (!team) return 'Ngoại binh: 0/2';
+  const b = getRegionImportBreakdown((team.roster || []).slice(0, 5), team.region);
+  if (team.region === 'CBLOL') {
+    return `Ngoại binh: <b>${b.effectiveImports}/${b.importMax}</b> • Suất LCS: <b class="text-cyan">${b.lcsSlotUsed}/1</b>`;
+  }
+  return `Ngoại binh: <b>${b.effectiveImports}/${b.importMax}</b>`;
+}
+
 function countImports(team) {
-  return team.roster.slice(0, 5).filter(p => !isPlayerDomesticForRegion(p, team.region)).length;
+  return getRegionImportBreakdown((team?.roster || []).slice(0, 5), team?.region).effectiveImports;
 }
 
 function countLegends(team) {
@@ -6805,10 +6867,19 @@ function initTelemetry(patchVer) {
 
 function generateAcademyProspects(region, level) {
   const list = [];
+  const usedNames = new Set();
+  (G?.teams || []).forEach(t => (t.roster || []).forEach(p => usedNames.add(normalizeEntityKey(p.name))));
+  (G?.freeAgents || []).forEach(p => usedNames.add(normalizeEntityKey(p.name)));
+  (G?.legendsPool || []).forEach(p => usedNames.add(normalizeEntityKey(p.name)));
   const base = 68 + level * 2;
   const pref = ['Kira','Zed','Sora','Huy','Min','Jin','Leo','Kai','Rin','Tuan'];
   for (let i = 0; i < 3; i++) {
-    list.push(makePlayer(`${pref[randInt(0, pref.length - 1)]}${randInt(10, 99)}`, ROLES[randInt(0, 4)], region, randInt(base, base + 5), { age: randInt(17, 18) }));
+    let nm = `${pref[randInt(0, pref.length - 1)]}${randInt(10, 99)}`;
+    for (let tries = 0; tries < 25 && usedNames.has(normalizeEntityKey(nm)); tries++) {
+      nm = `${pref[randInt(0, pref.length - 1)]}${randInt(10, 99)}`;
+    }
+    usedNames.add(normalizeEntityKey(nm));
+    list.push(makePlayer(nm, ROLES[randInt(0, 4)], region, randInt(base, base + 5), { age: randInt(17, 18) }));
   }
   return list;
 }
@@ -7475,10 +7546,14 @@ function closeCustomClubBuilder() {
 
 function ccCountImports() {
   if (!CC) return 0;
-  return ROLES.reduce((n, r) => {
-    const item = CC.starters[r];
-    return n + (item && !isPlayerDomesticForRegion(item.player, CC.region) ? 1 : 0);
-  }, 0);
+  const players = ROLES.map(r => CC.starters[r]?.player).filter(Boolean);
+  return getRegionImportBreakdown(players, CC.region).effectiveImports;
+}
+
+function ccCountLcsSlot() {
+  if (!CC || CC.region !== 'CBLOL') return 0;
+  const players = ROLES.map(r => CC.starters[r]?.player).filter(Boolean);
+  return getRegionImportBreakdown(players, 'CBLOL').lcsSlotUsed;
 }
 
 function ccRosterCount() {
@@ -7624,11 +7699,11 @@ function ccBuyPlayer(uid, asSub = false) {
   }
 
   if (!asSub) {
-    // Check 2-import rule for starting 5
-    const wouldBeImport = item.player.originRegion !== CC.region ? 1 : 0;
-    const oldWasImport = replacing && replacing.player.originRegion !== CC.region ? 1 : 0;
-    if (ccCountImports() - oldWasImport + wouldBeImport > 2) {
-      return toast('Vi phạm Luật Ngoại Binh: Tối đa 2 ngoại binh trong đội hình chính 5 người!', '#E84057');
+    // Check official import rule for starting 5 (LCK: max 1, CBLOL: 2 Import + 1 LCS + 2 Local, others: max 2)
+    const nextPlayers = ROLES.map(r => (r === role ? item.player : CC.starters[r]?.player)).filter(Boolean);
+    const brk = getRegionImportBreakdown(nextPlayers, CC.region);
+    if (!brk.valid) {
+      return toast(getImportViolationToastMsg(CC.region), '#E84057');
     }
     CC.budget -= netCost;
     CC.starters[role] = item;
@@ -7668,10 +7743,10 @@ function ccAutoFillRoster() {
 
   emptyRoles.forEach(role => {
     const maxForSlot = Math.floor(avail / Math.max(1, remainingSlots));
-    const currentImports = ccCountImports();
+    const currentStarters = ROLES.map(r => CC.starters[r]?.player).filter(Boolean);
     const cands = CC.marketPool
       .filter(x => x.player.role === role && !ccIsUidBought(x.uid))
-      .filter(x => currentImports < 2 || x.player.originRegion === CC.region)
+      .filter(x => getRegionImportBreakdown([...currentStarters, x.player], CC.region).valid)
       .sort((a, b) => b.player.ovr - a.player.ovr || a.fee - b.fee);
     const pick = cands.find(x => x.fee <= maxForSlot) || cands[cands.length - 1];
     if (pick && CC.budget >= pick.fee) {
@@ -7816,6 +7891,7 @@ function renderCustomClubBuilder() {
   const rosterCnt = ccRosterCount();
   const coachCnt = ccCoachCount();
   const importsCnt = ccCountImports();
+  const ccImportMax = getRegionImportMax(CC.region);
   const prevOvr = ccPreviewOvr();
   const readyToStart = CC.name.trim().length >= 2 && CC.short.trim().length >= 2 && rosterCnt === 5 && coachCnt >= 1;
 
@@ -7916,7 +7992,7 @@ function renderCustomClubBuilder() {
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <div>
             <h3 class="font-title text-gold">Đội Hình Chính Đã Mua (${rosterCnt}/5 Vị Trí • OVR Dự Kiến: ${prevOvr || '—'})</h3>
-            <div class="text-muted" style="font-size:11px;">Nội binh ${CC.region} không giới hạn • Ngoại binh khu vực khác: <b class="${importsCnt > 2 ? 'text-red' : 'text-cyan'}">${importsCnt}/2</b> • Hoàn tiền 100% nếu gỡ ra trước khi vào trận.</div>
+            <div class="text-muted" style="font-size:11px;">Nội binh ${CC.region} không giới hạn • Ngoại binh khu vực khác: <b class="${importsCnt > ccImportMax ? 'text-red' : 'text-cyan'}">${importsCnt}/${ccImportMax}</b>${CC.region === 'CBLOL' ? ` • Suất LCS (CBLOL): <b class="text-gold">${ccCountLcsSlot()}/1</b>` : ''} • Hoàn tiền 100% nếu gỡ ra trước khi vào trận.</div>
           </div>
           <div class="flex gap-2">
             <button class="btn btn-sm" onclick="ccAutoFillRoster()">⚡ Mua Nhanh Vị Trí Còn Trống</button>
@@ -10563,9 +10639,12 @@ function logTransferEvent(ev) {
 
 function makeRegionalRookie(role, region, baseOvr, extraUsedNames = null) {
   const usedNames = new Set();
-  (G?.teams || []).forEach(t => (t.roster || []).forEach(p => usedNames.add(normalizeEntityKey(p.name))));
+  (G?.teams || []).forEach(t => {
+    (t.roster || []).forEach(p => usedNames.add(normalizeEntityKey(p.name)));
+    (t.youthRoster || []).forEach(p => usedNames.add(normalizeEntityKey(p.name)));
+  });
   (G?.freeAgents || []).forEach(p => usedNames.add(normalizeEntityKey(p.name)));
-  (G?.academy || []).forEach(p => usedNames.add(normalizeEntityKey(p.name)));
+  (G?.academyProspects || []).forEach(p => usedNames.add(normalizeEntityKey(p.name)));
   (G?.legendsPool || []).forEach(p => usedNames.add(normalizeEntityKey(p.name)));
   if (extraUsedNames) {
     extraUsedNames.forEach(n => usedNames.add(normalizeEntityKey(n)));
@@ -10573,12 +10652,15 @@ function makeRegionalRookie(role, region, baseOvr, extraUsedNames = null) {
   const pool = REGIONAL_ROOKIE_POOL[region] || REGIONAL_ROOKIE_POOL.LCK;
   let picked = pool.find(n => !usedNames.has(normalizeEntityKey(n)));
   if (!picked) {
-    for (let attempt = 0; attempt < 40; attempt++) {
+    const suffixTags = ['Jr', 'V', 'K', 'Z', 'Pro', 'Ace', 'One', 'Nova', 'Neo'];
+    for (let attempt = 0; attempt < 80; attempt++) {
       const base = pool[randInt(0, pool.length - 1)];
-      const cand = `${base}${randInt(2, 99)}`;
+      const cand = attempt < 30
+        ? `${base}${suffixTags[attempt % suffixTags.length]}`
+        : `${base}${randInt(2, 99)}`;
       if (!usedNames.has(normalizeEntityKey(cand))) { picked = cand; break; }
     }
-    if (!picked) picked = `${pool[0]}${Date.now() % 1000}`;
+    if (!picked) picked = `${pool[0]}${randInt(100, 999)}`;
   }
   if (extraUsedNames) extraUsedNames.add(picked);
   const rookieOvr = clamp(baseOvr, 68, 82);
@@ -10591,43 +10673,84 @@ function makeRegionalRookie(role, region, baseOvr, extraUsedNames = null) {
   return p;
 }
 
+function markPlayerTransferred(p) {
+  if (!p || !G) return;
+  p.lastTransferSeason = G.season;
+  p.lastTransferWeek = G.week;
+  delete p.releasedByTeamId;
+  delete p.releasedSeason;
+}
+
+function isPlayerTransferLocked(p) {
+  return !!(p && G && p.lastTransferSeason === G.season);
+}
+
+function markPlayerReleasedBy(p, team) {
+  if (!p || !team || !G) return;
+  p.contractEndSeason = 0;
+  p.contractYears = 0;
+  p.prevTeamShort = team.short;
+  p.releasedByTeamId = team.id;
+  p.releasedSeason = G.season;
+  p.faIdleSeasons = 0;
+}
+
 function countTeamStarterImports(team, ignorePlayerId = null) {
-  return (team.roster || []).slice(0, 5).filter(p =>
-    p && p.id !== ignorePlayerId && !isPlayerDomesticForRegion(p, team.region)
-  ).length;
+  const list = (team?.roster || []).slice(0, 5).filter(p => p && p.id !== ignorePlayerId);
+  return getRegionImportBreakdown(list, team?.region).effectiveImports;
 }
 
 function countTeamTotalImports(team, ignorePlayerId = null) {
-  return (team?.roster || []).filter(p =>
-    p && p.id !== ignorePlayerId && !isPlayerDomesticForRegion(p, team.region)
-  ).length;
+  const list = (team?.roster || []).filter(p => p && p.id !== ignorePlayerId);
+  return getRegionImportBreakdown(list, team?.region).effectiveImports;
 }
 
 function canTeamStartPlayerImportRule(team, candidate, replacingPlayer = null) {
   if (!team || !candidate) return false;
   if (isPlayerDomesticForRegion(candidate, team.region)) return true;
-  const curImports = countTeamStarterImports(team, replacingPlayer?.id || null);
-  return curImports < 2; // Official Riot 2-Import Rule
+  const starters = (team.roster || []).slice(0, 5).filter(p => p && p.id !== replacingPlayer?.id && p.id !== candidate.id);
+  return getRegionImportBreakdown([...starters, candidate], team.region).valid;
 }
 
-// Khóa chặt luật tối đa 2 ngoại binh cho mọi CLB AI khi mua/ký tuyển thủ mới
-function canAiTeamAcquireImport(team, candidate, replacingStarter = null) {
+// Khóa chặt luật ngoại binh (LCK: tối đa 1 ngoại binh nếu cần thiết; CBLOL: 2 ngoại binh + 1 suất LCS + 2 nội binh; các khu vực khác: tối đa 2 ngoại binh)
+function canAiTeamAcquireImport(team, candidate, replacingStarter = null, opts = {}) {
   if (!team || !candidate) return false;
   if (isPlayerDomesticForRegion(candidate, team.region)) return true;
-  const starterImports = countTeamStarterImports(team, replacingStarter?.id || null);
-  if (starterImports >= 2) return false;
-  const replacingIsImport = !!(replacingStarter && !isPlayerDomesticForRegion(replacingStarter, team.region));
-  const totalImports = countTeamTotalImports(team, replacingIsImport ? replacingStarter.id : null);
-  if (totalImports >= 2) return false;
+  const startersWithout = (team.roster || []).slice(0, 5).filter(p => p && p.id !== replacingStarter?.id && p.id !== candidate.id);
+  const starterBrk = getRegionImportBreakdown([...startersWithout, candidate], team.region);
+  if (!starterBrk.valid) return false;
+  const totalWithout = (team.roster || []).filter(p => p && p.id !== replacingStarter?.id && p.id !== candidate.id);
+  const totalBrk = getRegionImportBreakdown([...totalWithout, candidate], team.region);
+  if (!totalBrk.valid) return false;
+  // LCK tối đa 1 ngoại binh (đã khóa cứng ở trên) và chỉ ưu tiên ký ngoại binh chất lượng khi thực sự cần nâng cấp
+  if (team.region === 'LCK' && !opts.allowAnyLckImport) {
+    const teamAvg = calcTeamOvr(team);
+    if ((candidate.ovr || 75) < Math.max(85, teamAvg)) return false;
+  }
+  return true;
+}
+
+// Kiểm tra thực tế: không phân biệt khu vực nhỏ/lớn — CLB nào đủ ngân sách & đúng luật ngoại binh đều có thể mua bom tấn
+function canPlayerJoinAiClub(buyer, candidate, opts = {}) {
+  if (!buyer || !candidate) return false;
+  // 1. Không tự bỏ tiền mua lại tuyển thủ mà chính CLB vừa thả / thanh lý trong cùng mùa
+  if (!opts.allowSelfRebuy && candidate.releasedByTeamId === buyer.id && candidate.releasedSeason === G?.season) {
+    return false;
+  }
+  // 2. Luật ngoại binh (LCK tối đa 1; CBLOL: 2 ngoại binh + 1 LCS + 2 nội binh; khu vực khác tối đa 2)
+  if (!canAiTeamAcquireImport(buyer, candidate, opts.replacingStarter || null, opts)) {
+    return false;
+  }
   return true;
 }
 
 function enforceAiTeamImportCap(team, protectedPlayerId = null) {
   if (!team || !Array.isArray(team.roster) || (typeof G !== 'undefined' && G && team.id === G.playerTeamId)) return;
   normalizeTeamRosterOrder(team);
-  // Nếu tổng số ngoại binh trong đội hình vượt quá 2 (ví dụ thay thế ngoại binh cũ), thanh lý ngoại binh dự bị yếu nhất ra Tự Do
+  // Nếu tổng số ngoại binh vượt giới hạn khu vực (LCK: 1, khu vực khác: 2, CBLOL có thêm 1 suất LCS), thanh lý ngoại binh dự bị yếu nhất ra Tự Do
+  const maxImports = getRegionImportMax(team.region);
   let guard = 0;
-  while (countTeamTotalImports(team) > 2 && team.roster.length > 5 && guard < 6) {
+  while (countTeamTotalImports(team) > maxImports && team.roster.length > 5 && guard < 6) {
     guard++;
     const benchImports = team.roster.slice(5)
       .map((p, bi) => ({ p, idx: bi + 5 }))
@@ -10635,17 +10758,15 @@ function enforceAiTeamImportCap(team, protectedPlayerId = null) {
       .sort((a, b) => a.p.ovr - b.p.ovr);
     if (!benchImports.length) break;
     const dropped = team.roster.splice(benchImports[0].idx, 1)[0];
-    dropped.contractEndSeason = 0;
-    dropped.contractYears = 0;
-    dropped.prevTeamShort = team.short;
-    dropped.faIdleSeasons = 0;
+    markPlayerReleasedBy(dropped, team);
     if (typeof G !== 'undefined' && G && Array.isArray(G.freeAgents)) G.freeAgents.unshift(dropped);
   }
 }
 
 function scoreTransferCandidateForTeam(team, candidate, strategy = 'balanced') {
   const isDomestic = isPlayerDomesticForRegion(candidate, team.region);
-  let score = candidate.ovr * 2.1 + Math.max(0, (candidate.pot || candidate.ovr) - candidate.ovr) * (strategy === 'rebuild' ? 1.5 : 0.75);
+  const isCblolLcsPartner = team.region === 'CBLOL' && !isDomestic && candidate.originRegion === 'LCS';
+  let score = candidate.ovr * 2.15 + Math.max(0, (candidate.pot || candidate.ovr) - candidate.ovr) * (strategy === 'rebuild' ? 1.5 : 0.75);
   // Age curve preference: contenders want peak/proven stars, rebuilders love youth
   if (strategy === 'rebuild') {
     if (candidate.age <= 20) score += 10;
@@ -10654,14 +10775,17 @@ function scoreTransferCandidateForTeam(team, candidate, strategy = 'balanced') {
     if (candidate.age >= 21 && candidate.age <= 26) score += 4;
     if (candidate.age >= 29) score -= 5;
   }
-  // Regional culture & language synergy (realistic LCK domestic focus, LPL LCK-import appeal, etc.)
+  // Regional culture & synergy: LCK prefers domestic strongly (still signs elite imports occasionally); CBLOL values LCS partner slot
   if (isDomestic) {
-    score += team.region === 'LCK' ? 16 : team.region === 'LPL' ? 9 : 6;
+    score += team.region === 'LCK' ? 20 : team.region === 'LPL' ? 9 : 6;
+  } else if (isCblolLcsPartner) {
+    const curBrk = getRegionImportBreakdown((team.roster || []).slice(0, 5), 'CBLOL');
+    score += curBrk.lcsSlotUsed === 0 ? 7 : 1; // Ưu tiên tận dụng suất 1 LCS cho CBLOL
   } else {
-    if (team.region === 'LCK') score -= 22; // LCK clubs almost exclusively build Korean rosters
+    if (team.region === 'LCK') score -= 12; // LCK mua ngoại binh ít hơn các khu vực khác nhưng vẫn sẵn sàng ký sao lớn
     else if (team.region === 'LPL' && candidate.originRegion === 'LCK' && candidate.ovr >= 84) score += 5;
-    else if (['LEC', 'LCS', 'CBLOL', 'LCP'].includes(team.region) && ['LCK', 'LPL', 'LEC'].includes(candidate.originRegion) && candidate.ovr >= 82) score += 3;
-    else score -= 4;
+    else if (['LEC', 'LCS', 'CBLOL', 'LCP'].includes(team.region) && ['LCK', 'LPL', 'LEC', 'LCS'].includes(candidate.originRegion) && candidate.ovr >= 82) score += 4;
+    else score -= 2;
   }
   return score;
 }
@@ -10680,39 +10804,53 @@ function normalizeTeamRosterOrder(team) {
     }
   });
 
-  // Khóa cứng luật tối đa 2 ngoại binh trong đội hình chính 5 người (tính cả nội binh nhập tịch sau 3 năm)
-  const countImpIn = (arr) => arr.filter(p => p && !isPlayerDomesticForRegion(p, team.region)).length;
+  // Khóa cứng luật ngoại binh trong đội hình chính 5 người (2 ngoại binh; riêng CBLOL: 2 ngoại binh + 1 LCS + 2 nội binh)
+  const isLineupLegal = (arr) => getRegionImportBreakdown(arr, team.region).valid;
   let guard = 0;
-  while (countImpIn(starters) > 2 && guard < 10) {
+  while (!isLineupLegal(starters) && guard < 10) {
     guard++;
     let bestSwap = null;
     starters.forEach((st, sIdx) => {
       if (!st || isPlayerDomesticForRegion(st, team.region)) return;
-      const domSubs = team.roster.filter(c =>
-        c && c.role === st.role && !used.has(c.id) && isPlayerDomesticForRegion(c, team.region)
-      );
-      if (!domSubs.length) return;
-      domSubs.sort((a, b) => (b.ovr + (b.pot || b.ovr) * 0.12) - (a.ovr + (a.pot || a.ovr) * 0.12));
-      const domPick = domSubs[0];
+      const legalSubs = team.roster.filter(c => {
+        if (!c || c.role !== st.role || used.has(c.id)) return false;
+        const testArr = starters.map((x, idx) => (idx === sIdx ? c : x));
+        return getRegionImportBreakdown(testArr, team.region).effectiveImports < getRegionImportBreakdown(starters, team.region).effectiveImports;
+      });
+      if (!legalSubs.length) return;
+      legalSubs.sort((a, b) => (b.ovr + (b.pot || b.ovr) * 0.12) - (a.ovr + (a.pot || a.ovr) * 0.12));
+      const domPick = legalSubs[0];
       const loss = (st.ovr || 75) - (domPick.ovr || 75);
       if (!bestSwap || loss < bestSwap.loss) {
         bestSwap = { sIdx, oldP: st, newP: domPick, loss };
       }
     });
     if (!bestSwap) {
-      // Lưới an toàn cho CLB AI: nếu vẫn >2 ngoại binh chính mà không có dự bị nội cùng vị trí, đôn tân binh nội để luôn tuân thủ luật 2 ngoại binh
-      if (typeof G !== 'undefined' && G && team.id !== G.playerTeamId && typeof makeRegionalRookie === 'function') {
+      // Lưới an toàn cho CLB AI: ưu tiên lấy trẻ nội địa từ youthRoster / FA trước, cuối cùng mới đôn học viện
+      if (typeof G !== 'undefined' && G && team.id !== G.playerTeamId) {
         const impIdxList = starters
           .map((st, sIdx) => ({ st, sIdx }))
           .filter(x => x.st && !x.st.isLegend && !isPlayerDomesticForRegion(x.st, team.region))
           .sort((a, b) => (a.st.ovr || 75) - (b.st.ovr || 75));
         if (!impIdxList.length) break;
         const pickOut = impIdxList[0];
-        const domRookie = makeRegionalRookie(pickOut.st.role, team.region, clamp((team.ovr || 78) - 4, 70, 80));
-        domRookie.contractEndSeason = (G.season || 2026) + 2;
+        let replacement = null;
+        if (Array.isArray(team.youthRoster)) {
+          const yIdx = team.youthRoster.findIndex(y => y && y.role === pickOut.st.role && isPlayerDomesticForRegion(y, team.region));
+          if (yIdx >= 0) replacement = team.youthRoster.splice(yIdx, 1)[0];
+        }
+        if (!replacement && Array.isArray(G.freeAgents)) {
+          const fIdx = G.freeAgents.findIndex(f => f && f.role === pickOut.st.role && isPlayerDomesticForRegion(f, team.region));
+          if (fIdx >= 0) replacement = G.freeAgents.splice(fIdx, 1)[0];
+        }
+        if (!replacement && typeof makeRegionalRookie === 'function') {
+          replacement = makeRegionalRookie(pickOut.st.role, team.region, clamp((team.ovr || 78) - 5, 70, 79));
+        }
+        if (!replacement) break;
+        replacement.contractEndSeason = (G.season || 2026) + 2;
         used.delete(pickOut.st.id);
-        used.add(domRookie.id);
-        starters[pickOut.sIdx] = domRookie;
+        used.add(replacement.id);
+        starters[pickOut.sIdx] = replacement;
         continue;
       }
       break;
@@ -10749,10 +10887,18 @@ function evaluateAiTeamStrategies() {
       t.offseasonStrategy = isTopFinisher ? 'contender' : isBottom ? 'rebuild' : 'balanced';
       t.offseasonChanges = 0;
 
-      // Replenish AI club finances realistically for the upcoming Stove League
-      const prizeIncome = (wd?.champion === t.id ? 2600000 : worldsSet.has(t.id) ? 950000 : br?.champion === t.id ? 700000 : isTopFinisher ? 520000 : isBottom ? 280000 : 400000);
-      const salCost = Math.round((t.roster.reduce((s, p) => s + (p.salary || 180000), 0) + getTeamCoachPayroll(t)) * 0.42);
-      t.budget = clamp((t.budget || 1200000) + prizeIncome + Math.round((t.fame || 50) * 3200) - salCost, 380000, 9500000);
+      // Tăng ngân sách AI khỏe mạnh để các CLB mọi khu vực đều có thể chủ động mua sắm nâng cấp & săn bom tấn
+      const regMarketBase = { LCK: 1650000, LPL: 1750000, LCS: 1550000, LEC: 1500000, LCP: 1350000, CBLOL: 1350000 }[r.id] || 1350000;
+      const regBudgetCap = { LCK: 6800000, LPL: 7000000, LCS: 6200000, LEC: 6000000, LCP: 5500000, CBLOL: 5500000 }[r.id] || 5500000;
+      const regBudgetFloor = { LCK: 1200000, LPL: 1200000, LCS: 1100000, LEC: 1100000, LCP: 1000000, CBLOL: 1000000 }[r.id] || 1000000;
+      const prizeIncome = (wd?.champion === t.id ? 2200000 : worldsSet.has(t.id) ? 920000 : br?.champion === t.id ? 680000 : isTopFinisher ? 460000 : isBottom ? 240000 : 340000);
+      const fameRev = Math.round(clamp(t.fame || 1000, 600, 2600) * 290);
+      const salCost = Math.round((t.roster.reduce((s, p) => s + (p.salary || 180000), 0) + getTeamCoachPayroll(t)) * 0.56);
+      let nextBudget = (t.budget || regMarketBase) + regMarketBase + prizeIncome + fameRev - salCost;
+      if (nextBudget > regBudgetCap * 0.80) {
+        nextBudget = Math.round(regBudgetCap * 0.80 + (nextBudget - regBudgetCap * 0.80) * 0.45);
+      }
+      t.budget = clamp(nextBudget, regBudgetFloor, regBudgetCap);
     });
   });
 }
@@ -10760,12 +10906,14 @@ function evaluateAiTeamStrategies() {
 function fillAiTeamRoleLogically(team, role, opts = {}) {
   const strategy = team.offseasonStrategy || 'balanced';
   const nextSeasonEnd = G.season + (G.week >= 45 ? 2 : 1);
-  // 1. Check existing bench sub of the same role first
+  const teamAvg = calcTeamOvr(team) || 78;
+
+  // 1. Ưu tiên đôn dự bị cùng vị trí nếu đủ điều kiện đánh chính
   const benchSubs = team.roster.slice(5).filter(p => p.role === role && canTeamStartPlayerImportRule(team, p));
   if (benchSubs.length) {
     benchSubs.sort((a, b) => (b.ovr + (b.pot || b.ovr) * 0.25) - (a.ovr + (a.pot || a.ovr) * 0.25));
     const bestSub = benchSubs[0];
-    if (bestSub.ovr >= Math.max(73, (team.ovr || 78) - 6) || (strategy === 'rebuild' && bestSub.age <= 21 && (bestSub.pot || 80) >= 82)) {
+    if (bestSub.ovr >= Math.max(71, teamAvg - 6) || (strategy === 'rebuild' && bestSub.age <= 21 && (bestSub.pot || 80) >= 82)) {
       normalizeTeamRosterOrder(team);
       logTransferEvent({
         kind: 'promote',
@@ -10782,17 +10930,55 @@ function fillAiTeamRoleLogically(team, role, opts = {}) {
     }
   }
 
-  // 2. Hunt best legal affordable Free Agent of the needed role
-  const budgetCap = (team.budget || 800000) + (opts.cashAvailable || 0);
+  // 2. Đôn tuyển thủ trẻ / tuyển thủ reset đang nằm trong danh sách trẻ của đội (team.youthRoster)
+  if (Array.isArray(team.youthRoster) && team.youthRoster.length) {
+    const youthCands = team.youthRoster
+      .map((p, idx) => ({ p, idx }))
+      .filter(x => x.p && x.p.role === role && canTeamStartPlayerImportRule(team, x.p));
+    if (youthCands.length) {
+      youthCands.sort((a, b) => (b.p.ovr + (b.p.pot || b.p.ovr) * 0.25) - (a.p.ovr + (a.p.pot || a.p.ovr) * 0.25));
+      const pickY = youthCands[0];
+      if (pickY.p.ovr >= Math.max(70, teamAvg - 7) || strategy === 'rebuild') {
+        team.youthRoster.splice(pickY.idx, 1);
+        pickY.p.contractYears = 3;
+        pickY.p.contractEndSeason = nextSeasonEnd + 1;
+        markPlayerTransferred(pickY.p);
+        team.roster.push(pickY.p);
+        normalizeTeamRosterOrder(team);
+        team.offseasonChanges = (team.offseasonChanges || 0) + 1;
+        logTransferEvent({
+          kind: 'promote',
+          playerName: pickY.p.name,
+          role: pickY.p.role,
+          ovr: pickY.p.ovr,
+          fromTeam: `Đội Trẻ ${team.short}`,
+          toTeam: team.short,
+          region: team.region,
+          note: `Đôn tài năng trẻ ${pickY.p.age}t (OVR ${pickY.p.ovr} • POT ${pickY.p.pot}) từ Danh sách Trẻ lên đội 1`
+        });
+        return pickY.p;
+      }
+    }
+  }
+
+  // 3. Mua / ký tuyển thủ thật trên thị trường Tự Do
+  const budgetCap = (team.budget || 1000000) + (opts.cashAvailable || 0);
   const curRoleStarter = (team.roster || []).slice(0, 5).find(x => x && x.role === role) || null;
-  const candidates = (G.freeAgents || [])
+  let candidates = (G.freeAgents || [])
     .map((p, idx) => ({ p, idx, fee: calcFreeAgentFee(p) }))
-    .filter(x => x.p.role === role && x.fee <= budgetCap * 0.85 && canAiTeamAcquireImport(team, x.p, curRoleStarter));
+    .filter(x => x.p.role === role && x.fee <= budgetCap * 0.88 && canPlayerJoinAiClub(team, x.p, { replacingStarter: curRoleStarter }));
+
+  if (!candidates.length) {
+    // Mở rộng chấp nhận cả tuyển thủ Tự Do rẻ hơn / ngoại binh LCK nếu thị trường đang khan hiếm vị trí này
+    candidates = (G.freeAgents || [])
+      .map((p, idx) => ({ p, idx, fee: calcFreeAgentFee(p) }))
+      .filter(x => x.p.role === role && x.fee <= budgetCap && canPlayerJoinAiClub(team, x.p, { replacingStarter: curRoleStarter, allowAnyLckImport: true }));
+  }
 
   if (candidates.length) {
     candidates.sort((a, b) => scoreTransferCandidateForTeam(team, b.p, strategy) - scoreTransferCandidateForTeam(team, a.p, strategy));
     const pick = candidates[0];
-    const minAcceptOvr = opts.requireStrong ? Math.max(76, (team.ovr || 78) - 4) : 68;
+    const minAcceptOvr = opts.requireStrong ? Math.max(73, teamAvg - 6) : 65;
     if (pick.p.ovr >= minAcceptOvr) {
       G.freeAgents.splice(pick.idx, 1);
       const prevShort = pick.p.prevTeamShort || 'Tự Do';
@@ -10801,7 +10987,8 @@ function fillAiTeamRoleLogically(team, role, opts = {}) {
       pick.p.contractEndSeason = G.season + (G.week >= 45 ? yrs : Math.max(1, yrs - 1));
       delete pick.p.prevTeamShort;
       delete pick.p.faIdleSeasons;
-      team.budget = Math.max(150000, (team.budget || 800000) - pick.fee);
+      markPlayerTransferred(pick.p);
+      team.budget = Math.max(150000, (team.budget || 1000000) - pick.fee);
       team.roster.push(pick.p);
       enforceAiTeamImportCap(team, pick.p.id);
       team.offseasonChanges = (team.offseasonChanges || 0) + 1;
@@ -10822,10 +11009,53 @@ function fillAiTeamRoleLogically(team, role, opts = {}) {
     }
   }
 
-  // 3. Fallback: Promote a realistic regionally-named Academy Rookie
-  const rookieBase = clamp((team.ovr || 78) - randInt(3, 6), 70, 81);
+  // 4. Mua tuyển thủ thật từ CLB AI khác trên thị trường (dự bị hoặc sắp hết HĐ) thay vì tạo người ảo
+  const marketBuyouts = [];
+  (G.teams || []).forEach(other => {
+    if (other.id === team.id || other.id === G.playerTeamId || (other.roster || []).length <= 5) return;
+    other.roster.forEach((cand, cIdx) => {
+      const isSubCand = cIdx >= 5;
+      const isExpCand = (cand.contractEndSeason || G.season) <= G.season;
+      if (!isSubCand && !isExpCand) return;
+      if (cand.role !== role || cand.isLegend || isPlayerTransferLocked(cand)) return;
+      if (!canPlayerJoinAiClub(team, cand, { replacingStarter: curRoleStarter, seller: other })) return;
+      const fee = calcBuyoutFeeDetails(cand, isSubCand).totalFee;
+      if (fee > budgetCap * 0.90) return;
+      marketBuyouts.push({ other, cand, cIdx, isSubCand, fee });
+    });
+  });
+  if (marketBuyouts.length) {
+    marketBuyouts.sort((a, b) => scoreTransferCandidateForTeam(team, b.cand, strategy) - scoreTransferCandidateForTeam(team, a.cand, strategy));
+    const pick = marketBuyouts[0];
+    pick.other.roster.splice(pick.cIdx, 1);
+    normalizeTeamRosterOrder(pick.other);
+    pick.other.budget = (pick.other.budget || 800000) + pick.fee;
+    team.budget = Math.max(150000, (team.budget || 1000000) - pick.fee);
+    pick.cand.contractYears = 2;
+    pick.cand.contractEndSeason = nextSeasonEnd;
+    markPlayerTransferred(pick.cand);
+    team.roster.push(pick.cand);
+    enforceAiTeamImportCap(team, pick.cand.id);
+    team.offseasonChanges = (team.offseasonChanges || 0) + 1;
+    logTransferEvent({
+      kind: pick.cand.ovr >= 86 ? 'blockbuster' : 'buyout',
+      playerName: pick.cand.name,
+      role: pick.cand.role,
+      ovr: pick.cand.ovr,
+      fromTeam: pick.other.short,
+      toTeam: team.short,
+      region: team.region,
+      fee: pick.fee,
+      note: `${team.short} mua ${pick.cand.name} (OVR ${pick.cand.ovr}) từ ${pick.other.short} bổ sung vị trí ${role}`
+    });
+    return pick.cand;
+  }
+
+  // 5. Phương án dự phòng cuối cùng (chỉ khi toàn bộ thị trường Tự Do + dự bị CLB + đội trẻ đều trống vị trí này): đôn học viện trẻ
+  const rookieBase = clamp(teamAvg - randInt(4, 7), 69, 79);
   const rookie = makeRegionalRookie(role, team.region, rookieBase);
   rookie.contractEndSeason = nextSeasonEnd + 1;
+  markPlayerTransferred(rookie);
   team.roster.push(rookie);
   normalizeTeamRosterOrder(team);
   team.offseasonChanges = (team.offseasonChanges || 0) + 1;
@@ -10837,7 +11067,7 @@ function fillAiTeamRoleLogically(team, role, opts = {}) {
     fromTeam: `Học Viện ${team.short}`,
     toTeam: team.short,
     region: team.region,
-    note: `Tân binh trẻ ${rookie.age}t (POT ${rookie.pot}) được đôn lên đội 1`
+    note: `Tân binh học viện ${rookie.age}t (POT ${rookie.pot}) được đôn lên đội 1`
   });
   return rookie;
 }
@@ -10915,17 +11145,17 @@ function evaluateBuyoutNegotiation(fromTeam, targetP, isSub, myTeam) {
   return { allowed: true, blocker: null, shortTag: '', reason: '' };
 }
 
-// Khi CLB AI mất tuyển thủ đánh chính: ưu tiên đôn dự bị đủ chuẩn lên, nếu không có/quá yếu thì mua thay thế trên thị trường (OVR tương đương hoặc nhỉnh hơn OVR trung bình đội 1 chút)
+// Khi CLB AI mất tuyển thủ đánh chính: KHÔNG tạo cầu thủ chữa cháy ảo — ưu tiên đôn dự bị đủ chuẩn -> đôn tuyển thủ trẻ/reset của đội -> mua Tự Do -> mua lại tuyển thủ từ CLB trên thị trường
 function replaceLostAiStarter(team, role, prevTeamAvgOvr, cashAvailable = 0) {
   const teamAvg = clamp(Math.round(prevTeamAvgOvr || calcTeamOvr(team) || 78), 70, 94);
   const nextSeasonEnd = G.season + (G.week >= 45 ? 2 : 1);
 
-  // 1. Ưu tiên đôn dự bị cùng vị trí nếu có và đủ trình độ (không tụt quá 4 OVR so với OVR trung bình đội)
+  // 1. Ưu tiên đôn dự bị cùng vị trí nếu có và đủ điều kiện đánh chính
   const sameRoleSubs = (team.roster || []).filter(x => x && x.role === role && canTeamStartPlayerImportRule(team, x));
   if (sameRoleSubs.length) {
     sameRoleSubs.sort((a, b) => (b.ovr + (b.pot || b.ovr) * 0.15) - (a.ovr + (a.pot || a.ovr) * 0.15));
     const bestSub = sameRoleSubs[0];
-    if (bestSub.ovr >= Math.max(72, teamAvg - 4)) {
+    if (bestSub.ovr >= Math.max(71, teamAvg - 6)) {
       normalizeTeamRosterOrder(team);
       logTransferEvent({
         kind: 'promote',
@@ -10941,22 +11171,57 @@ function replaceLostAiStarter(team, role, prevTeamAvgOvr, cashAvailable = 0) {
     }
   }
 
-  const targetMin = clamp(teamAvg - 1, 70, 92);
-  const targetMax = clamp(teamAvg + 3, 74, 95);
-  const idealOvr = clamp(teamAvg + 1, 72, 93);
-  const budgetCap = Math.max(300000, (team.budget || 600000) + Math.round(cashAvailable * 0.35));
+  // 2. Ưu tiên đôn tuyển thủ trẻ / tuyển thủ reset nằm trong danh sách trẻ của đội (team.youthRoster)
+  if (Array.isArray(team.youthRoster) && team.youthRoster.length) {
+    const youthCands = team.youthRoster
+      .map((p, idx) => ({ p, idx }))
+      .filter(x => x.p && x.p.role === role && canTeamStartPlayerImportRule(team, x.p));
+    if (youthCands.length) {
+      youthCands.sort((a, b) => (b.p.ovr + (b.p.pot || b.p.ovr) * 0.2) - (a.p.ovr + (a.p.pot || a.p.ovr) * 0.2));
+      const pickY = youthCands[0];
+      if (pickY.p.ovr >= Math.max(70, teamAvg - 7)) {
+        team.youthRoster.splice(pickY.idx, 1);
+        pickY.p.contractYears = 3;
+        pickY.p.contractEndSeason = nextSeasonEnd + 1;
+        markPlayerTransferred(pickY.p);
+        team.roster.push(pickY.p);
+        normalizeTeamRosterOrder(team);
+        logTransferEvent({
+          kind: 'promote',
+          playerName: pickY.p.name,
+          role: pickY.p.role,
+          ovr: pickY.p.ovr,
+          fromTeam: `Đội Trẻ ${team.short}`,
+          toTeam: team.short,
+          region: team.region,
+          note: `${team.short} đôn tài năng trẻ reset ${pickY.p.name} (${pickY.p.age}t, OVR ${pickY.p.ovr} • POT ${pickY.p.pot}) lên thay vị trí ${role}`
+        });
+        return { type: 'youth', player: pickY.p };
+      }
+    }
+  }
 
-  // 2A. Tìm tuyển thủ Tự Do trên thị trường có OVR tương đương hoặc hơn OVR TB đội 1 chút
-  const faCands = (G.freeAgents || [])
+  const targetMin = clamp(teamAvg - 6, 68, 88);
+  const targetMax = clamp(teamAvg + 4, 76, 96);
+  const idealOvr = clamp(teamAvg, 72, 92);
+  const budgetCap = Math.max(400000, (team.budget || 900000) + Math.round(cashAvailable * 0.55));
+
+  // 3A. Mua tuyển thủ thật trên thị trường Tự Do (ưu tiên gần OVR đội; nếu không có tầm cao thì vẫn chọn Tự Do tốt nhất đang có)
+  let faCands = (G.freeAgents || [])
     .map((p, idx) => ({ p, idx, fee: calcFreeAgentFee(p) }))
-    .filter(x => x.p.role === role && x.p.ovr >= targetMin - 2 && x.fee <= budgetCap && canAiTeamAcquireImport(team, x.p));
+    .filter(x => x.p.role === role && x.fee <= budgetCap && canPlayerJoinAiClub(team, x.p));
+  if (!faCands.length) {
+    faCands = (G.freeAgents || [])
+      .map((p, idx) => ({ p, idx, fee: calcFreeAgentFee(p) }))
+      .filter(x => x.p.role === role && x.fee <= budgetCap && canPlayerJoinAiClub(team, x.p, { allowAnyLckImport: true }));
+  }
 
   if (faCands.length) {
     faCands.sort((a, b) => {
       const inBandA = (a.p.ovr >= targetMin && a.p.ovr <= targetMax) ? 1 : 0;
       const inBandB = (b.p.ovr >= targetMin && b.p.ovr <= targetMax) ? 1 : 0;
       if (inBandA !== inBandB) return inBandB - inBandA;
-      return Math.abs(a.p.ovr - idealOvr) - Math.abs(b.p.ovr - idealOvr) || b.p.ovr - a.p.ovr;
+      return b.p.ovr - a.p.ovr || Math.abs(a.p.ovr - idealOvr) - Math.abs(b.p.ovr - idealOvr);
     });
     const pick = faCands[0];
     G.freeAgents.splice(pick.idx, 1);
@@ -10965,7 +11230,8 @@ function replaceLostAiStarter(team, role, prevTeamAvgOvr, cashAvailable = 0) {
     pick.p.contractEndSeason = nextSeasonEnd;
     delete pick.p.prevTeamShort;
     delete pick.p.faIdleSeasons;
-    team.budget = Math.max(150000, (team.budget || 600000) - pick.fee);
+    markPlayerTransferred(pick.p);
+    team.budget = Math.max(150000, (team.budget || 900000) - pick.fee);
     team.roster.push(pick.p);
     enforceAiTeamImportCap(team, pick.p.id);
     logTransferEvent({
@@ -10977,22 +11243,22 @@ function replaceLostAiStarter(team, role, prevTeamAvgOvr, cashAvailable = 0) {
       toTeam: team.short,
       region: team.region,
       fee: pick.fee,
-      note: `${team.short} lập tức chiêu mộ ${pick.p.name} (OVR ${pick.p.ovr} vs TB đội ${teamAvg}) thay vị trí ${role} đánh chính`
+      note: `${team.short} chiêu mộ ${pick.p.name} (OVR ${pick.p.ovr}) từ thị trường Tự Do thay vị trí ${role}`
     });
     return { type: 'fa', player: pick.p };
   }
 
-  // 2B. Nếu Tự Do không đủ chuẩn, hỏi mua dự bị/sắp hết HĐ của CLB AI khác trong tầm OVR [teamAvg-1 .. teamAvg+3]
+  // 3B. Mua lại tuyển thủ thật từ CLB AI khác trên thị trường (dự bị, sắp hết HĐ, hoặc CLB có >= 6 người sẵn sàng nhượng)
   const marketTargets = [];
   (G.teams || []).forEach(other => {
     if (other.id === team.id || other.id === G.playerTeamId || (other.roster || []).length <= 5) return;
     other.roster.forEach((cand, cIdx) => {
       const isSubCand = cIdx >= 5;
       const isExpCand = (cand.contractEndSeason || G.season) <= G.season;
-      if (!isSubCand && !isExpCand) return;
-      if (cand.role !== role || cand.isLegend) return;
-      if (cand.ovr < targetMin || cand.ovr > targetMax) return;
-      if (!canAiTeamAcquireImport(team, cand)) return;
+      const hasSameRoleSub = other.roster.slice(5).some(s => s && s.role === role);
+      if (!isSubCand && !isExpCand && !hasSameRoleSub) return;
+      if (cand.role !== role || cand.isLegend || isPlayerTransferLocked(cand)) return;
+      if (!canPlayerJoinAiClub(team, cand, { seller: other, allowAnyLckImport: true })) return;
       const fee = calcBuyoutFeeDetails(cand, isSubCand).totalFee;
       if (fee > budgetCap) return;
       marketTargets.push({ other, cand, cIdx, isSubCand, fee });
@@ -11000,14 +11266,19 @@ function replaceLostAiStarter(team, role, prevTeamAvgOvr, cashAvailable = 0) {
   });
 
   if (marketTargets.length) {
-    marketTargets.sort((a, b) => Math.abs(a.cand.ovr - idealOvr) - Math.abs(b.cand.ovr - idealOvr) || a.fee - b.fee);
+    marketTargets.sort((a, b) => {
+      const subBonusA = a.isSubCand ? 3 : 0;
+      const subBonusB = b.isSubCand ? 3 : 0;
+      return (b.cand.ovr + subBonusB) - (a.cand.ovr + subBonusA) || a.fee - b.fee;
+    });
     const pick = marketTargets[0];
     pick.other.roster.splice(pick.cIdx, 1);
     normalizeTeamRosterOrder(pick.other);
-    pick.other.budget = (pick.other.budget || 500000) + pick.fee;
-    team.budget = Math.max(150000, (team.budget || 600000) - pick.fee);
+    pick.other.budget = (pick.other.budget || 800000) + pick.fee;
+    team.budget = Math.max(150000, (team.budget || 900000) - pick.fee);
     pick.cand.contractYears = 2;
     pick.cand.contractEndSeason = nextSeasonEnd;
+    markPlayerTransferred(pick.cand);
     team.roster.push(pick.cand);
     enforceAiTeamImportCap(team, pick.cand.id);
     logTransferEvent({
@@ -11019,47 +11290,36 @@ function replaceLostAiStarter(team, role, prevTeamAvgOvr, cashAvailable = 0) {
       toTeam: team.short,
       region: team.region,
       fee: pick.fee,
-      note: `${team.short} mua gấp ${pick.cand.name} (OVR ${pick.cand.ovr}) từ ${pick.other.short} để lấp vị trí ${role}`
+      note: `${team.short} mua ${pick.cand.name} (OVR ${pick.cand.ovr}) từ ${pick.other.short} để lấp vị trí ${role}`
     });
     return { type: 'buyout', player: pick.cand };
   }
 
-  // 2C. Ký tuyển thủ chuyên nghiệp từ thị trường ngoài (OVR tương đương hoặc nhỉnh hơn OVR TB đội 0..+2)
-  const signOvr = clamp(teamAvg + randInt(0, 2), 72, 92);
-  const marketPro = makeRegionalRookie(role, team.region, signOvr);
-  marketPro.age = randInt(20, 24);
-  marketPro.rookieNerves = false;
-  marketPro.isFreshYouthPool = false;
-  marketPro.pot = clamp(signOvr + randInt(1, 5), signOvr, 96);
-  marketPro.ovr = signOvr;
-  marketPro.stats = {
-    mec: clamp(signOvr + randInt(-2, 2), 68, 97),
-    lan: clamp(signOvr + randInt(-2, 2), 68, 97),
-    mac: clamp(signOvr + randInt(-2, 2), 68, 97),
-    tf:  clamp(signOvr + randInt(-2, 2), 68, 97),
-    men: clamp(signOvr + randInt(-2, 2), 68, 97)
-  };
-  marketPro.ovr = calcPlayerOvr(marketPro);
-  marketPro.salary = calcPlayerSalary(marketPro.ovr, team.region);
-  marketPro.pool = buildFearlessInitialPool(role, marketPro.ovr, marketPro.primaryStyle, { name: marketPro.name });
-  marketPro.contractYears = 2;
-  marketPro.contractEndSeason = nextSeasonEnd;
-  const signFee = Math.min(calcFreeAgentFee(marketPro), Math.max(80000, Math.round((team.budget || 400000) * 0.55)));
-  team.budget = Math.max(150000, (team.budget || 600000) - signFee);
-  team.roster.push(marketPro);
+  // 3C. Nếu vẫn còn dự bị cùng vị trí (dù OVR thấp hơn TB đội) thì vẫn đôn dự bị lên thay vì tạo người ảo
+  if (sameRoleSubs.length) {
+    normalizeTeamRosterOrder(team);
+    return { type: 'promote', player: sameRoleSubs[0] };
+  }
+
+  // 3D. Lưới an toàn tuyệt đối (chỉ xảy ra nếu cả dự bị, đội trẻ, Tự Do lẫn dự bị toàn thế giới đều 0 người ở vị trí đó): đôn học viện trẻ
+  const rookieOvr = clamp(teamAvg - randInt(5, 7), 69, 78);
+  const rookie = makeRegionalRookie(role, team.region, rookieOvr);
+  rookie.contractYears = 3;
+  rookie.contractEndSeason = nextSeasonEnd + 1;
+  markPlayerTransferred(rookie);
+  team.roster.push(rookie);
   normalizeTeamRosterOrder(team);
   logTransferEvent({
-    kind: 'signing',
-    playerName: marketPro.name,
-    role: marketPro.role,
-    ovr: marketPro.ovr,
-    fromTeam: `Thị Trường ${team.region}`,
+    kind: 'promote',
+    playerName: rookie.name,
+    role: rookie.role,
+    ovr: rookie.ovr,
+    fromTeam: `Học Viện ${team.short}`,
     toTeam: team.short,
     region: team.region,
-    fee: signFee,
-    note: `${team.short} chiêu mộ gấp ${marketPro.name} (OVR ${marketPro.ovr} vs TB đội ${teamAvg}) thay vị trí ${role} đánh chính`
+    note: `${team.short} đôn tân binh học viện ${rookie.name} (${rookie.age}t, OVR ${rookie.ovr}) lên vá vị trí ${role}`
   });
-  return { type: 'market', player: marketPro };
+  return { type: 'academy', player: rookie };
 }
 
 /* ============================================================================
@@ -11139,8 +11399,9 @@ function buildListedPlayerOffer(p, isSub, myTeam, usedBuyerIds = new Set()) {
     : deltaPct <= -3
       ? `thấp hơn giá sàn ${Math.abs(deltaPct)}%`
       : `sát giá trị thị trường`;
+  const buyerImportMax = getRegionImportMax(pick.team.region);
   const importSlotNote = isImportForBuyer
-    ? ` (dùng suất ngoại binh ${curBuyerImports + 1}/2)`
+    ? ` (dùng suất ngoại binh ${curBuyerImports + 1}/${buyerImportMax})`
     : ` (nội binh ${pick.team.region})`;
 
   return {
@@ -11356,8 +11617,9 @@ function refreshTransferInboxIfNeeded(force = false, notifyToast = false) {
       : deltaPct <= -3
         ? `thấp hơn giá thị trường ${Math.abs(deltaPct)}%`
         : `sát giá trị thị trường`;
+    const buyerImportMax = getRegionImportMax(b.team.region);
     const importSlotNote = isImportForBuyer
-      ? ` (dùng suất ngoại binh ${curBuyerImports + 1}/2)`
+      ? ` (dùng suất ngoại binh ${curBuyerImports + 1}/${buyerImportMax})`
       : ` (nội binh ${b.team.region})`;
 
     usedOfferPlayers.add(target.p.id);
@@ -11548,9 +11810,10 @@ function acceptIncomingOffer(offerId) {
   const candidate = myTeam.roster[pIdx];
   const buyerRoleStarter = (buyer.roster || []).slice(0, 5).find(r => r && r.role === candidate.role) || null;
   if (!canAiTeamAcquireImport(buyer, candidate, buyerRoleStarter)) {
+    const buyerMax = getRegionImportMax(buyer.region);
     inbox.offers.splice(idx, 1);
     saveGame(); switchTab('transfers');
-    return toast(`🚫 Thương vụ bị hủy: CLB ${buyer.short} đã đủ giới hạn tối đa 2/2 ngoại binh!`, '#E84057');
+    return toast(`🚫 Thương vụ bị hủy: CLB ${buyer.short} đã đủ giới hạn tối đa ${buyerMax}/${buyerMax} ngoại binh!`, '#E84057');
   }
   lockAllPendingStatUpgrades(true);
   const p = myTeam.roster.splice(pIdx, 1)[0];
@@ -11759,7 +12022,7 @@ function runAiTransferWave(phase = 'offseason_w2') {
         const benchCands = t.roster.slice(5)
           .map((p, bi) => ({ p, idx: bi + 5 }))
           .filter(({ p }) => {
-            if (!p || p.isLegend) return false;
+            if (!p || p.isLegend || isPlayerTransferLocked(p)) return false;
             if (p.age <= 19 && (p.pot || 80) >= 84) return false; // Protect high-POT academy wonderkids
             const bloated = t.roster.length >= 7;
             const weakSub = p.ovr <= teamAvg - 4;
@@ -11770,10 +12033,7 @@ function runAiTransferWave(phase = 'offseason_w2') {
         if (benchCands.length) {
           const drop = benchCands[0];
           const removed = t.roster.splice(drop.idx, 1)[0];
-          removed.contractEndSeason = 0;
-          removed.contractYears = 0;
-          removed.prevTeamShort = t.short;
-          removed.faIdleSeasons = 0;
+          markPlayerReleasedBy(removed, t);
           G.freeAgents.unshift(removed);
           t.ovr = calcTeamOvr(t);
           waived++;
@@ -11795,14 +12055,11 @@ function runAiTransferWave(phase = 'offseason_w2') {
       if (allowStarterCut && t.offseasonStrategy !== 'rebuild') {
         const starters = t.roster.slice(0, 5);
         const weakest = [...starters].sort((a, b) => a.ovr - b.ovr)[0];
-        if (weakest && !weakest.isLegend && weakest.age >= 25 && weakest.ovr <= teamAvg - 6) {
+        if (weakest && !weakest.isLegend && !isPlayerTransferLocked(weakest) && weakest.age >= 25 && weakest.ovr <= teamAvg - 6) {
           const wIdx = t.roster.findIndex(x => x.id === weakest.id);
           if (wIdx >= 0) {
             const removed = t.roster.splice(wIdx, 1)[0];
-            removed.contractEndSeason = 0;
-            removed.contractYears = 0;
-            removed.prevTeamShort = t.short;
-            removed.faIdleSeasons = 0;
+            markPlayerReleasedBy(removed, t);
             G.freeAgents.unshift(removed);
             replaceLostAiStarter(t, removed.role, teamAvg, 0);
             t.ovr = calcTeamOvr(t);
@@ -11826,7 +12083,7 @@ function runAiTransferWave(phase = 'offseason_w2') {
     return waived;
   };
 
-  // Helper: AI-to-AI Club Buyouts & Sales (with seller logical replacement)
+  // Helper: AI-to-AI Club Buyouts & Sales (with seller logical replacement, transfer cooldown & star prestige)
   const runAiClubToClubBuyouts = (maxBuyouts, allowBalancedBuyers = false) => {
     const buyers = orderedTeams
       .filter(t => (allowBalancedBuyers ? t.offseasonStrategy !== 'rebuild' : t.offseasonStrategy === 'contender') && (t.budget || 0) >= 850000)
@@ -11847,28 +12104,32 @@ function runAiTransferWave(phase = 'offseason_w2') {
 
       for (const seller of sellers) {
         if (seller.id === buyer.id || !seller.roster || seller.roster.length < 5) continue;
-        const regionOk = seller.region === buyer.region
-          || (buyer.region === 'LPL' && seller.region === 'LCK')
-          || (['LCS', 'LEC', 'CBLOL', 'LCP'].includes(buyer.region) && ['LCK', 'LEC', 'LCS'].includes(seller.region));
-        if (!regionOk) continue;
+        // Không phân biệt khu vực nhỏ/lớn: mọi CLB đủ ngân sách & suất ngoại binh đều có thể đàm phán xuyên khu vực
 
         const sellerIsRebuilding = seller.offseasonStrategy === 'rebuild';
         const sellerAvg = calcTeamOvr(seller);
+        const sellerTop2Ids = new Set([...seller.roster.slice(0, 5)].sort((a, b) => b.ovr - a.ovr).slice(0, 2).map(x => x.id));
         seller.roster.forEach((p, idx) => {
-          if (!p || p.isLegend || boughtIds.has(p.id)) return;
+          if (!p || p.isLegend || boughtIds.has(p.id) || isPlayerTransferLocked(p)) return;
           if (p.role !== weakSlot.role) return;
           if (p.ovr < weakSlot.ovr + minGap || p.ovr < 78) return;
-          if (!canAiTeamAcquireImport(buyer, p, weakSlot)) return;
+          if (!canPlayerJoinAiClub(buyer, p, { replacingStarter: weakSlot, seller })) return;
 
           const isSub = idx >= 5;
           const isExp = (p.contractEndSeason || G.season) <= G.season;
-          // Sellers part with: bench subs, expiring contracts, or starters if rebuilding / offered big buyout premium
-          const willingToSell = isSub || isExp || sellerIsRebuilding || ((seller.budget || 0) < 900000 && p.ovr <= sellerAvg + 3);
+          const isFranchisePillar = !isSub && sellerTop2Ids.has(p.id) && p.ovr >= 88;
+          // Non-rebuilding clubs protect their top franchise pillars from mid-contract poaching
+          if (isFranchisePillar && !sellerIsRebuilding && !isExp) return;
+          // Even when expiring, Contender clubs rarely let a 90+ icon get bought out mid-season before Stove League
+          if (isFranchisePillar && seller.offseasonStrategy === 'contender' && G.week < 45 && p.ovr >= 90) return;
+
+          // Sellers part with: bench subs, expiring contracts, or starters if rebuilding / low cash
+          const willingToSell = isSub || isExp || sellerIsRebuilding || ((seller.budget || 0) < 950000 && p.ovr <= sellerAvg + 2);
           if (!willingToSell) return;
 
           const feeInfo = calcBuyoutFeeDetails(p, isSub);
           const fee = feeInfo.totalFee;
-          if (fee > (buyer.budget || 0) * 0.68) return;
+          if (fee > (buyer.budget || 0) * 0.78) return;
           const sc = scoreTransferCandidateForTeam(buyer, p, buyer.offseasonStrategy || 'balanced') + (isSub ? 2 : 0);
           if (!bestDeal || sc > bestDeal.sc) {
             bestDeal = { seller, target: p, isSub, sellerAvg, fee, sc };
@@ -11887,6 +12148,7 @@ function runAiTransferWave(phase = 'offseason_w2') {
           target.contractEndSeason = G.season + target.contractYears;
           delete target.prevTeamShort;
           delete target.faIdleSeasons;
+          markPlayerTransferred(target);
           buyer.roster.push(target);
           enforceAiTeamImportCap(buyer, target.id);
           buyer.ovr = calcTeamOvr(buyer);
@@ -11899,15 +12161,12 @@ function runAiTransferWave(phase = 'offseason_w2') {
             const wIdx = buyer.roster.findIndex(x => x.id === weakSlot.id);
             if (wIdx >= 5) {
               const dropped = buyer.roster.splice(wIdx, 1)[0];
-              dropped.contractEndSeason = 0;
-              dropped.contractYears = 0;
-              dropped.prevTeamShort = buyer.short;
-              dropped.faIdleSeasons = 0;
+              markPlayerReleasedBy(dropped, buyer);
               G.freeAgents.unshift(dropped);
             }
           }
 
-          // Seller logically replaces sold starter (promote sub or sign market replacement ~sellerAvg)
+          // Seller logically replaces sold starter (promote sub or sign market replacement)
           if (!isSub) {
             replaceLostAiStarter(seller, target.role, sellerAvg, fee);
           } else {
@@ -11952,7 +12211,7 @@ function runAiTransferWave(phase = 'offseason_w2') {
       if (!weakest) continue;
       const faPool = G.freeAgents
         .map((p, idx) => ({ p, idx, fee: calcFreeAgentFee(p) }))
-        .filter(x => x.p.role === weakest.role && x.p.ovr >= weakest.ovr + 2 && x.fee <= (t.budget || 500000) * 0.72 && canAiTeamAcquireImport(t, x.p, weakest));
+        .filter(x => x.p.role === weakest.role && x.p.ovr >= weakest.ovr + 2 && x.fee <= (t.budget || 500000) * 0.72 && canPlayerJoinAiClub(t, x.p, { replacingStarter: weakest }));
       if (!faPool.length) continue;
       faPool.sort((a, b) => scoreTransferCandidateForTeam(t, b.p, t.offseasonStrategy || 'balanced') - scoreTransferCandidateForTeam(t, a.p, t.offseasonStrategy || 'balanced'));
       const best = faPool[0];
@@ -11962,6 +12221,7 @@ function runAiTransferWave(phase = 'offseason_w2') {
       best.p.contractEndSeason = G.season + 1;
       delete best.p.prevTeamShort;
       delete best.p.faIdleSeasons;
+      markPlayerTransferred(best.p);
       t.budget = Math.max(150000, (t.budget || 600000) - best.fee);
       t.roster.push(best.p);
       enforceAiTeamImportCap(t, best.p.id);
@@ -11969,10 +12229,7 @@ function runAiTransferWave(phase = 'offseason_w2') {
         const wIdx = t.roster.findIndex(x => x.id === weakest.id);
         if (wIdx >= 5) {
           const dropped = t.roster.splice(wIdx, 1)[0];
-          dropped.contractEndSeason = 0;
-          dropped.contractYears = 0;
-          dropped.prevTeamShort = t.short;
-          dropped.faIdleSeasons = 0;
+          markPlayerReleasedBy(dropped, t);
           G.freeAgents.unshift(dropped);
         }
       }
@@ -11994,8 +12251,8 @@ function runAiTransferWave(phase = 'offseason_w2') {
       });
     }
 
-    // 2. Mid-season AI-to-AI buyouts/sales (1–3 deals)
-    runAiClubToClubBuyouts(3, true);
+    // 2. Mid-season AI-to-AI buyouts/sales (up to 4 deals)
+    runAiClubToClubBuyouts(4, true);
 
     // 3. Mid-season AI proactive waivers/releases (2–4 surplus/declining players)
     runAiWaiverWave(4, false);
@@ -12069,7 +12326,7 @@ function runAiTransferWave(phase = 'offseason_w2') {
       if (!weakest || weakest.ovr >= avgOvr - 1) return;
       const faPool = G.freeAgents
         .map((p, idx) => ({ p, idx, fee: calcFreeAgentFee(p) }))
-        .filter(x => x.p.role === weakest.role && x.p.ovr >= weakest.ovr + 3 && x.fee <= (t.budget || 600000) * 0.72 && canAiTeamAcquireImport(t, x.p, weakest));
+        .filter(x => x.p.role === weakest.role && x.p.ovr >= weakest.ovr + 3 && x.fee <= (t.budget || 600000) * 0.72 && canPlayerJoinAiClub(t, x.p, { replacingStarter: weakest }));
       if (!faPool.length) return;
       faPool.sort((a, b) => scoreTransferCandidateForTeam(t, b.p, t.offseasonStrategy) - scoreTransferCandidateForTeam(t, a.p, t.offseasonStrategy));
       const best = faPool[0];
@@ -12080,6 +12337,7 @@ function runAiTransferWave(phase = 'offseason_w2') {
       best.p.contractEndSeason = G.season + yrs;
       delete best.p.prevTeamShort;
       delete best.p.faIdleSeasons;
+      markPlayerTransferred(best.p);
       t.budget = Math.max(150000, (t.budget || 600000) - best.fee);
       t.roster.push(best.p);
       // Release displaced older starter into Free Agency if bench is crowded
@@ -12087,10 +12345,7 @@ function runAiTransferWave(phase = 'offseason_w2') {
         const wIdx = t.roster.findIndex(x => x.id === weakest.id);
         if (wIdx >= 0) {
           const dropped = t.roster.splice(wIdx, 1)[0];
-          dropped.contractEndSeason = 0;
-          dropped.contractYears = 0;
-          dropped.prevTeamShort = t.short;
-          dropped.faIdleSeasons = 0;
+          markPlayerReleasedBy(dropped, t);
           G.freeAgents.push(dropped);
           logTransferEvent({
             kind: 'waive',
@@ -12122,7 +12377,7 @@ function runAiTransferWave(phase = 'offseason_w2') {
     });
 
     // Step C: Club-to-Club Buyouts & Sales (Contenders & Balanced AI clubs buying upgrades from other AI teams!)
-    runAiClubToClubBuyouts(6, true);
+    runAiClubToClubBuyouts(8, true);
 
     // Step D: AI Proactive Waivers / Releases (sa thải dự bị thừa, lão tướng tụt phong độ hoặc đánh chính quá yếu)
     runAiWaiverWave(6, true);
@@ -12137,7 +12392,7 @@ function runAiTransferWave(phase = 'offseason_w2') {
       if (youthSigned >= 8) break;
       const yPool = G.freeAgents
         .map((p, idx) => ({ p, idx, fee: calcFreeAgentFee(p) }))
-        .filter(x => !x.p.isLegend && x.p.age <= 20 && (x.p.pot || 80) >= 84 && x.p.ovr >= gAvg - 6 && x.fee <= (t.budget || 0) * 0.55 && canAiTeamAcquireImport(t, x.p));
+        .filter(x => !x.p.isLegend && x.p.age <= 20 && (x.p.pot || 80) >= 84 && x.p.ovr >= gAvg - 6 && x.fee <= (t.budget || 0) * 0.55 && canPlayerJoinAiClub(t, x.p, { ignorePrestige: true }));
       if (!yPool.length) continue;
       yPool.sort((a, b) => {
         const regA = a.p.originRegion === t.region ? 4 : 0;
@@ -12151,6 +12406,7 @@ function runAiTransferWave(phase = 'offseason_w2') {
       best.p.contractEndSeason = G.season + 3;
       delete best.p.prevTeamShort;
       delete best.p.faIdleSeasons;
+      markPlayerTransferred(best.p);
       t.budget = Math.max(150000, (t.budget || 500000) - best.fee);
       t.roster.push(best.p);
       enforceAiTeamImportCap(t, best.p.id);
@@ -12441,7 +12697,7 @@ function reincarnateIntoYoungTalent(p, opts = {}) {
   const resetCalc = calcResetTargetOvr(p, { fromLegend });
   const globalAvgOvr = resetCalc.globalAvgOvr;
   const baseOvr = resetCalc.targetOvr;
-  const rookie = makeRegionalRookie(role, region, baseOvr);
+  const rookie = makeRegionalRookie(role, region, baseOvr, opts.extraUsedNames || null);
   const statMin = Math.max(60, baseOvr - 5);
   const statMax = Math.min(94, baseOvr + 5);
   const rawStats = {
@@ -12502,16 +12758,41 @@ function reincarnateIntoYoungTalent(p, opts = {}) {
         isSoloQLegend: !!p.isSoloQLegend
       })
     : null;
-  rookie.prevTeamShort = fromLegend ? 'Tái Sinh Huyền Thoại' : 'Tài Năng Trẻ Mới';
+  rookie.prevTeamShort = opts.targetTeam
+    ? `Đội Trẻ ${opts.targetTeam.short}`
+    : (fromLegend ? 'Tái Sinh Huyền Thoại' : 'Tài Năng Trẻ Mới');
   rookie._bornThisOffseason = true;
-  if (!opts.skipPushToFA) {
+  if (opts.targetTeam) {
+    if (opts.targetTeam.id === G.playerTeamId) {
+      G.academyProspects = G.academyProspects || [];
+      G.academyProspects.unshift(rookie);
+      if (G.academyProspects.length > 8) {
+        const overflow = G.academyProspects.pop();
+        if (overflow) {
+          overflow.prevTeamShort = 'Tài Năng Trẻ Mới';
+          G.freeAgents = G.freeAgents || [];
+          G.freeAgents.unshift(overflow);
+        }
+      }
+    } else {
+      opts.targetTeam.youthRoster = opts.targetTeam.youthRoster || [];
+      opts.targetTeam.youthRoster.unshift(rookie);
+      if (opts.targetTeam.youthRoster.length > 5) {
+        const overflow = opts.targetTeam.youthRoster.pop();
+        if (overflow) {
+          overflow.prevTeamShort = `Đội Trẻ ${opts.targetTeam.short}`;
+          G.freeAgents = G.freeAgents || [];
+          G.freeAgents.unshift(overflow);
+        }
+      }
+    }
+  } else if (!opts.skipPushToFA) {
     G.freeAgents = G.freeAgents || [];
     G.freeAgents.unshift(rookie);
-  }
-
-  // Also surface home-region Legend Regens inside the Player's Academy pipeline!
-  if (fromLegend && region === G.playerRegion && Array.isArray(G.academyProspects) && G.academyProspects.length < 6) {
-    G.academyProspects.unshift(JSON.parse(JSON.stringify(rookie)));
+    // Also surface home-region Legend Regens inside the Player's Academy pipeline!
+    if (fromLegend && region === G.playerRegion && Array.isArray(G.academyProspects) && G.academyProspects.length < 8) {
+      G.academyProspects.unshift(JSON.parse(JSON.stringify(rookie)));
+    }
   }
 
   const poolCnt = Object.keys(rookie.pool).length;
@@ -12521,9 +12802,9 @@ function reincarnateIntoYoungTalent(p, opts = {}) {
     role: rookie.role,
     ovr: rookie.ovr,
     fromTeam: p.name,
-    toTeam: '🌱 Tài Năng Trẻ (Tự Do)',
+    toTeam: opts.targetTeam ? `🌱 Đội Trẻ ${opts.targetTeam.short}` : '🌱 Tài Năng Trẻ (Tự Do)',
     region,
-    note: `${fromLegend ? 'Huyền thoại ' : ''}${p.name} (OVR ${p.ovr} • ${resetCalc.tierLabel}) giải nghệ → Reset thành tài năng trẻ ${rookie.age}t (OVR ${rookie.ovr} [TB ${globalAvgOvr}-${resetCalc.offset}] • POT ${rookie.pot} • ${poolCnt} tướng)`
+    note: `${fromLegend ? 'Huyền thoại ' : ''}${p.name} (OVR ${p.ovr} • ${resetCalc.tierLabel}) giải nghệ → Reset thành tài năng trẻ ${rookie.age}t vào ${opts.targetTeam ? `Danh sách Trẻ ${opts.targetTeam.short}` : 'Thị trường Tự Do'} (OVR ${rookie.ovr} • POT ${rookie.pot} • ${poolCnt} tướng)`
   });
   return rookie;
 }
@@ -12534,7 +12815,7 @@ function handlePlayerRetirementLifecycle(p, team = null, opts = {}) {
   if (p.isLegend) {
     G.retiredLegendKeys = G.retiredLegendKeys || [];
     if (!G.retiredLegendKeys.includes(key)) G.retiredLegendKeys.push(key);
-    const rookie = reincarnateIntoYoungTalent(p, { fromLegend: true, region: p.originRegion, skipPushToFA: !!opts.skipPushToFA });
+    const rookie = reincarnateIntoYoungTalent(p, { fromLegend: true, region: p.originRegion, targetTeam: team || null, skipPushToFA: !!opts.skipPushToFA, extraUsedNames: opts.extraUsedNames || null });
     return { outcome: 'legend_regen', rookie };
   }
   if (isPrimeAscensionEligible(p) && !hasExistingLegendForKey(key)) {
@@ -12551,7 +12832,7 @@ function handlePlayerRetirementLifecycle(p, team = null, opts = {}) {
     region: team?.region || p.originRegion || '',
     note: opts.retireNote || `Chính thức treo chuột ở tuổi ${p.age} (OVR ${p.ovr})`
   });
-  const rookie = reincarnateIntoYoungTalent(p, { fromLegend: false, region: p.originRegion || team?.region || 'LCK', skipPushToFA: !!opts.skipPushToFA });
+  const rookie = reincarnateIntoYoungTalent(p, { fromLegend: false, region: p.originRegion || team?.region || 'LCK', targetTeam: team || null, skipPushToFA: !!opts.skipPushToFA, extraUsedNames: opts.extraUsedNames || null });
   return { outcome: 'regen', rookie };
 }
 
@@ -12887,6 +13168,28 @@ function applyOffseasonPlayerAgingAndProgression(playerTeam) {
       }
     });
     t.roster = remaining;
+    // Phát triển tuyển thủ trẻ/reset trong Danh sách Trẻ của đội; quá 21 tuổi chưa được đôn sẽ ra Thị trường Tự Do
+    if (Array.isArray(t.youthRoster) && t.youthRoster.length) {
+      const keptYouth = [];
+      t.youthRoster.forEach(yp => {
+        if (!yp) return;
+        if (yp._bornThisOffseason) {
+          delete yp._bornThisOffseason;
+          keptYouth.push(yp);
+          return;
+        }
+        progressPlayer(yp, t.id, true);
+        if (yp.age >= 21) {
+          yp.prevTeamShort = `Đội Trẻ ${t.short}`;
+          yp.faIdleSeasons = 0;
+          G.freeAgents = G.freeAgents || [];
+          G.freeAgents.unshift(yp);
+        } else {
+          keptYouth.push(yp);
+        }
+      });
+      t.youthRoster = keptYouth;
+    }
     normalizeTeamRosterOrder(t);
     t.ovr = calcTeamOvr(t);
   });
@@ -12914,6 +13217,7 @@ function applyOffseasonPlayerAgingAndProgression(playerTeam) {
   const lowOvrThreshold = globalAvgTeamOvr - 8; // Quá thấp so với OVR trung bình toàn giải (thấp hơn TB từ 8–9 OVR trở lên, không cắt nhầm tân binh mới reset ở TB-5)
   const keptFAs = [];
   const spawnedFAs = [];
+  const batchUsedFa = new Set();
   (G.freeAgents || []).forEach(p => {
     if (p._bornThisOffseason) {
       delete p._bornThisOffseason;
@@ -12940,7 +13244,7 @@ function applyOffseasonPlayerAgingAndProgression(playerTeam) {
           : isIdleRetire
             ? `Ở Tự Do ${idleSeasons} mùa không CLB chiêu mộ → Tự giải nghệ`
             : `Chính thức treo chuột ở tuổi ${p.age} (OVR ${p.ovr})`;
-        const res = handlePlayerRetirementLifecycle(p, null, { skipPushToFA: true, retireNote });
+        const res = handlePlayerRetirementLifecycle(p, null, { skipPushToFA: true, retireNote, extraUsedNames: batchUsedFa });
         if (res && res.rookie) {
           delete res.rookie._bornThisOffseason;
           res.rookie.faIdleSeasons = 0;
@@ -13091,10 +13395,7 @@ function processEndOfSeasonAwardsAndContracts() {
           }
         } else {
           // Player enters Open Free Agency!
-          p.contractEndSeason = 0;
-          p.contractYears = 0;
-          p.prevTeamShort = t.short;
-          p.faIdleSeasons = 0;
+          markPlayerReleasedBy(p, t);
           G.freeAgents.unshift(p);
           if (p.ovr >= 82) {
             releasedStars.push(`${p.name} (${p.role}, OVR ${p.ovr} • rời ${t.short})`);
@@ -13389,7 +13690,7 @@ function calcClubApplyChance(targetTeam) {
 }
 
 function countImportsForRegion(team, targetRegion) {
-  return (team.roster || []).slice(0, 5).filter(p => !isPlayerDomesticForRegion(p, targetRegion)).length;
+  return getRegionImportBreakdown((team?.roster || []).slice(0, 5), targetRegion).effectiveImports;
 }
 
 function switchManagerToClub(targetTeam, moveType, noteText) {
@@ -13524,8 +13825,9 @@ function confirmClubRelocation(targetRegion) {
   if (!myTeam || !targetRegion || targetRegion === myTeam.region) return;
 
   const importsInDest = countImportsForRegion(myTeam, targetRegion);
-  if (importsInDest > 2) {
-    toast(`⚠️ Chưa đủ điều kiện chuyển sang ${targetRegion}! Đội hình chính đang có ${importsInDest}/2 ngoại binh — hãy thay thế tuyển thủ nội địa ${targetRegion} trước!`, '#E84057');
+  const destImportMax = getRegionImportMax(targetRegion);
+  if (importsInDest > destImportMax) {
+    toast(`⚠️ Chưa đủ điều kiện chuyển sang ${targetRegion}! Đội hình chính đang có ${importsInDest}/${destImportMax} ngoại binh — hãy thay thế tuyển thủ nội địa ${targetRegion} trước!`, '#E84057');
     return;
   }
 
@@ -13704,7 +14006,8 @@ function openManagerCareerModal(activeTab = managerCareerTab || 'offers') {
     const starters = myTeam.roster.slice(0, 5);
     const bench = myTeam.roster.slice(5);
     const importsInDest = countImportsForRegion(myTeam, destReg);
-    const compliant = importsInDest <= 2;
+    const destImportMax = getRegionImportMax(destReg);
+    const compliant = importsInDest <= destImportMax;
     const alreadyRelocated = mc.relocatedSeason === G.season;
 
     bodyHtml = `
@@ -13714,7 +14017,7 @@ function openManagerCareerModal(activeTab = managerCareerTab || 'offers') {
             <div class="text-gold-bright" style="font-weight:700;">✈️ Mang Đội Tuyển ${escHtml(myTeam.name)} Chuyển Sang Khu Vực Khác</div>
             <div class="text-muted" style="font-size:11px;">Khu vực hiện tại: <b class="text-cyan">${myTeam.region}</b> → Chọn khu vực muốn chuyển sang cho mùa <b>${G.season + 1}</b>:</div>
           </div>
-          <span class="badge ${compliant ? 'tier-S' : 'tier-D'}">Ngoại binh tại ${destReg}: ${importsInDest}/2</span>
+          <span class="badge ${compliant ? 'tier-S' : 'tier-D'}">Ngoại binh tại ${destReg}: ${importsInDest}/${destImportMax}</span>
         </div>
         <div class="flex flex-wrap gap-1">
           ${REGIONS.filter(r => r.id !== myTeam.region).map(r => `
@@ -13727,12 +14030,12 @@ function openManagerCareerModal(activeTab = managerCareerTab || 'offers') {
 
       ${!compliant ? `
         <div class="card mb-2" style="border-color:rgba(232,64,87,0.7);background:rgba(232,64,87,0.10);">
-          <div class="text-red" style="font-weight:700;font-size:12px;">⚠️ Bắt Buộc Đúng Luật Ngoại Binh Tại ${destReg} (Tối Đa 2 Ngoại Binh Đội Hình Chính!)</div>
-          <div class="text-muted mt-1" style="font-size:11px;">Khi sang <b>${destReg}</b>, đội hình chính hiện có <b class="text-red">${importsInDest} ngoại binh</b>. Bạn cần thay ít nhất <b class="text-gold">${importsInDest - 2} vị trí đánh chính</b> bằng tuyển thủ nội địa <b>${destReg}</b> ngay bên dưới để đủ điều kiện chuyển khu vực!</div>
+          <div class="text-red" style="font-weight:700;font-size:12px;">⚠️ Bắt Buộc Đúng Luật Ngoại Binh Tại ${destReg} (Tối Đa ${destImportMax} Ngoại Binh Đội Hình Chính!)</div>
+          <div class="text-muted mt-1" style="font-size:11px;">Khi sang <b>${destReg}</b>, đội hình chính hiện có <b class="text-red">${importsInDest} ngoại binh</b>. Bạn cần thay ít nhất <b class="text-gold">${importsInDest - destImportMax} vị trí đánh chính</b> bằng tuyển thủ nội địa <b>${destReg}</b> ngay bên dưới để đủ điều kiện chuyển khu vực!</div>
         </div>
       ` : `
         <div class="card mb-2" style="border-color:rgba(34,197,94,0.65);background:rgba(34,197,94,0.10);">
-          <div class="text-green" style="font-weight:700;font-size:12px;">✅ Đội hình chính của ${escHtml(myTeam.short)} đã đạt chuẩn luật ngoại binh (${importsInDest}/2) tại ${destReg}!</div>
+          <div class="text-green" style="font-weight:700;font-size:12px;">✅ Đội hình chính của ${escHtml(myTeam.short)} đã đạt chuẩn luật ngoại binh (${importsInDest}/${destImportMax}) tại ${destReg}!</div>
         </div>
       `}
 
@@ -15117,7 +15420,7 @@ function renderDashboard(el) {
           </div>`)}
       </div>
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <span class="text-muted" style="font-size:11.5px;">💡 Còn <b>${G.ap} AP</b> huấn luyện • Ngoại binh: <b>${countImports(team)}/2</b> • Huyền thoại: <b>${countLegends(team)}/2</b></span>
+        <span class="text-muted" style="font-size:11.5px;">💡 Còn <b>${G.ap} AP</b> huấn luyện • ${getImportRuleLabel(team)} • Huyền thoại: <b>${countLegends(team)}/2</b></span>
         <div class="flex gap-1">
           ${(!todayM && !pendingS && !isPromo) ? `<button class="btn btn-sm btn-ghost" onclick="advanceOneDay()">⏩ +1 Ngày</button>` : ''}
           <button class="btn btn-cyan" onclick="handleAdvanceAction()">${pendingS ? `▶️ Tiếp Tục ${pendingS.meta?.format || 'BO'} (${pendingS.blueSeries}-${pendingS.redSeries})` : isPromo ? '🔥 Đấu Thăng Hạng BO5' : todayM ? '⚔️ Đấu Trận Hôm Nay' : `⏭️ Qua Nhanh (+${stopInfo.days}d)`}</button>
@@ -15345,7 +15648,7 @@ function renderRoster(el) {
   <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
     <div>
       <h2 class="font-title text-gold-bright">Đội Hình CLB (${team.roster.length} / 10 Tuyển Thủ)</h2>
-      <div class="text-muted" style="font-size:12px;">${resBal.label} • Ngoại binh đánh chính: <b>${countImports(team)}/2</b> • Huyền thoại đánh chính: <b>${countLegends(team)}/2</b> • Quỹ: <b class="text-gold">${fmtMoney(team.budget)}</b> • ⚡ TP Đội (Chung): <b class="text-cyan">${G.tp}</b> • ⭐ Tổng TP Riêng: <b class="text-gold">${totalPersonalTp}</b></div>
+      <div class="text-muted" style="font-size:12px;">${resBal.label} • ${getImportRuleLabel(team)} • Huyền thoại đánh chính: <b>${countLegends(team)}/2</b> • Quỹ: <b class="text-gold">${fmtMoney(team.budget)}</b> • ⚡ TP Đội (Chung): <b class="text-cyan">${G.tp}</b> • ⭐ Tổng TP Riêng: <b class="text-gold">${totalPersonalTp}</b></div>
     </div>
     <div class="flex flex-wrap gap-1">
       <button class="btn btn-sm btn-cyan" onclick="openStatGuideModal()">📖 Giải Thích Chỉ Số</button>
@@ -15411,10 +15714,15 @@ function renderPlayerDetailCard(p, idx, isStarter) {
   const weekUndos = getPlayerWeekUndoList(p);
   const totalRefundTp = weekUndos.reduce((s, u) => s + u.cost, 0);
 
-  const resInfo = getPlayerResidencyStatus(p, getPlayerTeam()?.region);
+  const curMyReg = getPlayerTeam()?.region;
+  const resInfo = getPlayerResidencyStatus(p, curMyReg);
   const resBadge = resInfo.naturalized
-    ? `<span class="badge tier-A" style="font-size:9px;" title="Đã thi đấu đủ 3 năm tại ${getPlayerTeam()?.region} — được tính là Nội binh">🛂 Nhập tịch ${getPlayerTeam()?.region}</span>`
-    : (!resInfo.domestic ? `<span class="badge tier-B" style="font-size:9px;" title="Thi đấu đủ 3 năm tại ${getPlayerTeam()?.region} sẽ tự động hóa Nội binh">🌍 Ngoại binh (${resInfo.tenure}/${resInfo.needed} năm)</span>` : '');
+    ? `<span class="badge tier-A" style="font-size:9px;" title="Đã thi đấu đủ 3 năm tại ${curMyReg} — được tính là Nội binh">🛂 Nhập tịch ${curMyReg}</span>`
+    : (!resInfo.domestic
+      ? (curMyReg === 'CBLOL' && p.originRegion === 'LCS'
+        ? `<span class="badge tier-S" style="font-size:9px;background:rgba(56,189,248,0.18);color:#7DD3FC;border-color:#38BDF8;" title="Cơ chế CBLOL: 2 ngoại binh + 1 suất LCS + 2 nội binh (thi đấu đủ 3 năm sẽ hóa Nội binh)">🌎 Suất LCS (${resInfo.tenure}/${resInfo.needed} năm)</span>`
+        : `<span class="badge tier-B" style="font-size:9px;" title="Thi đấu đủ 3 năm tại ${curMyReg} sẽ tự động hóa Nội binh">🌍 Ngoại binh (${resInfo.tenure}/${resInfo.needed} năm)</span>`)
+      : '');
 
   return `
   <div class="panel flex-col gap-2" style="${p.listedForSale ? 'border-color:rgba(245,158,11,0.75);box-shadow:0 0 10px rgba(245,158,11,0.14);' : isExpiring ? 'border-color:rgba(245,158,11,0.55);' : ''}">
@@ -15744,9 +16052,9 @@ function swapStarter(benchIdx) {
   const oldMain = team.roster[mainIdx];
   team.roster[mainIdx] = sub;
   team.roster[benchIdx] = oldMain;
-  if (countImports(team) > 2) {
+  if (countImports(team) > getRegionImportMax(team.region)) {
     team.roster[benchIdx] = sub; team.roster[mainIdx] = oldMain;
-    return toast('Vi phạm Luật Ngoại Binh: Tối đa 2 ngoại binh trong đội hình chính!', '#E84057');
+    return toast(getImportViolationToastMsg(team.region), '#E84057');
   }
   if (countLegends(team) > 2) {
     team.roster[benchIdx] = sub; team.roster[mainIdx] = oldMain;
@@ -16985,7 +17293,7 @@ function renderTransfers(el) {
                 <span class="badge ${o.isSub ? 'tier-C' : 'tier-S'}">${o.playerRole}${o.isSub ? ' • Dự bị' : ' • Đánh chính'}</span>
                 ${o.isListedSale ? `<span class="badge tier-Sp" style="font-size:9px;">📢 Đang Rao Bán</span>` : ''}
               </div>
-              <div class="text-muted" style="font-size:11px;">Đội hỏi mua: <b class="text-cyan">${escHtml(o.buyerShort)}</b> (${o.buyerRegion} • OVR TB ${o.buyerAvgOvr}${o.isImportForBuyer ? ` • 🌍 Ngoại binh ${o.buyerImportsAfter || 1}/2` : ` • 🏠 Nội binh`})</div>
+              <div class="text-muted" style="font-size:11px;">Đội hỏi mua: <b class="text-cyan">${escHtml(o.buyerShort)}</b> (${o.buyerRegion} • OVR TB ${o.buyerAvgOvr}${o.isImportForBuyer ? ` • 🌍 Ngoại binh ${o.buyerImportsAfter || 1}/${getRegionImportMax(o.buyerRegion)}` : ` • 🏠 Nội binh`})</div>
             </div>
           </div>
           <div class="text-right">
@@ -22630,9 +22938,9 @@ function swapMatchdaySubById(side, subPlayerId, fromIntermission = false) {
   const oldMain = team.roster[mainIdx];
   team.roster[mainIdx] = sub;
   team.roster[benchIdx] = oldMain;
-  if (countImports(team) > 2) {
+  if (countImports(team) > getRegionImportMax(team.region)) {
     team.roster[benchIdx] = sub; team.roster[mainIdx] = oldMain;
-    if (side === 'blue') toast('Vi phạm Luật Ngoại Binh: Tối đa 2 ngoại binh trong đội hình chính!', '#E84057');
+    if (side === 'blue') toast(getImportViolationToastMsg(team.region), '#E84057');
     return false;
   }
   if (countLegends(team) > 2) {
