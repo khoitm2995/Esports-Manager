@@ -3572,7 +3572,7 @@ function getKnownPlayerProfile(name, role) {
 
 // Ban Huấn Luyện Hỗ Trợ (4 vị trí)
 const COACH_ROLES = [
-  { id:'draft', name:'HLV Trưởng / Cấm Chọn', desc:'Tăng hồi Điểm Chiến Thuật, Synergy Scrim/Gắn Kết & TP Diễn Tập tuần' },
+  { id:'draft', name:'HLV Trưởng / Cấm Chọn', desc:'Tăng hồi Điểm Chiến Thuật, MAC/TF & Synergy khi Scrim/Gắn Kết, TP Diễn Tập tuần' },
   { id:'mech', name:'HLV Kỹ Năng & Trợ Lý', desc:'Tăng MEC/LAN, TP Học Viện dự bị, giảm ngày & giá TP tập tướng/lối chơi' },
   { id:'meta', name:'Chuyên Gia Phân Tích Meta', desc:'Giảm Sốc Meta, tăng TP/ADP xem VOD & giảm ngày/TP học tướng/lối chơi hợp Meta' },
   { id:'mental', name:'Chuyên Gia Tâm Lý & Thể Lực', desc:'Giảm Tilt BO5, tăng hồi STA Nghỉ Ngơi/Gắn Kết & giảm ngưỡng quá tải Ép Khung' }
@@ -3933,9 +3933,12 @@ function getTeamCoachBonuses(team, opts = {}) {
     energyRegenMult: 1,
     metaShockReduction: 0,
     scrimSynergyBonus: 0,
+    scrimStatBonus: 0,
     cohesionSynergyBonus: 0,
     drillTpBonus: 0,
     trainingStatBonus: 0,
+    trainingSeasonCapBonus: 0,
+    trainingProbMult: 1,
     retrainSpeedBonus: 0,
     champUpgradeBonus: 0,
     academyBenchTpBonus: 0,
@@ -3968,14 +3971,19 @@ function getTeamCoachBonuses(team, opts = {}) {
     res.lateMod  += (mac - 65) * 0.07;
     res.energyRegenMult += 0.10 + Math.max(0, mac - 70) * 0.006;
     res.scrimSynergyBonus += mac >= 88 ? 4 : mac >= 78 ? 3 : 2;
+    res.scrimStatBonus += mac >= 88 ? 1.5 : 1;
     res.cohesionSynergyBonus += mac >= 88 ? 4 : mac >= 78 ? 3 : 2;
     res.drillTpBonus += Math.round(12 + Math.max(0, (drf + mac) * 0.5 - 70) * 1.1);
+    res.trainingSeasonCapBonus += mac >= 88 ? 2 : 1;
+    res.trainingProbMult += 0.05;
   }
   if (mc) {
     initCoachAttributes(mc);
     const dev = mc.stats.dev;
     res.earlyMod += (dev - 65) * 0.035;
     res.trainingStatBonus += dev >= 90 ? 2 : 1;
+    res.trainingSeasonCapBonus += dev >= 88 ? 3 : dev >= 78 ? 2 : 1;
+    res.trainingProbMult += dev >= 88 ? 0.10 : 0.06;
     res.retrainSpeedBonus += dev >= 88 ? 2 : 1;
     res.youthOffseasonBonus += dev >= 90 ? 2 : dev >= 80 ? 1 : 0;
     res.champUpgradeBonus += Math.max(0, (dev - 70) * 0.008);
@@ -3992,6 +4000,8 @@ function getTeamCoachBonuses(team, opts = {}) {
     res.vodBonusTp += met >= 88 ? 32 : met >= 78 ? 22 : 14;
     res.metaRetrainDiscount += met >= 88 ? 0.10 : met >= 78 ? 0.07 : 0.05;
     res.metaRetrainExtraDays += met >= 86 ? 2 : 1;
+    res.trainingSeasonCapBonus += met >= 82 ? 1 : 0;
+    res.trainingProbMult += 0.04;
   }
   if (pc) {
     initCoachAttributes(pc);
@@ -4004,7 +4014,10 @@ function getTeamCoachBonuses(team, opts = {}) {
     res.cohesionStaBonus += man >= 86 ? 8 : 5;
     res.cohesionTiltBonus += man >= 86 ? 8 : 4;
     res.crunchStaThreshold = Math.min(res.crunchStaThreshold, man >= 88 ? 28 : man >= 78 ? 32 : 35);
+    res.trainingSeasonCapBonus += man >= 82 ? 1 : 0;
+    res.trainingProbMult += 0.04;
   }
+  res.trainingProbMult = Math.min(1.25, Math.round(res.trainingProbMult * 100) / 100);
 
   // Apply Active Philosophy Buffs (each unique philosophy on staff triggers its tactical buff!)
   [dc, mc, ac, pc].filter(Boolean).forEach(c => {
@@ -5497,6 +5510,8 @@ function makePlayer(name, role, region, baseOvr, opts = {}) {
     splitMvpPoints: 0,
     intlMvpPoints: 0,
     seasonStatGain: 0,
+    seasonTrainingStatGain: 0,
+    seasonAdpTrainingGain: 0,
     personalTp: 0,
     lastSeasonOvrDelta: 0,
     awards: { gameMvp: 0, seriesMvp: 0, finalsMvp: 0, seasonMvp: 0, splitMvp: 0, intlMvp: 0, allProRegional: 0, allProIntl: 0, domesticTitles: 0, intlTitles: 0, worldsTitles: 0 },
@@ -6949,6 +6964,8 @@ function ensureSaveIntegrity() {
     if (typeof p.splitMvpPoints !== 'number') p.splitMvpPoints = 0;
     if (typeof p.intlMvpPoints !== 'number') p.intlMvpPoints = 0;
     if (typeof p.seasonStatGain !== 'number') p.seasonStatGain = 0;
+    if (typeof p.seasonTrainingStatGain !== 'number') p.seasonTrainingStatGain = 0;
+    if (typeof p.seasonAdpTrainingGain !== 'number') p.seasonAdpTrainingGain = 0;
     if (typeof p.seasonManualTpGain !== 'number') p.seasonManualTpGain = 0;
     if (typeof p.personalTp !== 'number') p.personalTp = 0;
     if (!p.awards) p.awards = { gameMvp: 0, seriesMvp: 0, finalsMvp: 0, seasonMvp: 0, splitMvp: 0, intlMvp: 0, allProRegional: 0, allProIntl: 0 };
@@ -9069,6 +9086,7 @@ function resolveRegionalPlayoffFinals(splitNum, playerWon, sB, sR, lastOppId) {
     br.status = 'finished';
     if (br.champion) recordTeamChampionshipAwards(br.champion, 'domestic');
   });
+  awardAiRegionalPlacementGrowth(splitNum);
   G.splitArchive = G.splitArchive || { 1: null, 2: null, 3: null };
   G.splitArchive[splitNum] = {
     standings: JSON.parse(JSON.stringify(G.standings)),
@@ -10012,6 +10030,127 @@ function applyBalancedStatGrowth(player, pointsBudget, opts = {}) {
   return { gains, potDelta, ovrDelta: player.ovr - oldOvr };
 }
 
+// Tăng trưởng chỉ số cho đội AI dựa theo thứ hạng giải khu vực & quốc tế (giữ cân bằng lâu dài với đội người chơi)
+function applyAiTournamentTeamGrowth(teamId, opts = {}) {
+  if (!teamId || teamId === G?.playerTeamId) return;
+  const team = getTeam(teamId);
+  if (!team || !Array.isArray(team.roster)) return;
+  const starterPts = Math.max(0, Math.round(opts.starterPts || 0));
+  const benchPts = Math.max(0, Math.round(opts.benchPts || 0));
+  const benchChance = typeof opts.benchChance === 'number' ? opts.benchChance : 1.0;
+  const adpBonus = Math.max(0, Math.round(opts.adpBonus || 0));
+  const isMajor = !!opts.isMajorAward;
+  const potBonusFn = typeof opts.potBonusFn === 'function' ? opts.potBonusFn : () => 0;
+  const youngOnlyCount = opts.youngOnlyCount || 0;
+
+  let targets = team.roster.slice(0, 5).filter(p => p && !p.isLegend);
+  if (youngOnlyCount > 0) {
+    targets = [...targets].sort((a, b) => (a.age || 22) - (b.age || 22) || (b.pot || 80) - (a.pot || 80)).slice(0, youngOnlyCount);
+  }
+  targets.forEach(p => {
+    if (opts.starterChance && Math.random() > opts.starterChance) return;
+    const potAdd = potBonusFn(p) || 0;
+    if (starterPts > 0 || potAdd > 0) {
+      applyBalancedStatGrowth(p, starterPts, { isMajorAward: isMajor, potBonus: potAdd });
+    }
+    if (adpBonus > 0) {
+      p.adp = clamp((p.adp || 72) + adpBonus, 50, 99);
+    }
+    p.ovr = calcPlayerOvr(p);
+    updatePlayerPeakSnapshot(p);
+    if (!p.isAllRounder && p.id !== 'khoikhaukhinh') {
+      p.salary = calcPlayerSalary(p.ovr, p.originRegion || team.region || 'LCK');
+    }
+  });
+
+  if (benchPts > 0 && team.roster.length > 5) {
+    team.roster.slice(5).forEach(p => {
+      if (!p || p.isLegend) return;
+      if (benchChance < 1 && Math.random() > benchChance) return;
+      applyBalancedStatGrowth(p, benchPts, { isMajorAward: false, potBonus: 0 });
+      p.ovr = calcPlayerOvr(p);
+      updatePlayerPeakSnapshot(p);
+    });
+  }
+}
+
+function awardAiRegionalPlacementGrowth(splitNum) {
+  const poMap = G?.playoffs?.[splitNum];
+  if (!poMap) return;
+  const majorRegs = ['LCK', 'LPL', 'LEC', 'LCS'];
+  REGIONS.forEach(r => {
+    const br = poMap[r.id];
+    if (!br || br._aiGrowthAwarded) return;
+    br._aiGrowthAwarded = true;
+    const champ = br.champion || br.final?.winner;
+    const runner = br.runnerUp || br.final?.loser;
+    const third = br.thirdPlace || br.third?.winner;
+    const fourth = br.fourthPlace || br.third?.loser;
+    const top4 = new Set([champ, runner, third, fourth].filter(Boolean));
+    const qfTeams = (Array.isArray(br.seeds) ? br.seeds : []).filter(tid => tid && !top4.has(tid));
+
+    if (champ) {
+      applyAiTournamentTeamGrowth(champ, {
+        starterPts: 3,
+        benchPts: 1,
+        adpBonus: 1,
+        isMajorAward: splitNum === 3 && majorRegs.includes(r.id),
+        potBonusFn: (p) => (p.age <= 22 ? 1 : 0)
+      });
+    }
+    if (runner) {
+      applyAiTournamentTeamGrowth(runner, {
+        starterPts: 2,
+        benchPts: 1,
+        benchChance: 0.5
+      });
+    }
+    [third, fourth].filter(Boolean).forEach(tid => {
+      applyAiTournamentTeamGrowth(tid, { starterPts: 1 });
+    });
+    qfTeams.forEach(tid => {
+      applyAiTournamentTeamGrowth(tid, { starterPts: 1, youngOnlyCount: 3, starterChance: 0.55 });
+    });
+  });
+}
+
+function awardAiInternationalPlacementGrowth(tourneyCode) {
+  const br = G?.intlBrackets?.[tourneyCode];
+  if (!br || br._aiGrowthAwarded) return;
+  br._aiGrowthAwarded = true;
+  const slotIds = (s) => s ? [s.a, s.b].filter(Boolean) : [];
+  const champ = br.champion || br.final?.winner || null;
+  const finalSet = new Set(slotIds(br.final));
+  const runner = br.final?.loser || [...finalSet].find(id => id && id !== champ) || null;
+  const rewarded = new Set();
+
+  const rewardOnce = (tid, cfg) => {
+    if (!tid || rewarded.has(tid)) return;
+    rewarded.add(tid);
+    applyAiTournamentTeamGrowth(tid, cfg);
+  };
+
+  if (tourneyCode === 'FIRST_STAND') {
+    rewardOnce(champ, { starterPts: 4, benchPts: 2, adpBonus: 2, isMajorAward: true, potBonusFn: (p) => (p.age <= 24 ? 1 : 0) });
+    rewardOnce(runner, { starterPts: 3, benchPts: 1, adpBonus: 1 });
+    [...slotIds(br.sf1), ...slotIds(br.sf2)].forEach(tid => rewardOnce(tid, { starterPts: 2 }));
+    (br.teams || []).forEach(e => rewardOnce(e.teamId || e, { starterPts: 1 }));
+  } else if (tourneyCode === 'MSI') {
+    rewardOnce(champ, { starterPts: 5, benchPts: 2, adpBonus: 2, isMajorAward: true, potBonusFn: () => 1 });
+    rewardOnce(runner, { starterPts: 4, benchPts: 2, adpBonus: 1, isMajorAward: true, potBonusFn: (p) => (p.age <= 23 ? 1 : 0) });
+    (br.semis || br.sf || []).flatMap(slotIds).forEach(tid => rewardOnce(tid, { starterPts: 3, benchPts: 1, adpBonus: 1 }));
+    (br.bracketR1 || br.qf || []).flatMap(slotIds).forEach(tid => rewardOnce(tid, { starterPts: 2 }));
+    (br.seeds || []).forEach(e => rewardOnce(e.teamId || e, { starterPts: 1 }));
+  } else if (tourneyCode === 'WORLDS') {
+    rewardOnce(champ, { starterPts: 6, benchPts: 3, adpBonus: 2, isMajorAward: true, potBonusFn: (p) => (p.age <= 25 ? 2 : 1) });
+    rewardOnce(runner, { starterPts: 5, benchPts: 2, adpBonus: 2, isMajorAward: true, potBonusFn: () => 1 });
+    (br.sf || []).flatMap(slotIds).forEach(tid => rewardOnce(tid, { starterPts: 4, benchPts: 2, adpBonus: 1, isMajorAward: true, potBonusFn: (p) => (p.age <= 23 ? 1 : 0) }));
+    (br.qf || []).flatMap(slotIds).forEach(tid => rewardOnce(tid, { starterPts: 3, benchPts: 1, adpBonus: 1 }));
+    (br.swiss || []).forEach(e => rewardOnce(e.teamId || e, { starterPts: 2 }));
+    (br.playInEntries || []).forEach(e => rewardOnce(e.teamId || e, { starterPts: 1 }));
+  }
+}
+
 function fmtGrowthBadges(rep, isMvp = false) {
   if (!rep || (!rep.gains?.length && !rep.potDelta && !rep.mvpTpGain)) return '';
   const parts = (rep.gains || []).map(g => `<span class="growth-pill ${isMvp ? 'mvp' : ''}">+${g.delta} ${g.key.toUpperCase()}</span>`);
@@ -10143,6 +10282,9 @@ function awardInternationalTournamentHonors(tourneyCode) {
 
   // Chống trao trùng cùng giải trong cùng mùa
   if (G.intlMvps.some(x => x.season === G.season && x.tourney === tourneyCode)) return null;
+
+  // Tăng chỉ số cho các đội AI tham dự giải Quốc Tế theo thứ hạng (Vô địch -> Play-In)
+  awardAiInternationalPlacementGrowth(tourneyCode);
 
   const br = G.intlBrackets?.[tourneyCode];
   const teamScores = collectIntlTournamentTeamScores(tourneyCode);
@@ -12296,6 +12438,8 @@ function reincarnateIntoYoungTalent(p, opts = {}) {
   rookie.seasonStats = { games: 0, wins: 0, k: 0, d: 0, a: 0 };
   rookie.mvpPoints = 0;
   rookie.seasonStatGain = 0;
+  rookie.seasonTrainingStatGain = 0;
+  rookie.seasonAdpTrainingGain = 0;
   rookie.lastSeasonOvrDelta = 0;
   rookie.retrain = null;
   rookie.peakSnapshot = { ovr: rookie.ovr, role, stats: { ...rookie.stats }, season: (G?.season || 2026) };
@@ -12499,6 +12643,8 @@ function applyOffseasonPlayerAgingAndProgression(playerTeam) {
     p.splitMvpPoints = 0;
     p.intlMvpPoints = 0;
     p.seasonStatGain = 0;
+    p.seasonTrainingStatGain = 0;
+    p.seasonAdpTrainingGain = 0;
     p.seasonManualTpGain = 0;
     p.seasonStats = { games: 0, wins: 0, k: 0, d: 0, a: 0 };
     if (p.age >= 20) p.rookieNerves = false;
@@ -15261,7 +15407,7 @@ function renderPlayerDetailCard(p, idx, isStarter) {
       <span class="badge tag-${ps.res}">${ps.name}</span>
       ${p.rookieNerves ? '<span class="badge tier-D" title="Tân binh bị trừ nhẹ Đầu trận tại giải Quốc tế — xóa bằng buổi Phân Tích VOD">⚠️ Tân binh run tay</span>' : ''}
       <span class="badge ${(p.personalTp || 0) > 0 ? 'tier-S' : 'tier-B'}" style="font-size:10px;${(p.personalTp || 0) > 0 ? 'background:rgba(245,158,11,0.22);border-color:#F59E0B;color:#FDE68A;' : ''}" title="Điểm TP Riêng tích lũy từ danh hiệu MVP của ${escHtml(p.name)}. Khi nâng chỉ số sẽ tự ưu tiên dùng TP Riêng trước, phần thiếu cộng dồn từ TP Đội (${G.tp} TP). Tổng khả dụng: ${(p.personalTp || 0) + (G.tp || 0)} TP.">⭐ TP Riêng: <b>${Math.floor(p.personalTp || 0)}</b> <span style="opacity:0.8;">(+${G.tp} TP Đội = ${Math.floor(p.personalTp || 0) + (G.tp || 0)})</span></span>
-      <span class="text-muted" style="font-size:10.5px;margin-left:auto;">📈 Tập: <b class="text-cyan">${p.seasonStatGain || 0}/12</b> • TP mùa: <b class="${(p.seasonManualTpGain || 0) >= MAX_MANUAL_TP_GAINS_PER_SEASON ? 'text-gold' : 'text-green'}">${p.seasonManualTpGain || 0}/${MAX_MANUAL_TP_GAINS_PER_SEASON}</b> • MVP: <b class="text-gold">${Math.round(p.mvpPoints || 0)}</b></span>
+      <span class="text-muted" style="font-size:10.5px;margin-left:auto;">🏋️ Tập: <b class="${(p.seasonTrainingStatGain || 0) >= getPlayerTrainingSeasonCap(p, team) ? 'text-gold' : 'text-cyan'}" title="Trần tăng chỉ số từ Huấn Luyện nhóm mùa này (mở rộng theo Ban HLV & độ tuổi)">${p.seasonTrainingStatGain || 0}/${getPlayerTrainingSeasonCap(p, team)}</b> • 📈 Trận: <b class="text-cyan">${p.seasonStatGain || 0}/12</b> • TP mùa: <b class="${(p.seasonManualTpGain || 0) >= MAX_MANUAL_TP_GAINS_PER_SEASON ? 'text-gold' : 'text-green'}">${p.seasonManualTpGain || 0}/${MAX_MANUAL_TP_GAINS_PER_SEASON}</b> • MVP: <b class="text-gold">${Math.round(p.mvpPoints || 0)}</b></span>
     </div>
     ${awardPills ? `<div class="flex flex-wrap items-center gap-1">${awardPills}</div>` : ''}
     ${p.legacyTrait ? `<div class="text-gold" style="font-size:11px;">🌟 ${p.legacyTrait}</div>` : ''}
@@ -16115,33 +16261,54 @@ function skipRetrainWithTp(idx, skipDays) {
   }
 }
 
-// POT & Age-aware realistic stat progression for group training (prevents instant 99-all-stats & includes bench!)
-function applySmartTrainingStat(p, key, baseGain, intensityMult = 1.0, isBench = false) {
+const MAX_ADP_TRAINING_GAINS_PER_SEASON = 6;
+
+function getPlayerTrainingSeasonCap(p, team = getPlayerTeam()) {
+  const cBon = team ? getTeamCoachBonuses(team) : { trainingSeasonCapBonus: 0 };
+  const ageMod = (p?.age || 21) <= 20 ? 3 : (p?.age || 21) >= 26 ? -3 : 0;
+  return Math.max(5, 10 + (cBon.trainingSeasonCapBonus || 0) + ageMod);
+}
+
+// POT, Age & Seasonal-cap aware realistic stat progression for group training (aligned with AI club growth!)
+function applySmartTrainingStat(p, key, baseGain, intensityMult = 1.0, isBench = false, team = getPlayerTeam()) {
   const isDirectProp = key === 'adp' || key === 'clutch';
   const cur = isDirectProp ? (p[key] || 70) : (p.stats[key] || 70);
   if (cur >= 99) return 0;
+  const seasonCap = isDirectProp ? MAX_ADP_TRAINING_GAINS_PER_SEASON : getPlayerTrainingSeasonCap(p, team);
+  const usedGain = isDirectProp ? (p.seasonAdpTrainingGain || 0) : (p.seasonTrainingStatGain || 0);
+  if (usedGain >= seasonCap) return 0;
+
+  const cBon = team ? getTeamCoachBonuses(team) : { trainingProbMult: 1 };
   const pot = p.pot || 85;
-  let prob = 0.92;
-  if (cur < pot && cur < 88) {
-    prob = 0.96 + (p.age <= 21 ? 0.14 : 0);
-  } else if (cur < 90) {
-    prob = 0.72;
-  } else if (cur < 95) {
-    prob = 0.36;
-  } else {
-    prob = 0.18;
-  }
-  prob *= intensityMult * (isBench ? 0.75 : 1.0);
+  const overPot = cur - pot;
+  let prob = 0.28;
+  if (overPot < -6) prob = 0.44;
+  else if (overPot < 0) prob = 0.28;
+  else if (overPot === 0) prob = 0.08;
+  else if (overPot <= 2) prob = 0.03;
+  else prob = 0.01;
+
+  const age = p.age || 21;
+  const ageMult = age <= 21 ? 1.25 : age <= 25 ? 0.90 : 0.45;
+  prob *= intensityMult * ageMult * (cBon.trainingProbMult || 1.0) * (isBench ? 0.75 : 1.0);
+
   let gained = 0;
   for (let i = 0; i < baseGain; i++) {
+    const curUsed = isDirectProp ? (p.seasonAdpTrainingGain || 0) : (p.seasonTrainingStatGain || 0);
+    if (curUsed >= seasonCap) break;
     const now = isDirectProp ? (p[key] || 70) : (p.stats[key] || 70);
     if (now >= 99) break;
-    if (prob >= 1 || Math.random() < prob) {
+    if (Math.random() < prob) {
       const nxt = clamp(now + 1, 1, 99);
-      if (isDirectProp) p[key] = nxt;
-      else p.stats[key] = nxt;
+      if (isDirectProp) {
+        p[key] = nxt;
+        p.seasonAdpTrainingGain = curUsed + 1;
+      } else {
+        p.stats[key] = nxt;
+        p.seasonTrainingStatGain = curUsed + 1;
+      }
       gained++;
-      prob *= 0.55;
+      prob *= 0.45;
     }
   }
   return gained;
@@ -16174,9 +16341,9 @@ function renderTraining(el) {
   const activeRetrainCount = team.roster.filter(p => !!p.retrain).length;
 
   const sessions = [
-    { id: 'soloq', name: 'Leo Rank Đơn (SoloQ)', desc: `Tăng MEC & LAN${cBon.trainingStatBonus >= 1 ? ` (HLV Kỹ Năng +${Math.round(cBon.trainingStatBonus)})` : ''} • Dự bị +${benchPassivePersonalTp} TP riêng • +${scaleTp(60 + trLv * 8)} TP đội • -${scaleSta(16)}% STA`, icon: '🎮' },
-    { id: 'scrim_mid', name: 'Scrim Tiêu Chuẩn', desc: `Tăng MAC & TF an toàn • +${6 + (cBon.scrimSynergyBonus || 0)}% Synergy • Dự bị +${benchPassivePersonalTp} TP riêng • +${scaleTp(75 + trLv * 10)} TP đội • -${scaleSta(16)}% STA`, icon: '⚔️' },
-    { id: 'scrim_top', name: 'Scrim Đội Top / Quốc Tế', desc: `Cơ hội +2 MAC/TF cao • +${9 + (cBon.scrimSynergyBonus || 0)}% Synergy • Dự bị +${benchPassivePersonalTp} TP riêng • +${scaleTp(95 + trLv * 12)} TP đội • -${scaleSta(24)}% STA`, icon: '🏆' },
+    { id: 'soloq', name: 'Leo Rank Đơn (SoloQ)', desc: `Tăng MEC & LAN${cBon.trainingStatBonus >= 1 ? ` (HLV Kỹ Năng +${cBon.trainingStatBonus >= 1.5 ? 'MEC/LAN' : 'MEC'})` : ''} • Dự bị +${benchPassivePersonalTp} TP riêng • +${scaleTp(60 + trLv * 8)} TP đội • -${scaleSta(16)}% STA`, icon: '🎮' },
+    { id: 'scrim_mid', name: 'Scrim Tiêu Chuẩn', desc: `Tăng MAC & TF an toàn${cBon.scrimStatBonus >= 1 ? ` (HLV Trưởng +${cBon.scrimStatBonus >= 1.5 ? 'MAC/TF' : 'MAC'})` : ''} • +${6 + (cBon.scrimSynergyBonus || 0)}% Synergy • Dự bị +${benchPassivePersonalTp} TP riêng • +${scaleTp(75 + trLv * 10)} TP đội • -${scaleSta(16)}% STA`, icon: '⚔️' },
+    { id: 'scrim_top', name: 'Scrim Đội Top / Quốc Tế', desc: `Cơ hội +2 MAC/TF cao${cBon.scrimStatBonus >= 1 ? ` (HLV Trưởng +${cBon.scrimStatBonus >= 1.5 ? 'MAC/TF' : 'MAC'})` : ''} • +${9 + (cBon.scrimSynergyBonus || 0)}% Synergy • Dự bị +${benchPassivePersonalTp} TP riêng • +${scaleTp(95 + trLv * 12)} TP đội • -${scaleSta(24)}% STA`, icon: '🏆' },
     { id: 'vod', name: 'Phân Tích VOD & Meta', desc: `Tăng MAC, MEN${team.coaches.meta ? ' & ADP (Chuyên Gia Meta)' : ''} • Xóa Run tay • Dự bị +${benchPassivePersonalTp} TP riêng • +${vodTp} TP đội • -${scaleSta(8)}% STA`, icon: '📼' },
     { id: 'bench_academy', name: 'Đào Tạo Học Viện (Dự Bị)', desc: `Dự bị (${benchCount}): +${benchFocusPersonalTp} TP riêng/người, kèm riêng chỉ số & -2d giáo án (-${scaleSta(12)}% STA) • Đội chính nghỉ nhẹ (0% STA, -4 Tilt) • +${scaleTp(25 + trLv * 3)} TP đội`, icon: '🌱' },
     { id: 'team_cohesion', name: 'Gắn Kết & Team Building', desc: `+${cohesionSyn}% Synergy (cao nhất) • -${cohesionTilt} Tilt toàn đội • Hồi +${cohesionSta}% STA • Dự bị +${benchPassivePersonalTp} TP riêng • +${scaleTp(25 + trLv * 3)} TP đội`, icon: '🤝' },
@@ -16189,8 +16356,8 @@ function renderTraining(el) {
       roleId: 'draft', icon: '🧭', label: 'HLV Trưởng',
       coach: team.coaches.draft,
       effect: team.coaches.draft
-        ? `+${cBon.scrimSynergyBonus}% Syn Scrim • +${cBon.cohesionSynergyBonus}% Syn Gắn Kết • +${cBon.drillTpBonus} TP Diễn Tập`
-        : 'Chưa bổ nhiệm — tăng Synergy Scrim/Gắn Kết & TP Diễn Tập tuần'
+        ? `+${cBon.scrimStatBonus >= 1.5 ? 'MAC/TF' : 'MAC'} & +${cBon.scrimSynergyBonus}% Syn Scrim • +${cBon.cohesionSynergyBonus}% Syn Gắn Kết • +${cBon.drillTpBonus} TP Diễn Tập`
+        : 'Chưa bổ nhiệm — tăng MAC/TF & Synergy Scrim/Gắn Kết, TP Diễn Tập tuần'
     },
     {
       roleId: 'mech', icon: '🛠️', label: 'HLV Kỹ Năng',
@@ -16248,7 +16415,7 @@ function renderTraining(el) {
             <b style="font-size:12.5px;">${p.name}</b>
             <span class="badge ${isBench ? 'tier-B' : 'tier-A'}" style="font-size:9.5px;">${p.role}${isBench ? ' • Sub' : ''}</span>
           </div>
-          <div class="text-muted" style="font-size:10px;">OVR ${p.ovr} • POT ${p.pot} • STA <b class="${p.sta < 60 ? 'text-red' : 'text-green'}">${p.sta}%</b></div>
+          <div class="text-muted" style="font-size:10px;">OVR ${p.ovr} • POT ${p.pot} • STA <b class="${p.sta < 60 ? 'text-red' : 'text-green'}">${p.sta}%</b> • <span title="Giới hạn tăng chỉ số từ Huấn Luyện nhóm mùa này (phụ thuộc Ban HLV & độ tuổi). Đạt trần vẫn nhận đủ TP, Synergy & tốc độ giáo án!">🏋️ <b class="${(p.seasonTrainingStatGain || 0) >= getPlayerTrainingSeasonCap(p, team) ? 'text-gold' : 'text-cyan'}">${p.seasonTrainingStatGain || 0}/${getPlayerTrainingSeasonCap(p, team)}</b></span></div>
           <div class="flex flex-wrap items-center gap-1" style="font-size:10px;margin-top:2px;">
             <span class="badge tag-${ps.res}" style="font-size:9px;">${ps.name}</span>
             ${fitMeta ? '<span style="color:#4ADE80;font-size:9.5px;">🔥Meta</span>' : disMeta ? '<span style="color:#F87171;font-size:9.5px;">❄️Lệch</span>' : ''}
@@ -16325,7 +16492,10 @@ function renderTraining(el) {
 
     <div class="panel mb-3" style="padding:10px 12px;border-color:rgba(10,200,185,0.35);background:rgba(10,200,185,0.04);">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-        <strong class="text-cyan" style="font-size:12.5px;">🎓 Vai Trò Ban Huấn Luyện Đang Kích Hoạt</strong>
+        <div class="flex flex-wrap items-center gap-2">
+          <strong class="text-cyan" style="font-size:12.5px;">🎓 Vai Trò Ban Huấn Luyện Đang Kích Hoạt</strong>
+          <span class="badge tier-A" style="font-size:10px;" title="Mỗi mùa mỗi tuyển thủ có trần tăng chỉ số từ tập nhóm (mặc định 10, trẻ ≤20t +3, lão tướng ≥26t -3, cộng thêm theo Ban HLV)">🏋️ Trần tập nhóm BHL: <b>+${cBon.trainingSeasonCapBonus || 0} điểm/mùa</b> (×${(cBon.trainingProbMult || 1).toFixed(2)} tốc độ)</span>
+        </div>
         <button class="btn btn-sm btn-ghost" style="padding:2px 8px;font-size:10.5px;" onclick="switchTab('coaches')">⚙️ Quản Lý BHL</button>
       </div>
       <div class="grid grid-4-pc" style="gap:8px;">
@@ -16500,13 +16670,13 @@ function runTraining(type) {
       statGainsTotal += applySmartTrainingStat(p, 'mec', 1 + mechBonus, intensity.statMult, isBench);
       statGainsTotal += applySmartTrainingStat(p, 'lan', 1 + (cBon.trainingStatBonus >= 1.5 ? 1 : 0), intensity.statMult, isBench);
     } else if (type === 'scrim_top') {
-      statGainsTotal += applySmartTrainingStat(p, 'mac', 2, intensity.statMult, isBench);
-      statGainsTotal += applySmartTrainingStat(p, 'tf', 2, intensity.statMult, isBench);
+      statGainsTotal += applySmartTrainingStat(p, 'mac', 2 + (cBon.scrimStatBonus >= 1 ? 1 : 0), intensity.statMult, isBench);
+      statGainsTotal += applySmartTrainingStat(p, 'tf', 2 + (cBon.scrimStatBonus >= 1.5 ? 1 : 0), intensity.statMult, isBench);
       if (scrimLost && !isBench) p.tilt = clamp((p.tilt || 0) + Math.round(7 * cBon.tiltReductionMult), 0, 100);
       else p.tilt = Math.max(0, (p.tilt || 0) - 8);
     } else if (type === 'scrim_mid' || type === 'scrim') {
-      statGainsTotal += applySmartTrainingStat(p, 'mac', 1, intensity.statMult, isBench);
-      statGainsTotal += applySmartTrainingStat(p, 'tf', 1, intensity.statMult, isBench);
+      statGainsTotal += applySmartTrainingStat(p, 'mac', 1 + (cBon.scrimStatBonus >= 1 ? 1 : 0), intensity.statMult, isBench);
+      statGainsTotal += applySmartTrainingStat(p, 'tf', 1 + (cBon.scrimStatBonus >= 1.5 ? 1 : 0), intensity.statMult, isBench);
     } else if (type === 'vod') {
       statGainsTotal += applySmartTrainingStat(p, 'mac', 1, intensity.statMult, isBench);
       statGainsTotal += applySmartTrainingStat(p, 'men', 1 + (team.coaches.mental ? 1 : 0), intensity.statMult, isBench);
