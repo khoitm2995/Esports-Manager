@@ -9969,20 +9969,28 @@ function getMatchImportance(stage = '') {
 function applyBalancedStatGrowth(player, pointsBudget, opts = {}) {
   if (!player || !player.stats || pointsBudget <= 0) return { gains: [], potDelta: 0, ovrDelta: 0 };
   const isMajor = !!opts.isMajorAward;
-  const softCap = isMajor ? 16 : 12;
+  const isAiTourney = !!opts.aiTourney;
+  const softCap = typeof opts.softCapOverride === 'number'
+    ? opts.softCapOverride
+    : (isAiTourney ? (isMajor ? 10 : 8) : (isMajor ? 16 : 12));
   player.seasonStatGain = player.seasonStatGain || 0;
   let remainingCap = Math.max(0, softCap - player.seasonStatGain);
-  if (remainingCap <= 0 && !isMajor) return { gains: [], potDelta: 0, ovrDelta: 0 };
-  if (isMajor && remainingCap <= 0) remainingCap = 2; // Major MVP awards always grant at least a small prestige boost
+  if (remainingCap <= 0 && (!isMajor || isAiTourney)) return { gains: [], potDelta: 0, ovrDelta: 0 };
+  if (isMajor && !isAiTourney && remainingCap <= 0) remainingCap = 2; // Major MVP awards always grant at least a small prestige boost
 
   const budget = Math.min(pointsBudget, remainingCap);
   const oldOvr = player.ovr;
   let potDelta = 0;
 
-  if (opts.potBonus && player.pot < 99) {
-    const addPot = Math.min(opts.potBonus, 99 - player.pot);
-    player.pot += addPot;
-    potDelta = addPot;
+  const maxPotPerSeason = typeof opts.maxPotPerSeason === 'number' ? opts.maxPotPerSeason : (isAiTourney ? 1 : 99);
+  const potAlreadyUsed = player._seasonPotUpCount || 0;
+  if (opts.potBonus && player.pot < 98 && potAlreadyUsed < maxPotPerSeason) {
+    const allowedPot = Math.min(opts.potBonus, maxPotPerSeason - potAlreadyUsed, 98 - player.pot);
+    if (allowedPot > 0) {
+      player.pot += allowedPot;
+      player._seasonPotUpCount = potAlreadyUsed + allowedPot;
+      potDelta = allowedPot;
+    }
   }
 
   const roleOrder = {
@@ -10007,15 +10015,21 @@ function applyBalancedStatGrowth(player, pointsBudget, opts = {}) {
     tries++;
     const cur = player.stats[k];
     if (cur >= 99) continue;
-    const capForStat = isMajor ? 99 : Math.min(99, Math.max(player.pot, cur));
+    const capForStat = opts.strictPotCap
+      ? Math.min(99, player.pot || 85)
+      : isMajor
+        ? (isAiTourney ? Math.min(99, (player.pot || 85) + 1) : 99)
+        : Math.min(99, Math.max(player.pot, cur));
     if (cur >= capForStat) continue;
 
     // Diminishing returns near elite ceiling to keep league balanced
-    const chance = cur >= 95 ? (isMajor ? 0.80 : 0.25) : cur >= 91 ? (isMajor ? 1.0 : 0.55) : 1.0;
+    const chance = isAiTourney
+      ? (cur >= 93 ? (isMajor ? 0.45 : 0.15) : cur >= 89 ? (isMajor ? 0.70 : 0.40) : 1.0)
+      : (cur >= 95 ? (isMajor ? 0.80 : 0.25) : cur >= 91 ? (isMajor ? 1.0 : 0.55) : 1.0);
     if (Math.random() > chance) continue;
 
-    // Prevent dumping >2 points into the same stat from one single event
-    if ((gainsMap[k]?.delta || 0) >= (isMajor ? 2 : 1)) continue;
+    // Prevent dumping >1 (AI tourney) or >2 (major award) points into the same stat from one single event
+    if ((gainsMap[k]?.delta || 0) >= (isMajor && !isAiTourney ? 2 : 1)) continue;
 
     if (!gainsMap[k]) gainsMap[k] = { key: k, from: cur, to: cur, delta: 0 };
     player.stats[k]++;
@@ -10030,7 +10044,7 @@ function applyBalancedStatGrowth(player, pointsBudget, opts = {}) {
   return { gains, potDelta, ovrDelta: player.ovr - oldOvr };
 }
 
-// Tăng trưởng chỉ số cho đội AI dựa theo thứ hạng giải khu vực & quốc tế (giữ cân bằng lâu dài với đội người chơi)
+// Tăng trưởng chỉ số cho đội AI dựa theo thứ hạng giải khu vực & quốc tế + Bootcamp bù đắp cho đội ngoài Playoffs
 function applyAiTournamentTeamGrowth(teamId, opts = {}) {
   if (!teamId || teamId === G?.playerTeamId) return;
   const team = getTeam(teamId);
@@ -10042,8 +10056,11 @@ function applyAiTournamentTeamGrowth(teamId, opts = {}) {
   const isMajor = !!opts.isMajorAward;
   const potBonusFn = typeof opts.potBonusFn === 'function' ? opts.potBonusFn : () => 0;
   const youngOnlyCount = opts.youngOnlyCount || 0;
+  const underPotOnly = !!opts.underPotOnly;
+  const strictPotCap = !!opts.strictPotCap;
+  const softCapOverride = typeof opts.softCapOverride === 'number' ? opts.softCapOverride : undefined;
 
-  let targets = team.roster.slice(0, 5).filter(p => p && !p.isLegend);
+  let targets = team.roster.slice(0, 5).filter(p => p && !p.isLegend && (!underPotOnly || (p.ovr || 75) < (p.pot || 85)));
   if (youngOnlyCount > 0) {
     targets = [...targets].sort((a, b) => (a.age || 22) - (b.age || 22) || (b.pot || 80) - (a.pot || 80)).slice(0, youngOnlyCount);
   }
@@ -10051,7 +10068,14 @@ function applyAiTournamentTeamGrowth(teamId, opts = {}) {
     if (opts.starterChance && Math.random() > opts.starterChance) return;
     const potAdd = potBonusFn(p) || 0;
     if (starterPts > 0 || potAdd > 0) {
-      applyBalancedStatGrowth(p, starterPts, { isMajorAward: isMajor, potBonus: potAdd });
+      applyBalancedStatGrowth(p, starterPts, {
+        isMajorAward: isMajor,
+        potBonus: potAdd,
+        aiTourney: true,
+        maxPotPerSeason: 1,
+        strictPotCap,
+        softCapOverride
+      });
     }
     if (adpBonus > 0) {
       p.adp = clamp((p.adp || 72) + adpBonus, 50, 99);
@@ -10066,8 +10090,15 @@ function applyAiTournamentTeamGrowth(teamId, opts = {}) {
   if (benchPts > 0 && team.roster.length > 5) {
     team.roster.slice(5).forEach(p => {
       if (!p || p.isLegend) return;
+      if (underPotOnly && (p.ovr || 70) >= (p.pot || 84)) return;
       if (benchChance < 1 && Math.random() > benchChance) return;
-      applyBalancedStatGrowth(p, benchPts, { isMajorAward: false, potBonus: 0 });
+      applyBalancedStatGrowth(p, benchPts, {
+        isMajorAward: false,
+        potBonus: 0,
+        aiTourney: true,
+        strictPotCap: true,
+        softCapOverride: softCapOverride || 7
+      });
       p.ovr = calcPlayerOvr(p);
       updatePlayerPeakSnapshot(p);
     });
@@ -10086,30 +10117,43 @@ function awardAiRegionalPlacementGrowth(splitNum) {
     const runner = br.runnerUp || br.final?.loser;
     const third = br.thirdPlace || br.third?.winner;
     const fourth = br.fourthPlace || br.third?.loser;
+    const playoffSeeds = new Set(Array.isArray(br.seeds) ? br.seeds.filter(Boolean) : []);
     const top4 = new Set([champ, runner, third, fourth].filter(Boolean));
-    const qfTeams = (Array.isArray(br.seeds) ? br.seeds : []).filter(tid => tid && !top4.has(tid));
+    const qfTeams = [...playoffSeeds].filter(tid => !top4.has(tid));
 
     if (champ) {
       applyAiTournamentTeamGrowth(champ, {
-        starterPts: 3,
+        starterPts: 2,
         benchPts: 1,
         adpBonus: 1,
         isMajorAward: splitNum === 3 && majorRegs.includes(r.id),
-        potBonusFn: (p) => (p.age <= 22 ? 1 : 0)
+        potBonusFn: (p) => (p.age <= 21 ? 1 : 0)
       });
     }
     if (runner) {
       applyAiTournamentTeamGrowth(runner, {
-        starterPts: 2,
+        starterPts: 1,
         benchPts: 1,
         benchChance: 0.5
       });
     }
     [third, fourth].filter(Boolean).forEach(tid => {
-      applyAiTournamentTeamGrowth(tid, { starterPts: 1 });
+      applyAiTournamentTeamGrowth(tid, { starterPts: 1, starterChance: 0.65 });
     });
     qfTeams.forEach(tid => {
       applyAiTournamentTeamGrowth(tid, { starterPts: 1, youngOnlyCount: 3, starterChance: 0.55 });
+    });
+
+    // Cơ chế "Bootcamp ngoài Playoffs": các đội AI Top dưới có thời gian rèn quân riêng cho tuyển thủ dưới trần POT (chống giãn khoảng cách quá xa)
+    const regTeams = (G.teams || []).filter(t => t.region === r.id && t.id !== G.playerTeamId && !playoffSeeds.has(t.id));
+    regTeams.forEach(t => {
+      applyAiTournamentTeamGrowth(t.id, {
+        starterPts: 2,
+        benchPts: 2,
+        underPotOnly: true,
+        strictPotCap: true,
+        softCapOverride: 7
+      });
     });
   });
 }
@@ -10131,23 +10175,20 @@ function awardAiInternationalPlacementGrowth(tourneyCode) {
   };
 
   if (tourneyCode === 'FIRST_STAND') {
-    rewardOnce(champ, { starterPts: 4, benchPts: 2, adpBonus: 2, isMajorAward: true, potBonusFn: (p) => (p.age <= 24 ? 1 : 0) });
-    rewardOnce(runner, { starterPts: 3, benchPts: 1, adpBonus: 1 });
-    [...slotIds(br.sf1), ...slotIds(br.sf2)].forEach(tid => rewardOnce(tid, { starterPts: 2 }));
-    (br.teams || []).forEach(e => rewardOnce(e.teamId || e, { starterPts: 1 }));
+    rewardOnce(champ, { starterPts: 2, benchPts: 1, adpBonus: 1, isMajorAward: true, potBonusFn: (p) => (p.age <= 23 ? 1 : 0) });
+    rewardOnce(runner, { starterPts: 1, benchPts: 1, benchChance: 0.5, adpBonus: 1 });
+    [...slotIds(br.sf1), ...slotIds(br.sf2)].forEach(tid => rewardOnce(tid, { starterPts: 1, youngOnlyCount: 3 }));
   } else if (tourneyCode === 'MSI') {
-    rewardOnce(champ, { starterPts: 5, benchPts: 2, adpBonus: 2, isMajorAward: true, potBonusFn: () => 1 });
-    rewardOnce(runner, { starterPts: 4, benchPts: 2, adpBonus: 1, isMajorAward: true, potBonusFn: (p) => (p.age <= 23 ? 1 : 0) });
-    (br.semis || br.sf || []).flatMap(slotIds).forEach(tid => rewardOnce(tid, { starterPts: 3, benchPts: 1, adpBonus: 1 }));
-    (br.bracketR1 || br.qf || []).flatMap(slotIds).forEach(tid => rewardOnce(tid, { starterPts: 2 }));
-    (br.seeds || []).forEach(e => rewardOnce(e.teamId || e, { starterPts: 1 }));
+    rewardOnce(champ, { starterPts: 3, benchPts: 1, adpBonus: 2, isMajorAward: true, potBonusFn: (p) => (p.age <= 24 ? 1 : 0) });
+    rewardOnce(runner, { starterPts: 2, benchPts: 1, adpBonus: 1, isMajorAward: true });
+    (br.semis || br.sf || []).flatMap(slotIds).forEach(tid => rewardOnce(tid, { starterPts: 1, adpBonus: 1 }));
+    (br.bracketR1 || br.qf || []).flatMap(slotIds).forEach(tid => rewardOnce(tid, { starterPts: 1, youngOnlyCount: 3 }));
   } else if (tourneyCode === 'WORLDS') {
-    rewardOnce(champ, { starterPts: 6, benchPts: 3, adpBonus: 2, isMajorAward: true, potBonusFn: (p) => (p.age <= 25 ? 2 : 1) });
-    rewardOnce(runner, { starterPts: 5, benchPts: 2, adpBonus: 2, isMajorAward: true, potBonusFn: () => 1 });
-    (br.sf || []).flatMap(slotIds).forEach(tid => rewardOnce(tid, { starterPts: 4, benchPts: 2, adpBonus: 1, isMajorAward: true, potBonusFn: (p) => (p.age <= 23 ? 1 : 0) }));
-    (br.qf || []).flatMap(slotIds).forEach(tid => rewardOnce(tid, { starterPts: 3, benchPts: 1, adpBonus: 1 }));
-    (br.swiss || []).forEach(e => rewardOnce(e.teamId || e, { starterPts: 2 }));
-    (br.playInEntries || []).forEach(e => rewardOnce(e.teamId || e, { starterPts: 1 }));
+    rewardOnce(champ, { starterPts: 4, benchPts: 2, adpBonus: 2, isMajorAward: true, potBonusFn: () => 1 });
+    rewardOnce(runner, { starterPts: 3, benchPts: 1, adpBonus: 1, isMajorAward: true, potBonusFn: (p) => (p.age <= 24 ? 1 : 0) });
+    (br.sf || []).flatMap(slotIds).forEach(tid => rewardOnce(tid, { starterPts: 2, benchPts: 1, adpBonus: 1, isMajorAward: true }));
+    (br.qf || []).flatMap(slotIds).forEach(tid => rewardOnce(tid, { starterPts: 1, adpBonus: 1 }));
+    (br.swiss || []).forEach(e => rewardOnce(e.teamId || e, { starterPts: 1, youngOnlyCount: 3 }));
   }
 }
 
@@ -12642,10 +12683,12 @@ function applyOffseasonPlayerAgingAndProgression(playerTeam) {
     p.mvpPoints = 0;
     p.splitMvpPoints = 0;
     p.intlMvpPoints = 0;
+    const hadSeasonPotUp = (p._seasonPotUpCount || 0) > 0;
     p.seasonStatGain = 0;
     p.seasonTrainingStatGain = 0;
     p.seasonAdpTrainingGain = 0;
     p.seasonManualTpGain = 0;
+    p._seasonPotUpCount = 0;
     p.seasonStats = { games: 0, wins: 0, k: 0, d: 0, a: 0 };
     if (p.age >= 20) p.rookieNerves = false;
     if (p.isLegend) {
@@ -12723,33 +12766,36 @@ function applyOffseasonPlayerAgingAndProgression(playerTeam) {
     if (p.age <= 20) {
       // Tài năng trẻ (17-20): Tăng chỉ số mạnh theo POT, thành tích giải đấu & chỉ số DEV của Ban HLV!
       const gap = Math.max(0, potCap - oldOvr);
-      const basePts = gap >= 12 ? 7 : gap >= 8 ? 5 : gap >= 4 ? 4 : 2;
-      const totalGain = clamp(basePts + Math.max(0, perfTier) + mvpBonus + coachDevBoost, 2, 13);
+      const basePts = gap >= 12 ? 6 : gap >= 8 ? 5 : gap >= 4 ? 4 : 2;
+      const effPerf = teamId !== G?.playerTeamId ? Math.min(2, perfTier) : perfTier;
+      const totalGain = clamp(basePts + Math.max(0, effPerf) + mvpBonus + coachDevBoost, 2, 11);
       for (let i = 0; i < totalGain; i++) {
         const k = keys[randInt(0, keys.length - 1)];
-        const cap = perfTier >= 3 ? Math.min(99, potCap + 1) : potCap;
+        const cap = effPerf >= 3 ? Math.min(99, potCap + 1) : potCap;
         p.stats[k] = clamp(p.stats[k] + 1, 58, cap);
       }
-      if (perfTier >= 3 && (p.pot || 85) < 98) p.pot = clamp((p.pot || 85) + 1, p.ovr, 98);
+      if (!hadSeasonPotUp && perfTier >= 3 && (p.pot || 85) < 98) p.pot = clamp((p.pot || 85) + 1, p.ovr, 98);
       if (p.isFreshYouthPool) growYouthRookiePoolStep(p, (perfTier >= 2 || coachDevBoost >= 2) ? 2 : 1);
     } else if (p.age <= 23) {
       // Đang bứt phá (21-23): Tăng khá mạnh nếu đạt thứ hạng cao các giải & HLV đào tạo tốt
-      const rawPts = 2 + perfTier + mvpBonus + (p.age <= 22 ? coachDevBoost : 0);
+      const effPerf = teamId !== G?.playerTeamId ? Math.min(2, perfTier) : perfTier;
+      const rawPts = 1 + effPerf + mvpBonus + (p.age <= 22 ? Math.min(2, coachDevBoost) : 0);
       if (rawPts > 0) {
-        const cap = perfTier >= 3 ? Math.min(99, potCap + 1) : Math.max(oldOvr + 1, potCap);
+        const cap = effPerf >= 3 ? Math.min(99, potCap + 1) : Math.max(oldOvr + 1, potCap);
         for (let i = 0; i < rawPts; i++) {
           const k = keys[randInt(0, keys.length - 1)];
           p.stats[k] = clamp(p.stats[k] + 1, 60, cap);
         }
-        if (perfTier >= 3 && effectiveScore >= 6.5 && (p.pot || 86) < 99) p.pot = clamp((p.pot || 86) + 1, p.ovr, 99);
+        if (!hadSeasonPotUp && perfTier >= 3 && effectiveScore >= 6.5 && (p.pot || 86) < 98) p.pot = clamp((p.pot || 86) + 1, p.ovr, 98);
       } else {
         const k = keys[randInt(0, keys.length - 1)];
         p.stats[k] = clamp(p.stats[k] - 1, 60, 99);
       }
       if (p.isFreshYouthPool) growYouthRookiePoolStep(p, 2);
     } else if (p.age <= 26) {
-      // Giai đoạn Đỉnh Cao (24-26): Giữ phong độ hoặc tăng mạnh khi vô địch giải lớn, tụt nhẹ nếu bết bát
-      const netPts = perfTier + mvpBonus - 1;
+      // Giai đoạn Đỉnh Cao (24-26): Giữ phong độ hoặc tăng nhẹ khi vô địch giải lớn, tụt nhẹ nếu bết bát
+      const effPerf = teamId !== G?.playerTeamId ? Math.min(2, perfTier) : perfTier;
+      const netPts = effPerf + mvpBonus - 1;
       if (netPts > 0) {
         for (let i = 0; i < netPts; i++) {
           const k = (i % 2 === 0) ? keys[randInt(0, keys.length - 1)] : mentalKeys[randInt(0, 1)];
