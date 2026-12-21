@@ -160,6 +160,9 @@
   .grid-2 { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
   .grid-3 { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
   .grid-4 { grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); }
+  .grid-4-pc { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (max-width: 900px) { .grid-4-pc { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 520px) { .grid-4-pc { grid-template-columns: minmax(0, 1fr); } }
   .grid-5 { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
   .split-grid-wide { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 14px; align-items: start; }
   .split-grid-intl { grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr); gap: 14px; align-items: start; }
@@ -3569,10 +3572,10 @@ function getKnownPlayerProfile(name, role) {
 
 // Ban Huấn Luyện Hỗ Trợ (4 vị trí)
 const COACH_ROLES = [
-  { id:'draft', name:'HLV Trưởng / Cấm Chọn', desc:'Tăng tốc độ hồi Điểm Chiến Thuật & Synergy Scrim' },
-  { id:'mech', name:'HLV Kỹ Năng & Trợ Lý', desc:'Tăng điểm cày MEC/LAN, giảm thời gian đổi lối chơi & tập tướng' },
-  { id:'meta', name:'Chuyên Gia Phân Tích Meta', desc:'Giảm phạt Sốc Meta, mở khóa trinh sát sâu trước trận' },
-  { id:'mental', name:'Chuyên Gia Tâm Lý & Thể Lực', desc:'Giảm tỉ lệ Tilt BO5, tăng hồi thể lực & hiệu quả trấn an' }
+  { id:'draft', name:'HLV Trưởng / Cấm Chọn', desc:'Tăng hồi Điểm Chiến Thuật, Synergy Scrim/Gắn Kết & TP Diễn Tập tuần' },
+  { id:'mech', name:'HLV Kỹ Năng & Trợ Lý', desc:'Tăng MEC/LAN, TP Học Viện dự bị, giảm ngày & giá TP tập tướng/lối chơi' },
+  { id:'meta', name:'Chuyên Gia Phân Tích Meta', desc:'Giảm Sốc Meta, tăng TP/ADP xem VOD & giảm ngày/TP học tướng/lối chơi hợp Meta' },
+  { id:'mental', name:'Chuyên Gia Tâm Lý & Thể Lực', desc:'Giảm Tilt BO5, tăng hồi STA Nghỉ Ngơi/Gắn Kết & giảm ngưỡng quá tải Ép Khung' }
 ];
 
 const BASE_COACHES = [
@@ -3845,7 +3848,7 @@ const COACH_PHIL_EFFECTS = {
   macro_control:  { id: 'macro_control',  icon: '🧭', name: 'Kiểm Soát Macro & Bản Đồ',   color: '#0AC8B9', desc: '+1.8 Mid/Late Macro trong trận & +10% tốc độ hồi năng lượng thẻ chiến thuật' },
   early_snowball: { id: 'early_snowball', icon: '⚡', name: 'Áp Lực Sớm & Lăn Cầu Tuyết', color: '#EF4444', desc: '+2.4 Early Game trong trận & tăng thêm hiệu suất luyện kỹ năng đi đường' },
   teamfight:      { id: 'teamfight',      icon: '⚔️', name: 'Giao Tranh Tổng 5v5',        color: '#A855F7', desc: '+2.2 Mid/Late Giao Tranh Tổng & +2% Synergy mỗi buổi đấu tập (Scrim)' },
-  youth_dev:      { id: 'youth_dev',      icon: '🌱', name: 'Đào Tạo & Phát Triển Trẻ',   color: '#22C55E', desc: '+1 điểm chỉ số cuối mùa cho tuyển thủ trẻ ≤22t & +20% tỉ lệ lên bậc tướng khi tập' },
+  youth_dev:      { id: 'youth_dev',      icon: '🌱', name: 'Đào Tạo & Phát Triển Trẻ',   color: '#22C55E', desc: '+1 điểm chỉ số cuối mùa cho tuyển thủ trẻ ≤22t & giảm giá TP khi học nhanh bể tướng Fearless' },
   meta_draft:     { id: 'meta_draft',     icon: '📊', name: 'Phân Tích Meta & Cấm Chọn',  color: '#38BDF8', desc: 'Giảm 35% phạt Sốc Meta sau bản vá mới & +1.6 điểm khắc chế đội hình' }
 };
 
@@ -3930,12 +3933,22 @@ function getTeamCoachBonuses(team, opts = {}) {
     energyRegenMult: 1,
     metaShockReduction: 0,
     scrimSynergyBonus: 0,
+    cohesionSynergyBonus: 0,
+    drillTpBonus: 0,
     trainingStatBonus: 0,
     retrainSpeedBonus: 0,
     champUpgradeBonus: 0,
+    academyBenchTpBonus: 0,
+    focusRetrainExtraDays: 0,
+    vodBonusTp: 0,
+    metaRetrainDiscount: 0,
+    metaRetrainExtraDays: 0,
     youthOffseasonBonus: 0,
     tiltReductionMult: 1,
     restStaBonus: 0,
+    cohesionStaBonus: 0,
+    cohesionTiltBonus: 0,
+    crunchStaThreshold: 40,
     activePhils: []
   };
   if (!team || !team.coaches) return res;
@@ -3955,6 +3968,8 @@ function getTeamCoachBonuses(team, opts = {}) {
     res.lateMod  += (mac - 65) * 0.07;
     res.energyRegenMult += 0.10 + Math.max(0, mac - 70) * 0.006;
     res.scrimSynergyBonus += mac >= 88 ? 4 : mac >= 78 ? 3 : 2;
+    res.cohesionSynergyBonus += mac >= 88 ? 4 : mac >= 78 ? 3 : 2;
+    res.drillTpBonus += Math.round(12 + Math.max(0, (drf + mac) * 0.5 - 70) * 1.1);
   }
   if (mc) {
     initCoachAttributes(mc);
@@ -3964,6 +3979,8 @@ function getTeamCoachBonuses(team, opts = {}) {
     res.retrainSpeedBonus += dev >= 88 ? 2 : 1;
     res.youthOffseasonBonus += dev >= 90 ? 2 : dev >= 80 ? 1 : 0;
     res.champUpgradeBonus += Math.max(0, (dev - 70) * 0.008);
+    res.academyBenchTpBonus += dev >= 88 ? 28 : dev >= 78 ? 18 : 12;
+    res.focusRetrainExtraDays += dev >= 82 ? 1 : 0;
   }
   if (ac) {
     initCoachAttributes(ac);
@@ -3972,6 +3989,9 @@ function getTeamCoachBonuses(team, opts = {}) {
     res.midMod   += (met - 65) * 0.06;
     res.lateMod  += (met - 65) * 0.055;
     res.metaShockReduction += Math.min(0.45, Math.max(0.12, (met - 55) * 0.011));
+    res.vodBonusTp += met >= 88 ? 32 : met >= 78 ? 22 : 14;
+    res.metaRetrainDiscount += met >= 88 ? 0.10 : met >= 78 ? 0.07 : 0.05;
+    res.metaRetrainExtraDays += met >= 86 ? 2 : 1;
   }
   if (pc) {
     initCoachAttributes(pc);
@@ -3981,6 +4001,9 @@ function getTeamCoachBonuses(team, opts = {}) {
     res.bo5Mod   += (man - 65) * 0.06;
     res.tiltReductionMult *= Math.max(0.55, 1 - Math.max(0, man - 65) * 0.012);
     res.restStaBonus += man >= 86 ? 10 : 6;
+    res.cohesionStaBonus += man >= 86 ? 8 : 5;
+    res.cohesionTiltBonus += man >= 86 ? 8 : 4;
+    res.crunchStaThreshold = Math.min(res.crunchStaThreshold, man >= 88 ? 28 : man >= 78 ? 32 : 35);
   }
 
   // Apply Active Philosophy Buffs (each unique philosophy on staff triggers its tactical buff!)
@@ -4003,11 +4026,14 @@ function getTeamCoachBonuses(team, opts = {}) {
     } else if (pt === 'teamfight') {
       res.midMod += 2.0; res.lateMod += 2.2;
       res.scrimSynergyBonus += 2;
+      res.cohesionSynergyBonus += 2;
     } else if (pt === 'youth_dev') {
       res.youthOffseasonBonus += 1;
       res.champUpgradeBonus += 0.20;
+      res.academyBenchTpBonus += 10;
     } else if (pt === 'meta_draft') {
       res.metaShockReduction = Math.min(0.65, res.metaShockReduction + 0.22);
+      res.metaRetrainDiscount = Math.min(0.12, res.metaRetrainDiscount + 0.03);
       res.earlyMod += 0.9; res.midMod += 1.4;
     }
   });
@@ -13707,11 +13733,15 @@ function finalizeCurrentWeekAndAdvance(playerWonLast = true, lastScoreBlue = nul
   G.weekPlayedDays = [];
   G._lastWeekMatchResult = null;
 
-  // Weekly stamina/tilt recovery (retrain is now ticked precisely day-by-day in tickDailySystems!)
-  team.roster.forEach(p => {
+  // Weekly stamina/tilt recovery + passive Academy personal TP growth for bench reserves
+  team.roster.forEach((p, idx) => {
     p.sta = clamp(p.sta + 10 + team.facilities.house * 4, 20, 100);
     p.tilt = Math.max(0, (p.tilt || 0) - 20);
     p.statUpgradeUndo = [];
+    if (idx >= 5) {
+      const benchWeeklyTp = 18 + (team.facilities.academy || 1) * 5;
+      p.personalTp = Math.max(0, Math.floor(p.personalTp || 0)) + benchWeeklyTp;
+    }
   });
 
   // Reset AP & settle recurring weekly Merch (Jerseys/Accessories) + Sponsor/Broadcast revenue
@@ -15614,7 +15644,7 @@ function confirmReleasePlayer(idx) {
 const TRAINING_INTENSITIES = {
   light:    { id: 'light',    name: '🌿 Nhẹ (Giữ Thể Lực)',  statMult: 0.75, tpMult: 0.75, staMult: 0.65, desc: '-35% tốn STA • -6 Tilt mỗi buổi • Tăng chỉ số & TP chậm hơn (-25%)' },
   standard: { id: 'standard', name: '⚖️ Tiêu Chuẩn',         statMult: 1.00, tpMult: 1.00, staMult: 1.00, desc: 'Cân bằng 100% giữa tăng chỉ số, TP và tiêu hao Thể lực' },
-  crunch:   { id: 'crunch',   name: '🔥 Ép Khung (Crunch)',  statMult: 1.45, tpMult: 1.35, staMult: 1.55, desc: '+45% tỉ lệ tăng chỉ số • +35% TP • 35% rút ngắn 1w giáo án • Đánh đổi +55% tốn STA & nguy cơ Tilt nếu STA < 40%' }
+  crunch:   { id: 'crunch',   name: '🔥 Ép Khung (Crunch)',  statMult: 1.45, tpMult: 1.35, staMult: 1.55, desc: '+45% tỉ lệ tăng chỉ số • +35% TP • 35% rút ngắn 4 ngày giáo án • Đánh đổi +55% tốn STA & nguy cơ Tilt nếu STA < 40%' }
 };
 
 const WEEKLY_TACTIC_DRILLS = {
@@ -15656,6 +15686,14 @@ const CHAMP_TIER_TRAIN_BASE_DAYS = {
   A: 15,   // A -> S
   S: 22    // S -> S+
 };
+const CHAMP_FAST_LEARN_BASE_TP = {
+  NONE: 60, // Chưa biết -> C
+  C: 100,   // C -> B
+  B: 180,   // B -> A
+  A: 300,   // A -> S
+  S: 480    // S -> S+
+};
+const STYLE_SKIP_BASE_TP_PER_DAY = 20;
 const META_TIER_RANK = { 'S+': 6, 'S': 5, 'A': 4, 'B': 3, 'C': 2, 'D': 1 };
 
 function getChampNextMastery(curGrade) {
@@ -15665,23 +15703,114 @@ function getChampNextMastery(curGrade) {
   return CHAMP_MASTERY_ORDER[idx + 1];
 }
 
+function isChampMetaFavored(champId, role) {
+  const ch = BASE_CHAMPIONS.find(c => c.id === champId);
+  if (!ch) return false;
+  const tier = getChampRoleTier(ch, role);
+  return tier === 'S+' || tier === 'S';
+}
+
+function isStyleMetaFavored(styleId) {
+  return !!(styleId && G?.patch?.mapMeta?.favor?.includes(styleId));
+}
+
+function getRetrainTpDiscountInfo(team = getPlayerTeam(), opts = {}) {
+  const cBon = team ? getTeamCoachBonuses(team) : { champUpgradeBonus: 0, metaRetrainDiscount: 0 };
+  const coachDisc = Math.min(0.20, Math.round((cBon.champUpgradeBonus || 0) * 55) / 100);
+  const metaDisc = opts.isMetaTarget ? Math.min(0.12, Math.round((cBon.metaRetrainDiscount || 0) * 100) / 100) : 0;
+  const metaMaxPct = Math.round(Math.min(0.12, cBon.metaRetrainDiscount || 0) * 100);
+  const isPreSeason = (G?.week || 1) >= 45 && (G?.week || 1) <= 47;
+  const preSeasonDisc = isPreSeason ? 0.15 : 0;
+  const totalDisc = Math.min(0.35, Math.round((coachDisc + metaDisc + preSeasonDisc) * 100) / 100);
+  return {
+    coachDisc,
+    metaDisc,
+    metaMaxPct,
+    preSeasonDisc,
+    totalDisc,
+    totalPct: Math.round(totalDisc * 100),
+    mult: 1 - totalDisc
+  };
+}
+
+function calcChampFastLearnTpCost(p, champId, team = getPlayerTeam()) {
+  const cur = p?.pool?.[champId] || 'NONE';
+  if (cur === 'S+') return 0;
+  const base = CHAMP_FAST_LEARN_BASE_TP[cur] || 100;
+  const isMeta = isChampMetaFavored(champId, p.role);
+  const disc = getRetrainTpDiscountInfo(team, { isMetaTarget: isMeta });
+  return Math.max(25, Math.round(base * disc.mult));
+}
+
+function calcRetrainSkipTpCost(p, skipDays, team = getPlayerTeam()) {
+  if (!p?.retrain) return 0;
+  const rt = p.retrain;
+  const dLeft = Math.max(1, typeof rt.daysLeft === 'number' ? rt.daysLeft : (rt.weeksLeft || 1) * 7);
+  const dTot = Math.max(dLeft, typeof rt.totalDays === 'number' ? rt.totalDays : (rt.totalWeeks || 1) * 7);
+  const effSkip = Math.min(dLeft, Math.max(1, Math.round(skipDays || dLeft)));
+  if (rt.type === 'champ') {
+    const fullCost = calcChampFastLearnTpCost(p, rt.target, team);
+    if (fullCost <= 0) return 0;
+    return Math.min(fullCost, Math.max(15, Math.ceil(fullCost * (effSkip / dTot))));
+  }
+  const disc = getRetrainTpDiscountInfo(team, { isMetaTarget: isStyleMetaFavored(rt.target) });
+  return Math.max(15, Math.ceil(STYLE_SKIP_BASE_TP_PER_DAY * effSkip * disc.mult));
+}
+
+function previewCombinedTpSpend(p, cost) {
+  const personalAvail = Math.max(0, Math.floor(p?.personalTp || 0));
+  const teamAvail = Math.max(0, Math.floor(G?.tp || 0));
+  const need = Math.max(0, Math.round(cost || 0));
+  const usedPersonal = Math.min(personalAvail, need);
+  const usedTeam = Math.max(0, need - usedPersonal);
+  const canAfford = (personalAvail + teamAvail) >= need;
+  const splitText = usedPersonal > 0 && usedTeam > 0
+    ? `${usedPersonal} TP riêng + ${usedTeam} TP đội`
+    : usedPersonal > 0
+      ? `${usedPersonal} TP riêng`
+      : `${usedTeam} TP đội`;
+  return { personalAvail, teamAvail, usedPersonal, usedTeam, canAfford, splitText };
+}
+
+function spendCombinedTp(p, cost, actionLabel = 'học nhanh') {
+  const prev = previewCombinedTpSpend(p, cost);
+  if (!prev.canAfford) {
+    toast(`Cần ${cost} TP để ${actionLabel} (Hiện có: ${prev.personalAvail} TP riêng + ${prev.teamAvail} TP đội = ${prev.personalAvail + prev.teamAvail} TP)!`, '#E84057');
+    return { ok: false, ...prev };
+  }
+  p.personalTp = prev.personalAvail - prev.usedPersonal;
+  G.tp = prev.teamAvail - prev.usedTeam;
+  const spendTxt = prev.usedPersonal > 0 && prev.usedTeam > 0
+    ? `-${prev.usedPersonal} TP riêng & -${prev.usedTeam} TP đội`
+    : prev.usedPersonal > 0
+      ? `-${prev.usedPersonal} TP riêng`
+      : `-${prev.usedTeam} TP đội`;
+  return { ok: true, ...prev, spendTxt };
+}
+
 function getChampRetrainDays(p, champId, team = getPlayerTeam()) {
   const cur = p?.pool?.[champId] || 'NONE';
   if (cur === 'S+') return 0;
   const base = CHAMP_TIER_TRAIN_BASE_DAYS[cur] || 6;
-  const cBon = team ? getTeamCoachBonuses(team) : { retrainSpeedBonus: 0 };
+  const cBon = team ? getTeamCoachBonuses(team) : { retrainSpeedBonus: 0, metaRetrainExtraDays: 0 };
   const speedRed = cBon.retrainSpeedBonus || 0;
   let days = Math.max(2, Math.round(base * (1 - Math.min(0.28, speedRed * 0.12))));
+  if (isChampMetaFavored(champId, p.role) && cBon.metaRetrainExtraDays > 0) {
+    days = Math.max(2, days - Math.min(2, cBon.metaRetrainExtraDays));
+  }
   const isPreSeason = (G?.week || 1) >= 45 && (G?.week || 1) <= 47;
   if (isPreSeason) days = Math.max(2, Math.round(days * 0.75));
   return days;
 }
 
-function getStyleRetrainDays(p, team = getPlayerTeam()) {
-  const cBon = team ? getTeamCoachBonuses(team) : { retrainSpeedBonus: 0 };
+function getStyleRetrainDays(p, team = getPlayerTeam(), styleId = null) {
+  const cBon = team ? getTeamCoachBonuses(team) : { retrainSpeedBonus: 0, metaRetrainExtraDays: 0 };
   const speedRed = cBon.retrainSpeedBonus || 0;
   const base = (p.age <= 22 && (p.adp || 70) >= 75) ? 18 : 28;
   let days = Math.max(10, base - speedRed * 3);
+  if (styleId && isStyleMetaFavored(styleId) && cBon.metaRetrainExtraDays > 0) {
+    days = Math.max(7, days - cBon.metaRetrainExtraDays * 2);
+  }
   const isPreSeason = (G?.week || 1) >= 45 && (G?.week || 1) <= 47;
   if (isPreSeason) days = Math.max(7, Math.round(days * 0.75));
   return days;
@@ -15787,24 +15916,39 @@ function renderRetrainChampList() {
     const nxt = getChampNextMastery(curRaw);
     const isMax = !nxt;
     const days = isMax ? 0 : getChampRetrainDays(p, c.id, team);
+    const tpCost = isMax ? 0 : calcChampFastLearnTpCost(p, c.id, team);
+    const tpPrev = isMax ? null : previewCombinedTpSpend(p, tpCost);
     const gradeCls = gr === 'S+' ? 'tier-Sp' : gr === 'Chưa biết' ? 'tier-D' : `tier-${gr}`;
     const tier = getChampRoleTier(c, p.role);
     const hot = (tier === 'S+' || tier === 'S')
       ? `<span title="Tướng mạnh Meta Patch ${G.patch.version} ở ${p.role} (Tier ${tier})" style="color:#F59E0B;font-size:10px;font-weight:700;">🔥${tier}</span>`
       : `<span class="text-muted" style="font-size:9.5px;">Meta ${tier}</span>`;
-    return `<button class="btn btn-sm btn-ghost flex items-center gap-2 text-left" style="padding:5px 7px;justify-content:flex-start;width:100%;" ${isMax ? 'disabled' : ''} data-champ="${c.name.toLowerCase()} ${c.id}" title="${isMax ? `${c.name} đã đạt thông thạo tối đa S+` : `Tập ${c.name} (${gr} → ${nxt}): mất ${days} ngày • Meta ${p.role}: Tier ${tier}`}" onclick="startRetrain(${retrainModalPlayerIdx},'champ','${c.id}',${days})">
-      ${renderAsset('champions', c.id, c.name, c.color || '#0AC8B9', 'asset-sm')}
-      <div style="min-width:0;flex:1;">
-        <div class="flex items-center justify-between gap-1">
-          <span style="font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.name}</span>
-          ${hot}
-        </div>
-        <div class="flex items-center justify-between gap-1 mt-1" style="font-size:9.5px;">
-          <span class="badge ${gradeCls}" style="font-size:9px;padding:1px 4px;">${isMax ? 'S+ MAX' : `${gr} → ${nxt}`}</span>
-          <span class="${isMax ? 'text-muted' : days >= 15 ? 'text-gold' : 'text-cyan'} font-num" style="font-weight:700;">${isMax ? 'Tối đa' : `⏱ ${days} ngày`}</span>
+    const isTrainingThis = p.retrain && p.retrain.type === 'champ' && p.retrain.target === c.id;
+    const fastBtnStyle = !isMax && tpPrev?.canAfford
+      ? (tpPrev.usedPersonal > 0
+        ? 'border-color:rgba(245,158,11,0.75);color:#FDE68A;background:rgba(245,158,11,0.16);'
+        : 'border-color:rgba(10,200,185,0.65);color:#67E8F9;background:rgba(10,200,185,0.12);')
+      : '';
+    return `<div class="card flex-col gap-1" style="padding:6px 7px;border-color:${isTrainingThis ? 'rgba(10,200,185,0.65)' : 'rgba(148,163,184,0.2)'};" data-champ="${c.name.toLowerCase()} ${c.id}">
+      <div class="flex items-center gap-2">
+        ${renderAsset('champions', c.id, c.name, c.color || '#0AC8B9', 'asset-sm')}
+        <div style="min-width:0;flex:1;">
+          <div class="flex items-center justify-between gap-1">
+            <span style="font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.name}</span>
+            ${hot}
+          </div>
+          <div class="flex items-center justify-between gap-1 mt-1" style="font-size:9.5px;">
+            <span class="badge ${gradeCls}" style="font-size:9px;padding:1px 4px;">${isMax ? 'S+ MAX' : `${gr} → ${nxt}`}</span>
+            ${isTrainingThis ? `<span class="text-cyan" style="font-weight:700;">⏳ Đang tập</span>` : `<span class="text-muted">${isMax ? 'Đã tối đa' : `⏱ ${days}d`}</span>`}
+          </div>
         </div>
       </div>
-    </button>`;
+      ${isMax ? '' : `
+      <div class="flex gap-1 mt-1">
+        <button class="btn btn-sm btn-ghost" style="flex:1;padding:2px 4px;font-size:10px;" title="Tập theo ngày (miễn phí TP): ${c.name} (${gr} → ${nxt}) mất ${days} ngày" onclick="startRetrain(${retrainModalPlayerIdx},'champ','${c.id}',${days})">⏱ ${days} ngày</button>
+        <button class="btn btn-sm ${tpPrev.canAfford ? 'btn-cyan' : 'btn-ghost'}" style="flex:1.15;padding:2px 4px;font-size:10px;${fastBtnStyle}" ${tpPrev.canAfford ? '' : 'disabled'} title="${tpPrev.canAfford ? `Học nhanh ngay ${c.name} (${gr} → ${nxt}) tốn ${tpCost} TP (${tpPrev.splitText})` : `Không đủ ${tpCost} TP (Có ${tpPrev.personalAvail} riêng + ${tpPrev.teamAvail} đội)`}" onclick="fastLearnChampWithTp(${retrainModalPlayerIdx},'${c.id}')">⚡ ${tpCost} TP</button>
+      </div>`}
+    </div>`;
   }).join('') : `<div class="text-muted text-center" style="grid-column:1/-1;padding:16px;font-size:11.5px;">Không tìm thấy tướng ${p.role} phù hợp.</div>`;
 }
 
@@ -15830,22 +15974,34 @@ function openRetrainModal(idx) {
   const isStarter = idx < 5;
   const curBal = getTeamResourceBalance(team);
   const isPreSeason = (G?.week || 1) >= 45 && (G?.week || 1) <= 47;
+  const tpDisc = getRetrainTpDiscountInfo(team);
+  const cBon = getTeamCoachBonuses(team);
+  const pTp = Math.max(0, Math.floor(p.personalTp || 0));
+  const teamTp = Math.max(0, Math.floor(G.tp || 0));
+  const styleSkipPerDay = Math.max(10, Math.ceil(STYLE_SKIP_BASE_TP_PER_DAY * tpDisc.mult));
 
   openModal(`
     <div class="flex items-center justify-between mb-3">
       <div>
         <h3 class="font-title text-gold">Giáo Án Cá Nhân: ${p.name} (${p.role}${isStarter ? ' • Chính' : ' • Dự bị'})</h3>
-        <div class="text-muted" style="font-size:11px;">Meta Patch ${G.patch.version}: <b class="text-cyan">${mapMeta.name}</b> • Cấu trúc đội: <b>${curBal.label}</b>${isPreSeason ? ' • <b class="text-green">Tiền Mùa Giải -25% ngày</b>' : ''}</div>
+        <div class="text-muted" style="font-size:11px;">Meta Patch ${G.patch.version}: <b class="text-cyan">${mapMeta.name}</b> • Cấu trúc đội: <b>${curBal.label}</b>${isPreSeason ? ' • <b class="text-green">Tiền Mùa Giải -25% ngày & -15% TP</b>' : ''}</div>
+        <div class="flex flex-wrap items-center gap-2 mt-1" style="font-size:11px;">
+          <span class="badge ${pTp > 0 ? 'tier-S' : 'tier-B'}" style="font-size:10px;${pTp > 0 ? 'background:rgba(245,158,11,0.22);border-color:#F59E0B;color:#FDE68A;' : ''}">⭐ TP Riêng: <b>${pTp}</b></span>
+          <span class="badge tier-A" style="font-size:10px;">💎 TP Đội: <b>${teamTp}</b> (Tổng: ${pTp + teamTp} TP)</span>
+          ${tpDisc.totalPct > 0 ? `<span class="badge tier-Sp" style="font-size:10px;">🎓 Ưu đãi TP: -${tpDisc.totalPct}%${tpDisc.coachDisc > 0 ? ' (HLV Kỹ Năng)' : ''}${tpDisc.preSeasonDisc > 0 ? ' (Tiền mùa)' : ''}</span>` : ''}
+          ${tpDisc.metaMaxPct > 0 ? `<span class="badge tier-A" style="font-size:10px;border-color:#38BDF8;color:#7DD3FC;">📊 Phân Tích Meta: thêm -${tpDisc.metaMaxPct}% TP & -${cBon.metaRetrainExtraDays}d cho tướng/lối chơi hợp Meta</span>` : ''}
+        </div>
       </div>
       <button class="btn btn-sm btn-ghost" onclick="closeModal()">✖</button>
     </div>
     <div class="grid grid-2">
       <div class="card">
         <h4 class="text-cyan mb-2">1. Chuyển Hóa Lối Chơi (${styleDays} ngày)</h4>
-        <p class="text-muted mb-2" style="font-size:11px;">Tính theo từng ngày thực tế trên lịch thi đấu. Tốc độ phụ thuộc Tuổi (${p.age}), ADP (${p.adp}) & HLV Kỹ Năng.</p>
+        <p class="text-muted mb-2" style="font-size:11px;">Tính theo từng ngày thực tế. Sau khi giao giáo án, bạn có thể dùng TP để rút ngắn (~<b>${styleSkipPerDay} TP/ngày</b>) ngay tại màn hình Huấn Luyện.</p>
         <div class="flex-col gap-2">
           ${PLAYSTYLES[p.role].map(st => {
             const isCur = p.primaryStyle === st.id;
+            const stDays = getStyleRetrainDays(p, team, st.id);
             const metaTag = mapMeta.favor.includes(st.id)
               ? `<span class="badge tier-S" style="font-size:9.5px;">🔥 Hợp Meta</span>`
               : mapMeta.disfavor.includes(st.id)
@@ -15862,8 +16018,8 @@ function openRetrainModal(idx) {
                 </div>
               </div>
               ${resPrev ? `<div style="font-size:10.5px;color:${resPrev.color};margin-bottom:5px;">${resPrev.text}</div>` : ''}
-              <button class="btn btn-sm w-full ${isCur ? 'btn-ghost' : 'btn-cyan'}" ${isCur ? 'disabled' : ''} onclick="startRetrain(${idx},'style','${st.id}',${styleDays})">
-                ${isCur ? '✓ Đang là lối chơi sở trường' : `Chuyển sang lối chơi này (${styleDays} ngày)`}
+              <button class="btn btn-sm w-full ${isCur ? 'btn-ghost' : 'btn-cyan'}" ${isCur ? 'disabled' : ''} onclick="startRetrain(${idx},'style','${st.id}',${stDays})">
+                ${isCur ? '✓ Đang là lối chơi sở trường' : `Chuyển sang lối chơi này (${stDays} ngày)`}
               </button>
             </div>`;
           }).join('')}
@@ -15871,10 +16027,10 @@ function openRetrainModal(idx) {
       </div>
       <div class="card">
         <div class="flex flex-wrap items-center justify-between gap-1 mb-1">
-          <h4 class="text-gold">2. Mở Rộng Bể Tướng (${roleChamps.length} tướng ${p.role})</h4>
+          <h4 class="text-gold">2. Mở Rộng Bể Tướng Fearless (${roleChamps.length} tướng ${p.role})</h4>
         </div>
         <div class="text-muted mb-2" style="font-size:10px;">
-          Càng nâng bậc cao càng cần nhiều ngày: <b>→C (4d)</b> • <b>C→B (6d)</b> • <b>B→A (10d)</b> • <b>A→S (15d)</b> • <b>S→S+ (22d)</b>
+          Chọn <b>⏱ Tập ngày</b> (miễn phí TP) hoặc <b>⚡ Học nhanh bằng TP</b> (ưu tiên TP Riêng trước, cộng dồn TP Đội • không tính vào trần +8 chỉ số/mùa).
         </div>
         <div class="flex flex-wrap items-center gap-1 mb-2">
           <button data-retrain-sort="meta" class="btn btn-sm ${retrainChampSort === 'meta' ? 'btn-cyan' : 'btn-ghost'}" style="padding:2px 7px;font-size:10px;" onclick="setRetrainChampSort('meta')">🔥 Meta</button>
@@ -15906,9 +16062,63 @@ function startRetrain(idx, type, target, days) {
   toast(`Đã giao giáo án ${sum ? sum.label : ''} (${effDays} ngày${isPreSeason ? ' • -25% Tiền Mùa Giải' : ''}) cho ${p.name}!`, '#0AC8B9');
 }
 
+function fastLearnChampWithTp(idx, champId) {
+  const team = getPlayerTeam();
+  const p = team?.roster?.[idx];
+  if (!p) return;
+  const curKey = p.pool?.[champId] || 'NONE';
+  const nxt = getChampNextMastery(curKey);
+  if (!nxt) return toast('Tướng này đã đạt thông thạo tối đa S+!', '#F59E0B');
+  const chName = BASE_CHAMPIONS.find(c => c.id === champId)?.name || champId;
+  const cost = calcChampFastLearnTpCost(p, champId, team);
+  const res = spendCombinedTp(p, cost, `học nhanh ${chName} (${curKey === 'NONE' ? 'Chưa biết' : curKey} → ${nxt})`);
+  if (!res.ok) return;
+  p.pool = p.pool || {};
+  p.pool[champId] = nxt;
+  if (p.retrain && p.retrain.type === 'champ' && p.retrain.target === champId) {
+    p.retrain = null;
+  }
+  saveGame();
+  updateTopBar();
+  if (currentTab === 'training' || currentTab === 'roster') switchTab(currentTab);
+  const savedQuery = retrainChampQuery;
+  openRetrainModal(idx);
+  if (savedQuery) {
+    retrainChampQuery = savedQuery;
+    const inp = document.querySelector('#modalContent input[type="text"]');
+    if (inp) inp.value = savedQuery;
+    renderRetrainChampList();
+  }
+  toast(`⚡ ${p.name} học nhanh ${chName} lên bậc ${nxt} (${res.spendTxt})!`, '#22C55E');
+}
+
+function skipRetrainWithTp(idx, skipDays) {
+  const team = getPlayerTeam();
+  const p = team?.roster?.[idx];
+  if (!p || !p.retrain) return;
+  const dLeft = Math.max(1, typeof p.retrain.daysLeft === 'number' ? p.retrain.daysLeft : (p.retrain.weeksLeft || 1) * 7);
+  const effSkip = Math.min(dLeft, Math.max(1, Math.round(skipDays || dLeft)));
+  const cost = calcRetrainSkipTpCost(p, effSkip, team);
+  const sumBefore = formatRetrainSummary(p);
+  const label = sumBefore ? sumBefore.label : 'giáo án';
+  const res = spendCombinedTp(p, cost, effSkip >= dLeft ? `hoàn tất ngay ${label}` : `rút ngắn ${effSkip} ngày`);
+  if (!res.ok) return;
+  const doneMsg = completePlayerRetrainStep(p, effSkip);
+  saveGame();
+  updateTopBar();
+  switchTab(currentTab);
+  if (doneMsg) {
+    toast(`⚡ Hoàn tất giáo án: ${doneMsg} (${res.spendTxt})!`, '#22C55E');
+  } else {
+    const rem = p.retrain ? p.retrain.daysLeft : 0;
+    toast(`⏩ Rút ngắn -${effSkip} ngày cho ${p.name} (còn ${rem} ngày • ${res.spendTxt})!`, '#0AC8B9');
+  }
+}
+
 // POT & Age-aware realistic stat progression for group training (prevents instant 99-all-stats & includes bench!)
 function applySmartTrainingStat(p, key, baseGain, intensityMult = 1.0, isBench = false) {
-  const cur = p.stats[key] || 70;
+  const isDirectProp = key === 'adp' || key === 'clutch';
+  const cur = isDirectProp ? (p[key] || 70) : (p.stats[key] || 70);
   if (cur >= 99) return 0;
   const pot = p.pot || 85;
   let prob = 0.92;
@@ -15924,9 +16134,12 @@ function applySmartTrainingStat(p, key, baseGain, intensityMult = 1.0, isBench =
   prob *= intensityMult * (isBench ? 0.75 : 1.0);
   let gained = 0;
   for (let i = 0; i < baseGain; i++) {
-    if (p.stats[key] >= 99) break;
+    const now = isDirectProp ? (p[key] || 70) : (p.stats[key] || 70);
+    if (now >= 99) break;
     if (prob >= 1 || Math.random() < prob) {
-      p.stats[key] = clamp(p.stats[key] + 1, 1, 99);
+      const nxt = clamp(now + 1, 1, 99);
+      if (isDirectProp) p[key] = nxt;
+      else p.stats[key] = nxt;
       gained++;
       prob *= 0.55;
     }
@@ -15936,19 +16149,70 @@ function applySmartTrainingStat(p, key, baseGain, intensityMult = 1.0, isBench =
 
 function renderTraining(el) {
   const team = getPlayerTeam();
+  const cBon = getTeamCoachBonuses(team);
   const intensity = TRAINING_INTENSITIES[G.trainingIntensity] || TRAINING_INTENSITIES.standard;
   const drillActive = G.weeklyTacticDrill ? WEEKLY_TACTIC_DRILLS[G.weeklyTacticDrill] : null;
   const resBal = getTeamResourceBalance(team);
   const scaleSta = (v) => Math.max(4, Math.round(v * intensity.staMult));
   const scaleTp = (v) => Math.round(v * intensity.tpMult);
+  const academyLv = team.facilities.academy || 1;
+  const trLv = team.facilities.training || 1;
+  const benchCount = Math.max(0, team.roster.length - 5);
+  const benchFocusPersonalTp = scaleTp(55 + academyLv * 10 + trLv * 4 + (cBon.academyBenchTpBonus || 0));
+  const benchPassivePersonalTp = scaleTp(12 + academyLv * 2);
+  const benchWeeklyAutoTp = 18 + academyLv * 5;
+  const focusRetrainDays = 3 + (cBon.focusRetrainExtraDays || 0);
+  const focusAllPersonalTp = scaleTp(22 + academyLv * 2);
+  const cohesionSyn = 12 + (cBon.cohesionSynergyBonus || 0);
+  const cohesionSta = 10 + (cBon.cohesionStaBonus || 0);
+  const cohesionTilt = 16 + (cBon.cohesionTiltBonus || 0);
+  const restSta = 40 + (cBon.restStaBonus || 0);
+  const vodTp = scaleTp(65 + trLv * 8 + (cBon.vodBonusTp || 0));
+  const drillTp = scaleTp(55 + trLv * 6 + (cBon.drillTpBonus || 0));
+  const crunchThresh = cBon.crunchStaThreshold || 40;
+  const totalPersonalTp = team.roster.reduce((sum, p) => sum + Math.max(0, Math.floor(p.personalTp || 0)), 0);
+  const activeRetrainCount = team.roster.filter(p => !!p.retrain).length;
 
   const sessions = [
-    { id: 'soloq', name: 'Leo Rank Đơn (SoloQ)', desc: `Tăng MEC & LAN (theo POT/Tuổi, gồm cả dự bị) • +${scaleTp(60 + team.facilities.training * 8)} TP • -${scaleSta(16)}% STA`, icon: '🎮' },
-    { id: 'scrim_mid', name: 'Scrim Tiêu Chuẩn (Hạng Trung)', desc: `Tăng MAC & TF an toàn • +6% Synergy • +${scaleTp(75 + team.facilities.training * 10)} TP • -${scaleSta(16)}% STA`, icon: '⚔️' },
-    { id: 'scrim_top', name: 'Scrim Đội Top / Quốc Tế', desc: `Cơ hội +2 MAC/TF cực cao • +9% Synergy • +${scaleTp(95 + team.facilities.training * 12)} TP • -${scaleSta(24)}% STA (Thua Scrim có thể +7 Tilt)`, icon: '🏆' },
-    { id: 'vod', name: 'Phân Tích VOD & Meta', desc: `Tăng MAC & MEN • Xóa Run tay tân binh • +${scaleTp(65 + team.facilities.training * 8)} TP • -${scaleSta(8)}% STA`, icon: '📼' },
-    { id: 'fearless_bootcamp', name: 'Tập Bể Tướng Fearless (Bootcamp)', desc: `Rút ngắn 3 ngày toàn bộ giáo án tập tướng + nâng bậc 1 tướng B/A cho 2–3 trụ cột • +${scaleTp(45 + team.facilities.training * 6)} TP • -${scaleSta(14)}% STA`, icon: '🎭' },
-    { id: 'rest', name: 'Nghỉ Ngơi & Tâm Lý', desc: `+40% STA toàn đội (gồm dự bị) • Xóa sạch Tilt • +4% Synergy`, icon: '☕' }
+    { id: 'soloq', name: 'Leo Rank Đơn (SoloQ)', desc: `Tăng MEC & LAN${cBon.trainingStatBonus >= 1 ? ` (HLV Kỹ Năng +${Math.round(cBon.trainingStatBonus)})` : ''} • Dự bị +${benchPassivePersonalTp} TP riêng • +${scaleTp(60 + trLv * 8)} TP đội • -${scaleSta(16)}% STA`, icon: '🎮' },
+    { id: 'scrim_mid', name: 'Scrim Tiêu Chuẩn', desc: `Tăng MAC & TF an toàn • +${6 + (cBon.scrimSynergyBonus || 0)}% Synergy • Dự bị +${benchPassivePersonalTp} TP riêng • +${scaleTp(75 + trLv * 10)} TP đội • -${scaleSta(16)}% STA`, icon: '⚔️' },
+    { id: 'scrim_top', name: 'Scrim Đội Top / Quốc Tế', desc: `Cơ hội +2 MAC/TF cao • +${9 + (cBon.scrimSynergyBonus || 0)}% Synergy • Dự bị +${benchPassivePersonalTp} TP riêng • +${scaleTp(95 + trLv * 12)} TP đội • -${scaleSta(24)}% STA`, icon: '🏆' },
+    { id: 'vod', name: 'Phân Tích VOD & Meta', desc: `Tăng MAC, MEN${team.coaches.meta ? ' & ADP (Chuyên Gia Meta)' : ''} • Xóa Run tay • Dự bị +${benchPassivePersonalTp} TP riêng • +${vodTp} TP đội • -${scaleSta(8)}% STA`, icon: '📼' },
+    { id: 'bench_academy', name: 'Đào Tạo Học Viện (Dự Bị)', desc: `Dự bị (${benchCount}): +${benchFocusPersonalTp} TP riêng/người, kèm riêng chỉ số & -2d giáo án (-${scaleSta(12)}% STA) • Đội chính nghỉ nhẹ (0% STA, -4 Tilt) • +${scaleTp(25 + trLv * 3)} TP đội`, icon: '🌱' },
+    { id: 'team_cohesion', name: 'Gắn Kết & Team Building', desc: `+${cohesionSyn}% Synergy (cao nhất) • -${cohesionTilt} Tilt toàn đội • Hồi +${cohesionSta}% STA • Dự bị +${benchPassivePersonalTp} TP riêng • +${scaleTp(25 + trLv * 3)} TP đội`, icon: '🤝' },
+    { id: 'focus_retrain', name: 'Tập Chuyên Sâu Giáo Án', desc: `Rút ngắn -${focusRetrainDays} ngày giáo án lối chơi/tướng (${activeRetrainCount > 0 ? `Đang áp dụng: ${activeRetrainCount} người` : 'Chưa có ai đang tập'}) • Tăng ADP • Cả đội +${focusAllPersonalTp} TP riêng • +${scaleTp(35 + trLv * 4)} TP đội • -${scaleSta(10)}% STA`, icon: '🎯', disabledReason: activeRetrainCount === 0 ? 'Cần có giáo án đang chạy' : '' },
+    { id: 'rest', name: 'Nghỉ Ngơi & Tâm Lý', desc: `Hồi +${restSta}% STA toàn đội (gồm dự bị) • Xóa sạch Tilt • +4% Synergy`, icon: '☕' }
+  ];
+
+  const coachSummaryCards = [
+    {
+      roleId: 'draft', icon: '🧭', label: 'HLV Trưởng',
+      coach: team.coaches.draft,
+      effect: team.coaches.draft
+        ? `+${cBon.scrimSynergyBonus}% Syn Scrim • +${cBon.cohesionSynergyBonus}% Syn Gắn Kết • +${cBon.drillTpBonus} TP Diễn Tập`
+        : 'Chưa bổ nhiệm — tăng Synergy Scrim/Gắn Kết & TP Diễn Tập tuần'
+    },
+    {
+      roleId: 'mech', icon: '🛠️', label: 'HLV Kỹ Năng',
+      coach: team.coaches.mech,
+      effect: team.coaches.mech
+        ? `+${Math.round(cBon.trainingStatBonus)} MEC/LAN • +${cBon.academyBenchTpBonus} TP Học Viện • -${Math.min(20, Math.round((cBon.champUpgradeBonus || 0) * 55))}% giá TP tướng${cBon.focusRetrainExtraDays ? ' • -4d Chuyên Sâu' : ''}`
+        : 'Chưa bổ nhiệm — tăng MEC/LAN, TP dự bị & giảm ngày/giá TP học tướng'
+    },
+    {
+      roleId: 'meta', icon: '📊', label: 'Phân Tích Meta',
+      coach: team.coaches.meta,
+      effect: team.coaches.meta
+        ? `+${cBon.vodBonusTp} TP & ADP khi xem VOD • -${Math.round(Math.min(0.12, cBon.metaRetrainDiscount) * 100)}% TP & -${cBon.metaRetrainExtraDays}d tướng/lối chơi Meta`
+        : 'Chưa bổ nhiệm — tăng TP/ADP xem VOD & giảm ngày/TP học Meta'
+    },
+    {
+      roleId: 'mental', icon: '🧠', label: 'Tâm Lý & Thể Lực',
+      coach: team.coaches.mental,
+      effect: team.coaches.mental
+        ? `+${cBon.restStaBonus}% STA Nghỉ • +${cBon.cohesionStaBonus}% STA Gắn Kết • -${Math.round((1 - cBon.tiltReductionMult) * 100)}% Tilt • Ép Khung <${crunchThresh}%`
+        : 'Chưa bổ nhiệm — tăng hồi STA, giảm Tilt & hạ ngưỡng quá tải Ép Khung'
+    }
   ];
 
   const renderRetrainCard = (p, i, isBench) => {
@@ -15956,6 +16220,27 @@ function renderTraining(el) {
     const ps = getPlaystyleObj(p.role, p.primaryStyle);
     const fitMeta = G.patch?.mapMeta?.favor?.includes(p.primaryStyle);
     const disMeta = G.patch?.mapMeta?.disfavor?.includes(p.primaryStyle);
+    const pTp = Math.max(0, Math.floor(p.personalTp || 0));
+    let skipHtml = '';
+    if (sum) {
+      const skip3 = Math.min(3, sum.daysLeft);
+      const cost3 = calcRetrainSkipTpCost(p, skip3, team);
+      const prev3 = previewCombinedTpSpend(p, cost3);
+      const costAll = calcRetrainSkipTpCost(p, sum.daysLeft, team);
+      const prevAll = previewCombinedTpSpend(p, costAll);
+      if (sum.daysLeft > 3) {
+        skipHtml = `
+          <div class="flex gap-1 mt-2">
+            <button class="btn btn-sm ${prev3.canAfford ? 'btn-cyan' : 'btn-ghost'}" style="flex:1;padding:2px 4px;font-size:9.5px;${prev3.canAfford && prev3.usedPersonal > 0 ? 'border-color:rgba(245,158,11,0.75);color:#FDE68A;background:rgba(245,158,11,0.16);' : ''}" ${prev3.canAfford ? '' : 'disabled'} title="${prev3.canAfford ? `Rút ngắn -3 ngày tốn ${cost3} TP (${prev3.splitText})` : `Cần ${cost3} TP`}" onclick="skipRetrainWithTp(${i},3)">⏩ -3d (${cost3})</button>
+            <button class="btn btn-sm ${prevAll.canAfford ? 'btn-gold' : 'btn-ghost'}" style="flex:1;padding:2px 4px;font-size:9.5px;" ${prevAll.canAfford ? '' : 'disabled'} title="${prevAll.canAfford ? `Hoàn tất ngay (${sum.daysLeft} ngày) tốn ${costAll} TP (${prevAll.splitText})` : `Cần ${costAll} TP`}" onclick="skipRetrainWithTp(${i},${sum.daysLeft})">⚡ Xong (${costAll})</button>
+          </div>`;
+      } else {
+        skipHtml = `
+          <div class="mt-2">
+            <button class="btn btn-sm w-full ${prevAll.canAfford ? 'btn-gold' : 'btn-ghost'}" style="padding:2px 4px;font-size:9.5px;" ${prevAll.canAfford ? '' : 'disabled'} title="${prevAll.canAfford ? `Hoàn tất ngay (${sum.daysLeft} ngày) tốn ${costAll} TP (${prevAll.splitText})` : `Cần ${costAll} TP`}" onclick="skipRetrainWithTp(${i},${sum.daysLeft})">⚡ Hoàn tất ngay (${costAll} TP)</button>
+          </div>`;
+      }
+    }
     return `
       <div class="card flex-col justify-between gap-2" style="${isBench ? 'border-color:rgba(148,163,184,0.28);' : ''}">
         <div>
@@ -15964,9 +16249,10 @@ function renderTraining(el) {
             <span class="badge ${isBench ? 'tier-B' : 'tier-A'}" style="font-size:9.5px;">${p.role}${isBench ? ' • Sub' : ''}</span>
           </div>
           <div class="text-muted" style="font-size:10px;">OVR ${p.ovr} • POT ${p.pot} • STA <b class="${p.sta < 60 ? 'text-red' : 'text-green'}">${p.sta}%</b></div>
-          <div style="font-size:10px;margin-top:2px;">
+          <div class="flex flex-wrap items-center gap-1" style="font-size:10px;margin-top:2px;">
             <span class="badge tag-${ps.res}" style="font-size:9px;">${ps.name}</span>
-            ${fitMeta ? '<span style="color:#4ADE80;font-size:9.5px;"> 🔥Meta</span>' : disMeta ? '<span style="color:#F87171;font-size:9.5px;"> ❄️Lệch</span>' : ''}
+            ${fitMeta ? '<span style="color:#4ADE80;font-size:9.5px;">🔥Meta</span>' : disMeta ? '<span style="color:#F87171;font-size:9.5px;">❄️Lệch</span>' : ''}
+            <span class="badge ${pTp > 0 ? 'tier-S' : 'tier-B'}" style="font-size:9px;margin-left:auto;${pTp > 0 ? 'background:rgba(245,158,11,0.18);border-color:rgba(245,158,11,0.7);color:#FDE68A;' : ''}" title="Điểm TP Cá Nhân của ${escHtml(p.name)} (cộng dồn với ${Math.floor(G.tp || 0)} TP đội khi học nhanh hoặc nâng chỉ số)">⭐ ${pTp} TP</span>
           </div>
           ${sum ? `
             <div class="mt-2" style="background:rgba(10,200,185,0.08);border:1px solid rgba(10,200,185,0.35);border-radius:6px;padding:5px 6px;">
@@ -15980,23 +16266,30 @@ function renderTraining(el) {
               <div style="height:4px;background:rgba(148,163,184,0.2);border-radius:3px;margin-top:4px;overflow:hidden;">
                 <div style="height:100%;width:${sum.pct}%;background:#0AC8B9;"></div>
               </div>
+              ${skipHtml}
             </div>` : `<div class="text-muted mt-2" style="font-size:10.5px;">Chưa giao giáo án cá nhân</div>`}
         </div>
         <div class="flex gap-1">
-          <button class="btn btn-sm w-full" onclick="openRetrainModal(${i})">🎯 ${sum ? 'Đổi' : 'Chọn Giáo Án'}</button>
+          <button class="btn btn-sm w-full" onclick="openRetrainModal(${i})">🎯 ${sum ? 'Đổi / Học TP' : 'Giáo Án / Học TP'}</button>
           ${sum ? `<button class="btn btn-sm btn-ghost" style="padding:2px 6px;color:#F87171;" title="Hủy giáo án đang chạy" onclick="cancelRetrain(${i})">✕</button>` : ''}
         </div>
       </div>`;
   };
 
+  const intensityDescText = intensity.id === 'crunch'
+    ? `+45% tỉ lệ tăng chỉ số • +35% TP • 35% rút ngắn 4 ngày giáo án • Đánh đổi +55% tốn STA & nguy cơ Tilt nếu STA < ${crunchThresh}%`
+    : intensity.desc;
+
   el.innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
       <div>
         <h2 class="font-title text-gold-bright">Trung Tâm Huấn Luyện Tuần ${G.week}</h2>
-        <p class="text-muted" style="font-size:12px;">Patch <b>${G.patch.version}</b> (${G.patch.mapMeta.name}) • ${resBal.label} • Toàn bộ đội chính & dự bị đều được tập luyện!</p>
+        <p class="text-muted" style="font-size:12px;">Patch <b>${G.patch.version}</b> (${G.patch.mapMeta.name}) • ${resBal.label} • Học Viện Lv.${academyLv} tự thưởng <b>+${benchWeeklyAutoTp} TP riêng/tuần</b> cho mỗi dự bị!</p>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <button class="btn btn-sm btn-cyan" onclick="openStatGuideModal()">📖 Giải Thích Chỉ Số</button>
+        <span class="badge tier-A" style="font-size:12px;" title="TP Đội dùng chung để nâng chỉ số hoặc học nhanh bể tướng Fearless">💎 TP Đội: ${Math.floor(G.tp || 0)}</span>
+        <span class="badge tier-S" style="font-size:12px;background:rgba(245,158,11,0.2);border-color:#F59E0B;color:#FDE68A;" title="Tổng điểm TP Cá Nhân tích lũy trên toàn đội hình (từ MVP, Đội hình tiêu biểu, Học Viện & Chuyên Sâu)">⭐ TP Riêng: ${totalPersonalTp}</span>
         <span class="badge tier-S" style="font-size:13px;">AP Còn Lại: ${G.ap} / ${G.maxAp}</span>
       </div>
     </div>
@@ -16005,7 +16298,7 @@ function renderTraining(el) {
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <strong class="text-gold" style="font-size:12.5px;">⚙️ Cường Độ Tập Luyện:</strong>
-          <span class="text-muted" style="font-size:11.5px;margin-left:6px;">${intensity.desc}</span>
+          <span class="text-muted" style="font-size:11.5px;margin-left:6px;">${intensityDescText}</span>
         </div>
         <div class="flex flex-wrap gap-1">
           ${Object.values(TRAINING_INTENSITIES).map(it => `
@@ -16015,23 +16308,44 @@ function renderTraining(el) {
       </div>
     </div>
 
-    <div class="grid grid-3 mb-3">
-      ${sessions.map(s => `
-        <div class="panel flex-col justify-between gap-2">
+    <div class="grid grid-4-pc mb-3">
+      ${sessions.map(s => {
+        const isDisabled = G.ap <= 0 || !!s.disabledReason;
+        const btnText = s.disabledReason ? s.disabledReason : 'Thực Hiện (-1 AP)';
+        return `
+        <div class="panel flex-col justify-between gap-2" style="padding:10px 11px;${s.disabledReason ? 'opacity:0.78;' : ''}">
           <div>
-            <div style="font-size:14.5px;font-weight:700;">${s.icon} ${s.name}</div>
-            <div class="text-cyan mt-1" style="font-size:11.5px;line-height:1.4;">${s.desc}</div>
+            <div style="font-size:13.5px;font-weight:700;">${s.icon} ${s.name}</div>
+            <div class="text-cyan mt-1" style="font-size:11px;line-height:1.4;">${s.desc}</div>
           </div>
-          <button class="btn btn-sm w-full" ${G.ap <= 0 ? 'disabled' : ''} onclick="runTraining('${s.id}')">Thực Hiện (-1 AP)</button>
-        </div>
-      `).join('')}
+          <button class="btn btn-sm w-full ${s.disabledReason ? 'btn-ghost' : ''}" ${isDisabled ? 'disabled' : ''} title="${s.disabledReason || 'Thực hiện buổi huấn luyện (-1 AP)'}" onclick="runTraining('${s.id}')">${btnText}</button>
+        </div>`;
+      }).join('')}
+    </div>
+
+    <div class="panel mb-3" style="padding:10px 12px;border-color:rgba(10,200,185,0.35);background:rgba(10,200,185,0.04);">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <strong class="text-cyan" style="font-size:12.5px;">🎓 Vai Trò Ban Huấn Luyện Đang Kích Hoạt</strong>
+        <button class="btn btn-sm btn-ghost" style="padding:2px 8px;font-size:10.5px;" onclick="switchTab('coaches')">⚙️ Quản Lý BHL</button>
+      </div>
+      <div class="grid grid-4-pc" style="gap:8px;">
+        ${coachSummaryCards.map(cc => `
+          <div class="card" style="padding:7px 8px;border-color:${cc.coach ? 'rgba(10,200,185,0.4)' : 'rgba(148,163,184,0.2)'};">
+            <div class="flex items-center justify-between gap-1">
+              <span style="font-size:11px;font-weight:700;" class="${cc.coach ? 'text-gold' : 'text-muted'}">${cc.icon} ${cc.label}</span>
+              ${cc.coach ? `<span class="badge tier-${cc.coach.tier === 'SS' ? 'Sp' : cc.coach.tier}" style="font-size:9px;padding:1px 4px;">${escHtml(cc.coach.name)} (${cc.coach.ovr})</span>` : `<span class="badge tier-D" style="font-size:9px;padding:1px 4px;">Trống</span>`}
+            </div>
+            <div class="${cc.coach ? 'text-cyan' : 'text-muted'} mt-1" style="font-size:10px;line-height:1.35;">${cc.effect}</div>
+          </div>
+        `).join('')}
+      </div>
     </div>
 
     <div class="panel mb-3" style="border-color:rgba(168,85,247,0.45);background:rgba(168,85,247,0.05);">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
         <div>
-          <h3 class="font-title text-gold" style="font-size:14px;">🧭 Diễn Tập Chiến Thuật Tuần ${G.week} (-1 AP • -${scaleSta(12)}% STA • +${scaleTp(55 + team.facilities.training * 6)} TP • +4% Synergy)</h3>
-          <div class="text-muted" style="font-size:11px;">Chọn 1 bài đánh trọng tâm để tăng <b>+12⚡ Năng lượng mở trận</b> & thưởng thực chiến cho toàn bộ các trận đấu trong tuần này.</div>
+          <h3 class="font-title text-gold" style="font-size:14px;">🧭 Diễn Tập Chiến Thuật Tuần ${G.week} (-1 AP • -${scaleSta(12)}% STA • +${drillTp} TP • +4% Synergy)</h3>
+          <div class="text-muted" style="font-size:11px;">Chọn 1 bài đánh trọng tâm để tăng <b>+12⚡ Năng lượng mở trận</b> & thưởng thực chiến cho toàn bộ các trận đấu trong tuần này${cBon.drillTpBonus > 0 ? ` (HLV Trưởng thưởng +${cBon.drillTpBonus} TP gốc)` : ''}.</div>
         </div>
         ${drillActive ? `<span class="badge tier-Sp">✅ Đang kích hoạt: ${drillActive.icon} ${drillActive.name}</span>` : `<span class="badge tier-B">Chưa diễn tập tuần này</span>`}
       </div>
@@ -16053,7 +16367,10 @@ function renderTraining(el) {
     </div>
 
     <div class="panel mb-3">
-      <h3 class="font-title text-gold mb-2">Giáo Án Chuyển Hóa Lối Chơi & Bể Tướng — Đội Hình Chính (5)</h3>
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <h3 class="font-title text-gold">Giáo Án Lối Chơi & Học Nhanh Bể Tướng Fearless — Đội Hình Chính (5)</h3>
+        <span class="text-muted" style="font-size:11px;">Dùng <b>TP Riêng + TP Đội</b> để học nhanh hoặc rút ngắn ngày bất cứ lúc nào</span>
+      </div>
       <div class="grid grid-5">
         ${team.roster.slice(0, 5).map((p, i) => renderRetrainCard(p, i, false)).join('')}
       </div>
@@ -16061,7 +16378,10 @@ function renderTraining(el) {
 
     ${team.roster.length > 5 ? `
     <div class="panel">
-      <h3 class="font-title text-cyan mb-2">Giáo Án Cá Nhân — Đội Dự Bị / Ươm Mầm (${team.roster.length - 5})</h3>
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <h3 class="font-title text-cyan">Giáo Án Cá Nhân — Đội Dự Bị / Ươm Mầm (${team.roster.length - 5})</h3>
+        <span class="text-muted" style="font-size:11px;">Tự động nhận <b>+${benchWeeklyAutoTp} TP riêng/tuần</b> + thưởng mạnh khi chạy <b>🌱 Đào Tạo Học Viện</b></span>
+      </div>
       <div class="grid grid-5">
         ${team.roster.slice(5).map((p, bIdx) => renderRetrainCard(p, bIdx + 5, true)).join('')}
       </div>
@@ -16073,17 +16393,25 @@ function runTacticalDrill(drillId) {
   const drill = WEEKLY_TACTIC_DRILLS[drillId];
   if (!drill) return;
   const team = getPlayerTeam();
+  const cBon = getTeamCoachBonuses(team);
   const intensity = TRAINING_INTENSITIES[G.trainingIntensity] || TRAINING_INTENSITIES.standard;
+  const academyLv = team.facilities.academy || 1;
+  const benchPassivePersonalTp = Math.round((12 + academyLv * 2) * intensity.tpMult);
+  const crunchThresh = cBon.crunchStaThreshold || 40;
   G.ap--;
   G.weeklyTacticDrill = drillId;
   const staCost = Math.max(4, Math.round(12 * intensity.staMult));
-  const tpGain = Math.round((55 + team.facilities.training * 6) * intensity.tpMult);
+  const tpGain = Math.round((55 + team.facilities.training * 6 + (cBon.drillTpBonus || 0)) * intensity.tpMult);
   let burnedOut = [];
   team.roster.forEach((p, idx) => {
     const isBench = idx >= 5;
     p.sta = clamp(p.sta - Math.round(staCost * (isBench ? 0.7 : 1)), 15, 100);
+    if (isBench) p.personalTp = Math.max(0, Math.floor(p.personalTp || 0)) + benchPassivePersonalTp;
     if (intensity.id === 'light') p.tilt = Math.max(0, (p.tilt || 0) - 6);
-    if (intensity.id === 'crunch' && p.sta < 40) { p.tilt = clamp((p.tilt || 0) + 12, 0, 100); burnedOut.push(p.name); }
+    if (intensity.id === 'crunch' && p.sta < crunchThresh) {
+      p.tilt = clamp((p.tilt || 0) + Math.round(12 * cBon.tiltReductionMult), 0, 100);
+      burnedOut.push(p.name);
+    }
     applySmartTrainingStat(p, 'mac', 1, intensity.statMult * 0.65, isBench);
     p.ovr = calcPlayerOvr(p);
   });
@@ -16096,16 +16424,24 @@ function runTacticalDrill(drillId) {
 function runTraining(type) {
   if (G.ap <= 0) return toast('Hết AP tuần này!', '#E84057');
   const team = getPlayerTeam();
-  const trLv = team.facilities.training;
+  if (type === 'focus_retrain' && !team.roster.some(p => !!p.retrain)) {
+    return toast('Cần có ít nhất 1 tuyển thủ đang chạy giáo án Lối chơi hoặc Bể tướng mới dùng được Tập Chuyên Sâu Giáo Án!', '#F59E0B');
+  }
+  const trLv = team.facilities.training || 1;
+  const academyLv = team.facilities.academy || 1;
   const cBon = getTeamCoachBonuses(team);
   const mechBonus = Math.round(cBon.trainingStatBonus || 0);
   const intensity = TRAINING_INTENSITIES[G.trainingIntensity] || TRAINING_INTENSITIES.standard;
+  const crunchThresh = cBon.crunchStaThreshold || 40;
   G.ap--;
 
   let statGainsTotal = 0;
+  let benchTpGrantedEach = 0;
+  let benchTrainedCount = 0;
+  let allPersonalTpGranted = 0;
+  let retrainDaysCut = 0;
   const burnedOut = [];
   const completedRetrains = [];
-  const upgradedChamps = [];
 
   if (type === 'rest') {
     const staHeal = 40 + (cBon.restStaBonus || 0);
@@ -16133,13 +16469,32 @@ function runTraining(type) {
     }
   }
 
-  const baseSta = type === 'soloq' ? 16 : type === 'scrim_top' ? 24 : type === 'scrim_mid' ? 16 : type === 'scrim' ? 18 : type === 'fearless_bootcamp' ? 14 : 8;
-  const staLoss = Math.max(4, Math.round(baseSta * intensity.staMult));
+  const baseSta = type === 'soloq' ? 16 : type === 'scrim_top' ? 24 : type === 'scrim_mid' ? 16 : type === 'scrim' ? 18 : type === 'focus_retrain' ? 10 : type === 'bench_academy' ? 0 : type === 'team_cohesion' ? 0 : 8;
+  const staLoss = baseSta > 0 ? Math.max(4, Math.round(baseSta * intensity.staMult)) : 0;
+  const benchFocusStaLoss = Math.max(4, Math.round(12 * intensity.staMult));
+  const benchFocusPersonalTp = Math.round((55 + academyLv * 10 + trLv * 4 + (cBon.academyBenchTpBonus || 0)) * intensity.tpMult);
+  const benchPassivePersonalTp = Math.round((12 + academyLv * 2) * intensity.tpMult);
+  const focusAllPersonalTp = Math.round((22 + academyLv * 2) * intensity.tpMult);
+  const focusRetrainDays = 3 + (cBon.focusRetrainExtraDays || 0);
+  const cohesionSyn = 12 + (cBon.cohesionSynergyBonus || 0);
+  const cohesionSta = 10 + (cBon.cohesionStaBonus || 0);
+  const cohesionTilt = 16 + (cBon.cohesionTiltBonus || 0);
 
   team.roster.forEach((p, idx) => {
     const isBench = idx >= 5;
-    const drain = Math.round(staLoss * (isBench ? 0.7 : 1));
-    p.sta = clamp(p.sta - drain, 15, 100);
+    if (type === 'team_cohesion') {
+      p.sta = clamp(p.sta + cohesionSta, 15, 100);
+      p.tilt = Math.max(0, (p.tilt || 0) - cohesionTilt);
+    } else if (type === 'bench_academy') {
+      if (isBench) {
+        p.sta = clamp(p.sta - benchFocusStaLoss, 15, 100);
+      } else {
+        p.tilt = Math.max(0, (p.tilt || 0) - 4);
+      }
+    } else {
+      const drain = Math.round(staLoss * (isBench ? 0.7 : 1));
+      p.sta = clamp(p.sta - drain, 15, 100);
+    }
 
     if (type === 'soloq') {
       statGainsTotal += applySmartTrainingStat(p, 'mec', 1 + mechBonus, intensity.statMult, isBench);
@@ -16155,34 +16510,54 @@ function runTraining(type) {
     } else if (type === 'vod') {
       statGainsTotal += applySmartTrainingStat(p, 'mac', 1, intensity.statMult, isBench);
       statGainsTotal += applySmartTrainingStat(p, 'men', 1 + (team.coaches.mental ? 1 : 0), intensity.statMult, isBench);
-      p.rookieNerves = false;
-    } else if (type === 'fearless_bootcamp') {
-      if (p.retrain && p.retrain.type === 'champ') {
-        const doneMsg = completePlayerRetrainStep(p, 3);
-        if (doneMsg) completedRetrains.push(doneMsg);
+      if (team.coaches.meta) {
+        statGainsTotal += applySmartTrainingStat(p, 'adp', 1, intensity.statMult * 0.85, isBench);
       }
-      if (!isBench && Math.random() < Math.min(0.95, (0.6 + (cBon.champUpgradeBonus || 0)) * intensity.statMult)) {
-        const order = ['C', 'B', 'A', 'S', 'S+'];
-        const cands = Object.entries(p.pool).filter(([, gr]) => gr === 'C' || gr === 'B' || gr === 'A');
-        if (cands.length) {
-          const [cid, curGr] = cands[randInt(0, cands.length - 1)];
-          const nxt = order[Math.min(order.length - 1, order.indexOf(curGr) + 1)];
-          p.pool[cid] = nxt;
-          const chName = BASE_CHAMPIONS.find(c => c.id === cid)?.name || cid;
-          upgradedChamps.push(`${p.name}: ${chName}→${nxt}`);
+      p.rookieNerves = false;
+    } else if (type === 'bench_academy') {
+      if (isBench) {
+        benchTrainedCount++;
+        benchTpGrantedEach = benchFocusPersonalTp;
+        p.personalTp = Math.max(0, Math.floor(p.personalTp || 0)) + benchFocusPersonalTp;
+        const focusPool = ['mec', 'lan', 'mac', 'tf', 'men', 'adp'];
+        const k1 = focusPool[randInt(0, focusPool.length - 1)];
+        const k2 = focusPool[(focusPool.indexOf(k1) + randInt(1, focusPool.length - 1)) % focusPool.length];
+        statGainsTotal += applySmartTrainingStat(p, k1, 1 + (mechBonus > 0 ? 1 : 0), intensity.statMult * 1.18, false);
+        statGainsTotal += applySmartTrainingStat(p, k2, 1, intensity.statMult * 0.98, false);
+        p.tilt = Math.max(0, (p.tilt || 0) - 6);
+        if (p.retrain) {
+          const doneMsg = completePlayerRetrainStep(p, 2);
+          if (doneMsg) completedRetrains.push(doneMsg);
         }
+      }
+    } else if (type === 'focus_retrain') {
+      allPersonalTpGranted = focusAllPersonalTp;
+      p.personalTp = Math.max(0, Math.floor(p.personalTp || 0)) + focusAllPersonalTp;
+      statGainsTotal += applySmartTrainingStat(p, 'adp', 1, intensity.statMult * (team.coaches.meta ? 1.15 : 0.95), isBench);
+      if (p.retrain) {
+        retrainDaysCut = focusRetrainDays;
+        const doneMsg = completePlayerRetrainStep(p, focusRetrainDays);
+        if (doneMsg) completedRetrains.push(doneMsg);
       }
     }
 
-    // Intensity side-effects (Light eases tilt; Crunch can speed up active retrain OR cause burnout if STA < 40%)
+    // Regular group sessions also grant passive Personal TP to bench players so they never fall behind starters
+    if (isBench && type !== 'bench_academy' && type !== 'focus_retrain') {
+      benchTrainedCount++;
+      benchTpGrantedEach = benchPassivePersonalTp;
+      p.personalTp = Math.max(0, Math.floor(p.personalTp || 0)) + benchPassivePersonalTp;
+    }
+
+    // Intensity side-effects (Light eases tilt; Crunch speeds up active retrain by 4d OR causes burnout below crunchThresh)
     if (intensity.id === 'light') {
       p.tilt = Math.max(0, (p.tilt || 0) - 6);
     } else if (intensity.id === 'crunch') {
-      if (p.retrain && type !== 'fearless_bootcamp' && Math.random() < 0.35) {
-        const doneMsg = completePlayerRetrainStep(p, 2);
+      if (p.retrain && Math.random() < 0.35) {
+        const doneMsg = completePlayerRetrainStep(p, 4);
         if (doneMsg) completedRetrains.push(doneMsg);
       }
-      if (p.sta < 40) {
+      const tookStaDrain = type !== 'team_cohesion' && !(type === 'bench_academy' && !isBench);
+      if (tookStaDrain && p.sta < crunchThresh) {
         p.tilt = clamp((p.tilt || 0) + Math.round(12 * cBon.tiltReductionMult), 0, 100);
         burnedOut.push(p.name);
       }
@@ -16194,18 +16569,23 @@ function runTraining(type) {
   if (type === 'soloq') tpGain = Math.round((60 + trLv * 8) * intensity.tpMult);
   else if (type === 'scrim_top') { tpGain = Math.round((95 + trLv * 12) * intensity.tpMult); team.synergy = clamp(team.synergy + 9 + (cBon.scrimSynergyBonus || 0), 0, 100); }
   else if (type === 'scrim_mid' || type === 'scrim') { tpGain = Math.round((75 + trLv * 10) * intensity.tpMult); team.synergy = clamp(team.synergy + 6 + (cBon.scrimSynergyBonus || 0), 0, 100); }
-  else if (type === 'vod') tpGain = Math.round((65 + trLv * 8) * intensity.tpMult);
-  else if (type === 'fearless_bootcamp') { tpGain = Math.round((45 + trLv * 6) * intensity.tpMult); team.synergy = clamp(team.synergy + 2, 0, 100); }
+  else if (type === 'vod') tpGain = Math.round((65 + trLv * 8 + (cBon.vodBonusTp || 0)) * intensity.tpMult);
+  else if (type === 'bench_academy') tpGain = Math.round((25 + trLv * 3) * intensity.tpMult);
+  else if (type === 'team_cohesion') { tpGain = Math.round((25 + trLv * 3) * intensity.tpMult); team.synergy = clamp(team.synergy + cohesionSyn, 0, 100); }
+  else if (type === 'focus_retrain') tpGain = Math.round((35 + trLv * 4) * intensity.tpMult);
   G.tp += tpGain;
 
   saveGame(); updateTopBar(); switchTab('training');
   const extras = [
     statGainsTotal > 0 ? `+${statGainsTotal} điểm chỉ số` : '',
-    tpGain > 0 ? `+${tpGain} TP` : '',
+    tpGain > 0 ? `+${tpGain} TP đội` : '',
+    allPersonalTpGranted > 0 ? `⭐ Cả đội +${allPersonalTpGranted} TP riêng/người` : '',
+    retrainDaysCut > 0 ? `🎯 Rút ngắn -${retrainDaysCut} ngày giáo án` : '',
+    benchTrainedCount > 0 && benchTpGrantedEach > 0 ? `🌱 ${benchTrainedCount} dự bị: +${benchTpGrantedEach} TP riêng/người` : '',
+    type === 'team_cohesion' ? `🤝 +${cohesionSyn}% Synergy, +${cohesionSta}% STA` : '',
     scrimResultMsg,
-    upgradedChamps.length ? `🎭 Mở rộng bể tướng: ${upgradedChamps.slice(0, 3).join(', ')}` : '',
     completedRetrains.length ? `✅ Xong giáo án: ${completedRetrains.join(', ')}` : '',
-    burnedOut.length ? `⚠️ Quá tải STA <40%: ${burnedOut.slice(0, 3).join(', ')}` : ''
+    burnedOut.length ? `⚠️ Quá tải STA <${crunchThresh}%: ${burnedOut.slice(0, 3).join(', ')}` : ''
   ].filter(Boolean).join(' • ');
   toast(`Hoàn tất buổi huấn luyện! ${extras}`, scrimLost || burnedOut.length ? '#F59E0B' : '#22C55E');
 }
@@ -18608,9 +18988,10 @@ function renderStaff(el) {
         <span class="badge tier-S">Bản lĩnh BO5: +${cb.bo5Mod.toFixed(1)}</span>
         <span class="badge tier-A" style="border-color:#0AC8B9;color:#5EEAD4;">Hồi Năng Lượng Live: +${energyPct}%</span>
         <span class="badge tier-A" style="border-color:#38BDF8;color:#7DD3FC;">Giảm Sốc Meta: -${metaRedPct}%</span>
-        <span class="badge tier-A" style="border-color:#A855F7;color:#E9D5FF;">Scrim Synergy: +${cb.scrimSynergyBonus}%</span>
-        <span class="badge tier-A" style="border-color:#22C55E;color:#86EFAC;">Đào Tạo Trẻ Cuối Mùa: +${cb.youthOffseasonBonus} điểm</span>
-        <span class="badge tier-A" style="border-color:#F59E0B;color:#FDE68A;">Giảm Tilt: -${tiltRedPct}%</span>
+        <span class="badge tier-A" style="border-color:#A855F7;color:#E9D5FF;">Synergy Scrim/Gắn Kết: +${cb.scrimSynergyBonus}% / +${cb.cohesionSynergyBonus}%</span>
+        <span class="badge tier-A" style="border-color:#22C55E;color:#86EFAC;">Học Viện Dự Bị: +${cb.academyBenchTpBonus} TP • Trẻ cuối mùa: +${cb.youthOffseasonBonus}</span>
+        <span class="badge tier-A" style="border-color:#38BDF8;color:#7DD3FC;">VOD Meta: +${cb.vodBonusTp} TP • Giảm TP Meta: -${Math.round(Math.min(0.12, cb.metaRetrainDiscount) * 100)}%</span>
+        <span class="badge tier-A" style="border-color:#F59E0B;color:#FDE68A;">Giảm Tilt: -${tiltRedPct}% • Ngưỡng Ép Khung: STA &lt; ${cb.crunchStaThreshold}%</span>
       </div>
       ${cb.activePhils.length ? `
         <div class="flex flex-wrap gap-2 mt-1">
