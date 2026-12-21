@@ -37,7 +37,6 @@ service cloud.firestore {
         && (
           request.auth.token.email_verified == true
           || request.auth.token.firebase.sign_in_provider == 'facebook.com'
-          || request.auth.token.firebase.sign_in_provider == 'phone'
         );
     }
 
@@ -78,7 +77,7 @@ service cloud.firestore {
         && data.activeSlotId.matches('^[a-zA-Z0-9_\\-]*$')
         && data.providers is list
         && data.providers.size() <= 5
-        && data.providers.hasOnly(['google.com', 'facebook.com', 'apple.com', 'password', 'phone'])
+        && data.providers.hasOnly(['google.com', 'facebook.com', 'apple.com', 'password'])
         && (data.providers.size() == 0 || (data.providers[0] is string && data.providers[0].size() <= 40))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
