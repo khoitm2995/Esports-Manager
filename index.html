@@ -1081,6 +1081,7 @@
     </div>
 
     <div id="startAuthBar"></div>
+    <div id="startSaveSlotsBar" class="mb-3"></div>
 
     <div id="startSelectClubView">
       <!-- Settings bar -->
@@ -1144,8 +1145,9 @@
       <button id="topAuthBtn" class="btn btn-sm btn-ghost" onclick="window.CloudAuth && window.CloudAuth.openModal('login')" title="Tài khoản & Lưu Đám Mây">👤 Đăng Nhập</button>
       <button id="btnSoundToggle" class="btn btn-sm btn-ghost" onclick="SFX.toggleMute()" title="Bật / Tắt Âm Thanh Trong Game">🔊</button>
       <button class="btn btn-sm btn-ghost" onclick="openPatchNotesModal()" title="Xem Ghi chú Bản vá">📜 Patch</button>
-      <button class="btn btn-sm btn-ghost" onclick="saveGame(true)" title="Lưu tiến trình (Trình duyệt & Đám mây)">💾</button>
-      <button class="btn btn-sm btn-ghost" onclick="confirmReset()" title="Chơi mới">🔄</button>
+      <button class="btn btn-sm btn-ghost" onclick="saveGame(true)" title="Lưu nhanh vào khe hiện tại (Trình duyệt & Đám mây)">💾</button>
+      <button class="btn btn-sm btn-ghost" onclick="openSaveSlotModal('manage')" title="Quản lý 5 khe lưu (Lưu / Ghi đè / Tải / Xóa)">🗂️ Khe Lưu</button>
+      <button class="btn btn-sm btn-ghost" onclick="confirmReset()" title="Chơi mới / Về màn chọn đội">🔄</button>
       <button id="btnAdvanceDay" class="btn btn-sm btn-ghost" onclick="advanceOneDay()" title="Qua từng ngày (tính chính xác thời gian mở rộng bể tướng & đàm phán 2 ngày)">⏩ +1 Ngày</button>
       <button id="btnAdvanceWeek" class="btn btn-cyan" onclick="handleAdvanceAction()">⚔️ Vào Trận Tuần 1</button>
     </div>
@@ -1591,6 +1593,9 @@ function renderAsset(cat, id, fallbackText, color = '#1e3a5f', sizeClass = 'asse
    PHẦN 1: DỮ LIỆU TĨNH (5 KHU VỰC, 50 ĐỘI TUYỂN 2026, 173 TƯỚNG, DỰ BỊ & BAN HLV ĐẦY ĐỦ)
 ============================================================================ */
 const SAVE_KEY = 'lmht_pro_dynasty_save_v3';
+const SAVE_SLOTS_MAX = 5;
+const SAVE_SLOT_KEY_PREFIX = 'lmht_pro_dynasty_slot_';
+const SAVE_SLOT_META_KEY = 'lmht_pro_dynasty_slot_meta_v1';
 const ROLES = ['TOP', 'JGL', 'MID', 'ADC', 'SUP'];
 const ROLE_VI = { TOP: 'Đường Trên', JGL: 'Đi Rừng', MID: 'Đường Giữa', ADC: 'Xạ Thủ', SUP: 'Hỗ Trợ' };
 
@@ -6936,12 +6941,19 @@ function escHtml(s) {
 function saveGame(notify = false) {
   if (!G) return;
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(G));
-    if (notify) toast('Đã lưu tiến trình vào bộ nhớ trình duyệt!', '#22C55E');
+    const raw = JSON.stringify(G);
+    const store = readSaveSlotStore();
+    const slot = (store.activeSlot >= 1 && store.activeSlot <= SAVE_SLOTS_MAX) ? store.activeSlot : 1;
+    store.activeSlot = slot;
+    localStorage.setItem(getSaveSlotKey(slot), raw);
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+    store.slots[slot] = buildSaveSlotMeta(G, raw.length);
+    writeSaveSlotStore(store);
+    if (notify) toast(`Đã lưu tiến trình vào Khe ${slot} (Trình duyệt)!`, '#22C55E');
     if (window.CloudAuth && typeof window.CloudAuth.onLocalSave === 'function') {
       window.CloudAuth.onLocalSave(notify);
     }
-  } catch (e) { toast('Lỗi lưu dữ liệu!', '#E84057'); }
+  } catch (e) { toast('⚠️ Không đủ dung lượng bộ nhớ trình duyệt! Hãy xóa bớt khe lưu cũ.', '#E84057'); }
 }
 
 function ensureSaveIntegrity() {
@@ -7302,12 +7314,415 @@ function ensureSaveIntegrity() {
   }
 }
 
+function getSaveSlotKey(slot) {
+  return `${SAVE_SLOT_KEY_PREFIX}${slot}`;
+}
+
+function readSaveSlotStore() {
+  try {
+    const raw = localStorage.getItem(SAVE_SLOT_META_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        return {
+          activeSlot: (parsed.activeSlot >= 1 && parsed.activeSlot <= SAVE_SLOTS_MAX) ? parsed.activeSlot : null,
+          slots: (parsed.slots && typeof parsed.slots === 'object') ? parsed.slots : {}
+        };
+      }
+    }
+  } catch (e) {}
+  return { activeSlot: null, slots: {} };
+}
+
+function writeSaveSlotStore(store) {
+  try {
+    localStorage.setItem(SAVE_SLOT_META_KEY, JSON.stringify(store));
+  } catch (e) {}
+}
+
+function buildSaveSlotMeta(state, byteLen = 0) {
+  const team = Array.isArray(state?.teams)
+    ? (state.teams.find(t => t.id === state.playerTeamId) || null)
+    : (state?.teams?.[state.playerTeamId] || null);
+  let ovr = 75;
+  try {
+    if (team && typeof calcTeamOvr === 'function') ovr = calcTeamOvr(team) || team.ovr || 75;
+    else if (team) ovr = team.ovr || 75;
+  } catch (e) {}
+  const regSt = state?.standings?.[state.playerRegion];
+  const st = Array.isArray(regSt)
+    ? (regSt.find(x => x.teamId === state.playerTeamId) || team || {})
+    : (regSt?.[state.playerTeamId] || team || {});
+  return {
+    teamId: String(team?.id || state?.playerTeamId || 'club'),
+    teamName: String(team?.name || 'CLB'),
+    teamShort: String(team?.short || team?.id || 'CLB'),
+    teamColor: String(team?.color || '#0AC8B9'),
+    region: String(state?.playerRegion || team?.region || 'LCK'),
+    season: Number(state?.season || 2026),
+    week: Number(state?.week || 1),
+    day: Number(state?.day || 1),
+    phase: String(state?.phase || 'SPLIT1'),
+    wins: Number(st?.w ?? team?.w ?? 0),
+    losses: Number(st?.l ?? team?.l ?? 0),
+    ovr: Number(ovr || 75),
+    budget: Number(team?.budget || 0),
+    hasPendingSeries: !!(state?.pendingSeries && typeof isPendingSeriesValid === 'function' && isPendingSeriesValid(state.pendingSeries)),
+    savedAt: Date.now(),
+    sizeKb: Math.max(1, Math.round((byteLen || 0) / 1024))
+  };
+}
+
+function syncLegacySaveToSlot1() {
+  const store = readSaveSlotStore();
+  let hasAnySlot = false;
+  for (let i = 1; i <= SAVE_SLOTS_MAX; i++) {
+    if (localStorage.getItem(getSaveSlotKey(i))) { hasAnySlot = true; break; }
+  }
+  if (hasAnySlot) return store;
+  const legacyRaw = localStorage.getItem(SAVE_KEY);
+  if (!legacyRaw) return store;
+  try {
+    const parsed = JSON.parse(legacyRaw);
+    if (!parsed || !parsed.playerTeamId) return store;
+    localStorage.setItem(getSaveSlotKey(1), legacyRaw);
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+    store.activeSlot = 1;
+    store.slots[1] = buildSaveSlotMeta(parsed, legacyRaw.length);
+    writeSaveSlotStore(store);
+  } catch (e) {}
+  return store;
+}
+
+function getSaveSlotList() {
+  const store = syncLegacySaveToSlot1();
+  const list = [];
+  for (let i = 1; i <= SAVE_SLOTS_MAX; i++) {
+    const raw = localStorage.getItem(getSaveSlotKey(i));
+    let meta = store.slots[i] || null;
+    if (raw && !meta) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.playerTeamId) {
+          meta = buildSaveSlotMeta(parsed, raw.length);
+          store.slots[i] = meta;
+          writeSaveSlotStore(store);
+        }
+      } catch (e) {}
+    }
+    if (!raw) meta = null;
+    list.push({
+      slot: i,
+      exists: !!(raw && meta),
+      isActive: store.activeSlot === i,
+      meta,
+      sizeKb: raw ? Math.max(1, Math.round(raw.length / 1024)) : 0
+    });
+  }
+  return list;
+}
+
+function getLocalStorageUsageKb() {
+  let totalBytes = 0;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i) || '';
+      const v = localStorage.getItem(k) || '';
+      totalBytes += (k.length + v.length);
+    }
+  } catch (e) {}
+  return Math.round(totalBytes / 1024);
+}
+
+function fmtSaveTime(ts) {
+  if (!ts) return '—';
+  try {
+    const d = new Date(ts);
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mi = String(d.getMinutes()).padStart(2, '0');
+    return `${dd}/${mm} ${hh}:${mi}`;
+  } catch (e) { return '—'; }
+}
+
+function saveGameToSlot(slotIdx, notify = true) {
+  if (!G) return false;
+  const slot = clamp(Number(slotIdx) || 1, 1, SAVE_SLOTS_MAX);
+  try {
+    const raw = JSON.stringify(G);
+    localStorage.setItem(getSaveSlotKey(slot), raw);
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+    const store = readSaveSlotStore();
+    store.activeSlot = slot;
+    store.slots[slot] = buildSaveSlotMeta(G, raw.length);
+    writeSaveSlotStore(store);
+    if (notify) toast(`💾 Đã lưu tiến trình vào Khe ${slot}!`, '#22C55E');
+    if (window.CloudAuth && typeof window.CloudAuth.onLocalSave === 'function') {
+      window.CloudAuth.onLocalSave(notify);
+    }
+    return true;
+  } catch (e) {
+    toast('⚠️ Không đủ dung lượng bộ nhớ trình duyệt! Hãy xóa bớt khe lưu cũ rồi thử lại.', '#E84057');
+    return false;
+  }
+}
+
+function loadGameFromSlot(slotIdx) {
+  const slot = clamp(Number(slotIdx) || 1, 1, SAVE_SLOTS_MAX);
+  try {
+    const raw = localStorage.getItem(getSaveSlotKey(slot));
+    if (!raw) {
+      toast(`Khe ${slot} đang trống!`, '#FACC15');
+      return false;
+    }
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || !parsed.playerTeamId) {
+      toast(`Dữ liệu Khe ${slot} không hợp lệ!`, '#E84057');
+      return false;
+    }
+    G = parsed;
+    if (G && G.patch && G.patch.champStates) {
+      ensurePatchRoleTiers(G.patch);
+    }
+    ensureSaveIntegrity();
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+    const store = readSaveSlotStore();
+    store.activeSlot = slot;
+    store.slots[slot] = buildSaveSlotMeta(G, raw.length);
+    writeSaveSlotStore(store);
+    if (typeof closeModal === 'function') closeModal();
+    const cb = $('customClubBuilder');
+    if (cb) cb.classList.add('hidden');
+    const scv = $('startSelectClubView');
+    if (scv) scv.classList.remove('hidden');
+    $('startScreen').classList.add('hidden');
+    $('mainApp').classList.remove('hidden');
+    updateTopBar();
+    switchTab('dashboard');
+    if (typeof isPendingSeriesValid === 'function' && isPendingSeriesValid(G?.pendingSeries)) {
+      resumePendingSeries();
+    }
+    toast(`✅ Đã tải Khe ${slot}: ${store.slots[slot].teamShort} (Mùa ${store.slots[slot].season} • T${store.slots[slot].week})`, '#0AC8B9');
+    return true;
+  } catch (e) {
+    toast(`Lỗi đọc dữ liệu Khe ${slot}!`, '#E84057');
+    return false;
+  }
+}
+
+function deleteSaveSlot(slotIdx) {
+  const slot = clamp(Number(slotIdx) || 1, 1, SAVE_SLOTS_MAX);
+  try { localStorage.removeItem(getSaveSlotKey(slot)); } catch (e) {}
+  const store = readSaveSlotStore();
+  delete store.slots[slot];
+  if (store.activeSlot === slot) store.activeSlot = null;
+  writeSaveSlotStore(store);
+  toast(`🗑️ Đã xóa Khe lưu ${slot}.`, '#F97316');
+}
+
+function returnToStartScreen() {
+  if (typeof clearMatchTimers === 'function') clearMatchTimers();
+  if ($('matchOverlay')) $('matchOverlay').classList.add('hidden');
+  if (typeof closeModal === 'function') closeModal();
+  $('mainApp').classList.add('hidden');
+  $('startScreen').classList.remove('hidden');
+  const cb = $('customClubBuilder');
+  if (cb) cb.classList.add('hidden');
+  const scv = $('startSelectClubView');
+  if (scv) scv.classList.remove('hidden');
+  renderStartScreen();
+}
+
+function renderStartSaveSlotsBar() {
+  const wrap = $('startSaveSlotsBar');
+  if (!wrap) return;
+  const slots = getSaveSlotList().filter(s => s.exists);
+  if (!slots.length) { wrap.innerHTML = ''; return; }
+  wrap.innerHTML = `
+    <div class="panel-cyan" style="padding:12px 14px;">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <strong class="font-title text-cyan" style="font-size:13.5px;">💾 Tiếp Tục Bản Lưu Có Sẵn (${slots.length}/${SAVE_SLOTS_MAX})</strong>
+        <span class="text-muted" style="font-size:11px;">Chọn một khe để chơi tiếp hoặc tạo đội mới bên dưới</span>
+      </div>
+      <div class="grid grid-3" style="gap:8px;">
+        ${slots.map(s => {
+          const m = s.meta;
+          return `
+            <div class="card flex items-center justify-between gap-2" style="padding:8px 10px;border-color:${s.isActive ? '#0AC8B9' : 'rgba(148,163,184,0.22)'};">
+              <div style="min-width:0;">
+                <div class="flex items-center gap-1" style="flex-wrap:wrap;">
+                  <span class="badge ${s.isActive ? 'tier-S' : 'tier-B'}" style="font-size:9px;">KHE ${s.slot}</span>
+                  <b style="color:${escHtml(m.teamColor)};font-size:12.5px;">${escHtml(m.teamShort)}</b>
+                  <span class="text-muted" style="font-size:10px;">${escHtml(m.region)} · OVR ${m.ovr}</span>
+                </div>
+                <div class="text-muted" style="font-size:10.5px;margin-top:2px;">Mùa ${m.season} • T${m.week} N${m.day} • ${fmtSaveTime(m.savedAt)}</div>
+              </div>
+              <div class="flex items-center gap-1">
+                <button class="btn btn-sm btn-cyan" onclick="loadGameFromSlot(${s.slot})">▶ Chơi</button>
+                <button class="btn btn-sm btn-ghost" onclick="deleteSaveSlot(${s.slot}); renderStartSaveSlotsBar();" title="Xóa khe lưu ${s.slot}">🗑️</button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+let _saveSlotModalState = { mode: 'manage', exitAfterSave: false, confirmSlot: null, confirmDelete: null };
+
+function toggleSaveExitMode(exitAfterSave) {
+  _saveSlotModalState.exitAfterSave = !!exitAfterSave;
+  openSaveSlotModal(_saveSlotModalState.mode, { exitAfterSave: _saveSlotModalState.exitAfterSave, keepState: true });
+}
+
+function handleSaveSlotPick(slotIdx, requireConfirmIfOccupied = false) {
+  const slots = getSaveSlotList();
+  const target = slots.find(s => s.slot === slotIdx);
+  if (requireConfirmIfOccupied && target?.exists && !target.isActive && _saveSlotModalState.confirmSlot !== slotIdx) {
+    _saveSlotModalState.confirmSlot = slotIdx;
+    _saveSlotModalState.confirmDelete = null;
+    openSaveSlotModal(_saveSlotModalState.mode, { exitAfterSave: _saveSlotModalState.exitAfterSave, keepState: true });
+    return;
+  }
+  const ok = saveGameToSlot(slotIdx, true);
+  if (!ok) return;
+  _saveSlotModalState.confirmSlot = null;
+  if (_saveSlotModalState.mode === 'post_match' || _saveSlotModalState.mode === 'pause_exit') {
+    const shouldExit = !!_saveSlotModalState.exitAfterSave;
+    closeModal();
+    if (shouldExit) {
+      returnToStartScreen();
+      toast(`💾 Đã lưu vào Khe ${slotIdx} & tạm thoát ra màn chọn đội!`, '#0AC8B9');
+    } else {
+      updateTopBar();
+      switchTab('dashboard');
+      toast(`💾 Đã lưu vào Khe ${slotIdx} — bạn có thể nghỉ hoặc tiếp tục bất cứ lúc nào!`, '#0AC8B9');
+    }
+  } else {
+    openSaveSlotModal('manage', { keepState: true });
+  }
+}
+
+function confirmDeleteSaveSlot(slotIdx) {
+  if (_saveSlotModalState.confirmDelete !== slotIdx) {
+    _saveSlotModalState.confirmDelete = slotIdx;
+    _saveSlotModalState.confirmSlot = null;
+    openSaveSlotModal(_saveSlotModalState.mode, { exitAfterSave: _saveSlotModalState.exitAfterSave, keepState: true });
+    return;
+  }
+  deleteSaveSlot(slotIdx);
+  _saveSlotModalState.confirmDelete = null;
+  openSaveSlotModal(_saveSlotModalState.mode, { exitAfterSave: _saveSlotModalState.exitAfterSave, keepState: true });
+}
+
+function openSaveSlotModal(mode = 'manage', opts = {}) {
+  if (!opts.keepState) {
+    _saveSlotModalState = {
+      mode,
+      exitAfterSave: opts.exitAfterSave ?? (mode === 'post_match'),
+      confirmSlot: null,
+      confirmDelete: null
+    };
+  }
+  const slots = getSaveSlotList();
+  const usedKb = getLocalStorageUsageKb();
+  const quotaPct = clamp(Math.round((usedKb / 5120) * 100), 1, 100);
+  const isPostOrPause = mode === 'post_match' || mode === 'pause_exit';
+  const titleText = mode === 'post_match'
+    ? '💾 Lưu & Tạm Thoát Sau Trận'
+    : mode === 'pause_exit'
+      ? '💾 Lưu Loạt Trận & Tạm Thoát'
+      : '🗂️ Quản Lý 5 Khe Lưu';
+  const descText = isPostOrPause
+    ? 'Chọn một khe trống để lưu bản mới hoặc ghi đè lên khe cũ. Tiến trình trận vừa xong đã được cập nhật.'
+    : 'Lưu vào khe trống, ghi đè khe cũ, tải lại một đội khác hoặc xóa bớt khe để giải phóng bộ nhớ trình duyệt.';
+
+  const modeSwitchHtml = isPostOrPause ? `
+    <div class="flex flex-wrap items-center justify-center gap-2 mb-3">
+      <button class="btn btn-sm ${!_saveSlotModalState.exitAfterSave ? 'btn-cyan' : 'btn-ghost'}" onclick="toggleSaveExitMode(false)">📊 Lưu & Về Bảng Điều Khiển</button>
+      <button class="btn btn-sm ${_saveSlotModalState.exitAfterSave ? 'btn-cyan' : 'btn-ghost'}" onclick="toggleSaveExitMode(true)">🚪 Lưu & Thoát Ra Màn Chính</button>
+    </div>
+  ` : '';
+
+  const rowsHtml = slots.map(s => {
+    const m = s.meta;
+    const isConfirmOverwrite = _saveSlotModalState.confirmSlot === s.slot;
+    const isConfirmDel = _saveSlotModalState.confirmDelete === s.slot;
+    const saveBtnLabel = s.exists
+      ? (isConfirmOverwrite ? '⚠️ Xác nhận ghi đè' : (s.isActive ? '💾 Ghi đè khe này' : '⚠️ Ghi đè'))
+      : '💾 Lưu khe trống';
+    const saveBtnCls = s.exists ? (isConfirmOverwrite ? 'btn-red' : 'btn-gold') : 'btn-cyan';
+    return `
+      <div class="card flex flex-wrap items-center justify-between gap-2" style="padding:10px 12px;border-color:${s.isActive ? '#0AC8B9' : (s.exists ? 'rgba(200,155,60,0.35)' : 'rgba(148,163,184,0.2)')};background:${s.isActive ? 'rgba(10,200,185,0.08)' : 'rgba(9,20,40,0.65)'};">
+        <div style="flex:1;min-width:210px;">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="badge ${s.isActive ? 'tier-S' : (s.exists ? 'tier-A' : 'tier-D')}" style="font-size:10px;">KHE ${s.slot}${s.isActive ? ' · ĐANG CHƠI' : ''}</span>
+            ${s.exists
+              ? `<b style="color:${escHtml(m.teamColor)};font-size:13.5px;">${escHtml(m.teamName)} (${escHtml(m.teamShort)})</b>
+                 <span class="text-muted" style="font-size:11px;">${escHtml(m.region)} · OVR ${m.ovr}</span>`
+              : `<span class="text-muted" style="font-size:12px;">Khe lưu trống — sẵn sàng lưu bản mới</span>`}
+          </div>
+          ${s.exists ? `
+            <div class="text-muted" style="font-size:11px;margin-top:3px;">
+              Mùa ${m.season} • Tuần ${m.week} Ngày ${m.day} • ${escHtml(m.phase)} • ${m.wins}T-${m.losses}B • ${fmtMoney(m.budget)} • ${fmtSaveTime(m.savedAt)} (~${s.sizeKb} KB)
+              ${m.hasPendingSeries ? ' · <b class="text-gold">Đang dở loạt trận</b>' : ''}
+            </div>
+          ` : ''}
+        </div>
+        <div class="flex flex-wrap items-center gap-1">
+          ${G ? `<button class="btn btn-sm ${saveBtnCls}" onclick="handleSaveSlotPick(${s.slot}, true)">${saveBtnLabel}</button>` : ''}
+          ${s.exists && !isPostOrPause ? `<button class="btn btn-sm btn-ghost" onclick="loadGameFromSlot(${s.slot})" title="Tải bản lưu Khe ${s.slot}">📂 Tải</button>` : ''}
+          ${s.exists ? `<button class="btn btn-sm ${isConfirmDel ? 'btn-red' : 'btn-ghost'}" onclick="confirmDeleteSaveSlot(${s.slot})" title="Xóa Khe ${s.slot}">${isConfirmDel ? 'Xác nhận xóa' : '🗑️'}</button>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  openModal(`
+    <div style="max-width:720px;margin:0 auto;">
+      <div class="text-center mb-3">
+        <h3 class="font-title text-gold-bright" style="font-size:20px;">${titleText}</h3>
+        <p class="text-muted mt-1" style="font-size:12px;">${descText}</p>
+      </div>
+      ${modeSwitchHtml}
+      <div class="flex-col gap-2 mb-3">${rowsHtml}</div>
+      <div class="card mb-3" style="padding:8px 12px;">
+        <div class="flex items-center justify-between" style="font-size:11px;">
+          <span class="text-muted">Dung lượng bộ nhớ trình duyệt (ước tính)</span>
+          <b class="${quotaPct >= 80 ? 'text-red' : quotaPct >= 55 ? 'text-gold' : 'text-cyan'}">~${usedKb.toLocaleString()} KB / 5,120 KB (${quotaPct}%)</b>
+        </div>
+        <div style="height:6px;background:rgba(148,163,184,0.18);border-radius:99px;margin-top:5px;overflow:hidden;">
+          <div style="height:100%;width:${quotaPct}%;background:${quotaPct >= 80 ? '#E84057' : quotaPct >= 55 ? '#F59E0B' : '#0AC8B9'};"></div>
+        </div>
+      </div>
+      <div class="flex flex-wrap justify-center gap-2">
+        ${!isPostOrPause ? `<button class="btn btn-ghost" onclick="returnToStartScreen()">🚪 Về Màn Chọn Đội</button>` : ''}
+        <button class="btn btn-ghost" onclick="closeModal()">${isPostOrPause ? 'Bỏ qua / Đóng' : 'Đóng'}</button>
+      </div>
+    </div>
+  `);
+}
+
+function onPostMatchSaveAndExit(playerWon, blueSeries, redSeries) {
+  $('matchOverlay').classList.add('hidden');
+  onMatchCompleted(playerWon, blueSeries, redSeries);
+  openSaveSlotModal('post_match', { exitAfterSave: true });
+}
+
 function loadGame() {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) {
+    const store = syncLegacySaveToSlot1();
+    const candidates = [];
+    if (store.activeSlot >= 1 && store.activeSlot <= SAVE_SLOTS_MAX) candidates.push(getSaveSlotKey(store.activeSlot));
+    candidates.push(SAVE_KEY);
+    for (let i = 1; i <= SAVE_SLOTS_MAX; i++) candidates.push(getSaveSlotKey(i));
+    for (const key of candidates) {
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
       G = JSON.parse(raw);
-      // Ensure any newly added champions and per-lane roleTiers exist in patch.champStates
+      if (!G || !G.playerTeamId) { G = null; continue; }
       if (G && G.patch && G.patch.champStates) {
         ensurePatchRoleTiers(G.patch);
       }
@@ -7319,12 +7734,15 @@ function loadGame() {
 }
 
 function confirmReset() {
+  const store = readSaveSlotStore();
+  const activeSlot = store.activeSlot;
   openModal(`
-    <h3 class="font-title text-gold mb-2">Đặt Lại Mùa Giải?</h3>
-    <p class="text-muted mb-3">Toàn bộ tiến trình đội tuyển trên trình duyệt sẽ bị xóa để chọn đội mới (Các bản lưu trên Đám mây & Kho Hình Ảnh vẫn được giữ an toàn).</p>
-    <div class="flex justify-center gap-2">
+    <h3 class="font-title text-gold mb-2">Chơi Đội Mới / Quản Lý Khe Lưu</h3>
+    <p class="text-muted mb-3">Bạn có thể về màn chọn đội (giữ nguyên các khe lưu hiện có) hoặc xóa riêng ${activeSlot ? `Khe ${activeSlot}` : 'bản lưu hiện tại'}.</p>
+    <div class="flex flex-wrap justify-center gap-2">
       <button class="btn btn-ghost" onclick="closeModal()">Hủy</button>
-      <button class="btn btn-red" onclick="localStorage.removeItem('${SAVE_KEY}'); location.reload();">Xóa & Chơi Mới</button>
+      <button class="btn btn-cyan" onclick="returnToStartScreen()">🚪 Về Màn Chọn Đội (Giữ Khe Lưu)</button>
+      <button class="btn btn-red" onclick="${activeSlot ? `deleteSaveSlot(${activeSlot}); ` : ''}localStorage.removeItem('${SAVE_KEY}'); returnToStartScreen();">Xóa Bản Hiện Tại</button>
     </div>
   `);
 }
@@ -7333,6 +7751,7 @@ function confirmReset() {
    PHẦN 3: START SCREEN & TOPBAR
 ============================================================================ */
 function renderStartScreen() {
+  renderStartSaveSlotsBar();
   $('startRegionTabs').innerHTML = REGIONS.map(r => `
     <button class="btn btn-sm ${startRegionFilter === r.id ? 'btn-cyan' : 'btn-ghost'}" onclick="startRegionFilter='${r.id}'; renderStartScreen();">
       ${r.id} (${TEAM_DEFINITIONS[r.id].length})
@@ -23460,7 +23879,7 @@ function pauseAndReturnToDashboardFromSeries() {
   $('matchOverlay').classList.add('hidden');
   updateTopBar();
   switchTab('dashboard');
-  toast('💾 Đã lưu tiến độ loạt trận! Bạn có thể quay lại tiếp tục bất cứ lúc nào.', '#0AC8B9');
+  openSaveSlotModal('pause_exit', { exitAfterSave: false });
 }
 
 function startMatchEngine(metaMatch) {
@@ -27676,6 +28095,8 @@ function tryAutoWardLaneBeforePush(side, lane, opts = {}) {
     return { dispatched: false, noWards: true, reason: 'no_wards' };
   }
 
+  if (!L.prePushHoldStart) L.prePushHoldStart = {};
+  L.prePushHoldStart[cdKey] = L.sec;
   L.prePushWardCd[cdKey] = L.sec + 18;
   warder.wardTask = {
     x: spot.x,
@@ -27688,9 +28109,62 @@ function tryAutoWardLaneBeforePush(side, lane, opts = {}) {
   };
   warder.state = 'ward';
   if (side === 'blue' && !opts.silent) {
-    addLiveLog(`👁️ [CẮM MẮT TRƯỚC KHI DÂNG CAO] ${warder.p.name} (${ROLES[warder.idx]}) đi cắm ${useControl ? 'Mắt Tím' : 'Mắt Xanh'} bụi sông đường ${lane.toUpperCase()} trước khi đẩy cao để kịp rút về khi bị gank!`, '#38BDF8');
+    addLiveLog(`👁️ [CẮM MẮT TRƯỚC KHI DÂNG CAO] ${warder.p.name} (${ROLES[warder.idx]}) đi cắm ${useControl ? 'Mắt Tím' : 'Mắt Xanh'} bụi sông đường ${lane.toUpperCase()} — tạm hãm nhịp đẩy chờ mắt lên!`, '#38BDF8');
   }
   return { dispatched: true, unit: warder, spot };
+}
+
+function hasAnyLaneWardCharge(side, lane) {
+  const L = M?.live;
+  if (!L) return false;
+  const roleIdxs = lane === 'top' ? [0] : lane === 'mid' ? [2] : [4, 3];
+  return roleIdxs.some(idx => {
+    const u = L.units.find(x => x.side === side && x.idx === idx && x.alive);
+    return u && (unitHasWardCharge(u, false) || unitHasWardCharge(u, true));
+  });
+}
+
+// 👁️ Kiểm tra xem đường có đang tạm hãm đẩy để chờ cắm xong mắt bụi sông trước khi vượt sông hay không!
+function isLaneWaitingForFlankWard(side, lane, L = M?.live) {
+  if (!L || L.ended || L.activePlay || L.keyMoment) return { waiting: false, reason: null, warder: null };
+  if (hasLaneBushWard(side, lane)) {
+    const holdKey = `${side}_${lane}`;
+    if (L.prePushHoldStart && L.prePushHoldStart[holdKey] != null) {
+      delete L.prePushHoldStart[holdKey];
+      if (side === 'blue') {
+        addLiveLog(`✅ [ĐÃ CẮM MẮT → TIẾP TỤC ĐẨY] Đường ${lane.toUpperCase()} đã có tầm nhìn bụi sông — bắt đầu dâng cao đẩy lính!`, '#22C55E');
+      }
+    }
+    return { waiting: false, reason: null, warder: null };
+  }
+  // Không bao giờ hãm khi có Baron, Lính Siêu Cấp, đang công trụ chỉ định hoặc trụ nhà đang bị ép!
+  const bBaron = L.baronBuff?.side === 'blue' && L.baronBuff.until > L.sec;
+  const rBaron = L.baronBuff?.side === 'red' && L.baronBuff.until > L.sec;
+  if ((side === 'blue' && (bBaron || !L.structs.red.lanes[lane][3].alive)) || (side === 'red' && (rBaron || !L.structs.blue.lanes[lane][3].alive))) {
+    return { waiting: false, reason: null, warder: null };
+  }
+  if (side === 'blue' && L.structOrder && L.structOrder.targetSide === 'red' && L.structOrder.lane === lane) {
+    return { waiting: false, reason: null, warder: null };
+  }
+  const spot = getLaneFlankWardSpot(side, lane);
+  const warder = L.units.find(u =>
+    u.side === side && u.alive && u.wardTask
+    && (u.wardTask.lane === lane || (spot && Math.hypot(u.wardTask.x - spot.x, u.wardTask.y - spot.y) <= 0.14))
+  );
+  if (warder) {
+    const holdElapsed = L.sec - (warder.wardTask.startedAt || L.sec);
+    if (holdElapsed <= 14) {
+      return { waiting: true, reason: 'ward_in_transit', warder };
+    }
+  }
+  if (L.sec >= 135 && !hasAnyLaneWardCharge(side, lane)) {
+    const pushVal = L.lanePush[lane] ?? 0.5;
+    const pushingOver = side === 'blue' ? pushVal >= 0.49 : pushVal <= 0.51;
+    if (pushingOver) {
+      return { waiting: true, reason: 'no_wards_caution', warder: null };
+    }
+  }
+  return { waiting: false, reason: null, warder: null };
 }
 
 function getAmbushVisionStatus(side, x, y) {
@@ -31680,6 +32154,10 @@ function updateControlButtons() {
       if (noFlashRoles.length) {
         notes.push(`<span class="text-gold">🛡️ Mất Tốc Biến (${noFlashRoles.join('/')}) → giữ thế lính thấp</span>`);
       }
+    }
+    const wardWaitLanes = ['top', 'mid', 'bot'].filter(ln => isLaneWaitingForFlankWard('blue', ln, L).reason === 'ward_in_transit');
+    if (wardWaitLanes.length) {
+      notes.push(`<span class="text-cyan">👁️ Hãm đẩy chờ cắm mắt (${wardWaitLanes.map(x => x.toUpperCase()).join('/')})</span>`);
     }
     if (L.focusLane === 'camp_top_river' || L.focusLane === 'camp_bot_river') {
       notes.push(`<span class="text-cyan">🌊 Rừng đang rình ${L.focusLane === 'camp_top_river' ? 'Sông Trên' : 'Sông Dưới'}</span>`);
@@ -36665,18 +37143,17 @@ function liveMatchTick() {
       moveLerp = 0.16;
     } else if (isCampingBlue && RIVER_CAMP_SPOTS[L.focusLane]) {
       const sp = RIVER_CAMP_SPOTS[L.focusLane];
-      u.tx = sp.x + Math.sin(L.sec * 0.18) * 0.005;
-      u.ty = sp.y + Math.cos(L.sec * 0.18) * 0.005;
+      u.tx = sp.x;
+      u.ty = sp.y;
       u.state = 'camp';
-      moveLerp = 0.15;
+      moveLerp = 0.16;
     } else if (isCampingRed && RIVER_CAMP_SPOTS[L.redAI.campRiver]) {
       const sp = RIVER_CAMP_SPOTS[L.redAI.campRiver];
       u.tx = clamp(sp.x + 0.008, 0.12, 0.88);
       u.ty = clamp(sp.y - 0.008, 0.12, 0.88);
       u.state = 'camp';
-      moveLerp = 0.14;
+      moveLerp = 0.15;
     } else if (isJgl) {
-      const phaseAngle = L.sec * 0.045 + (u.side === 'blue' ? 0 : Math.PI);
       const aliveScuttles = (L.scuttles || []).filter(sc => sc.alive);
       // Check if this Jungler wants to take/contest a live Scuttle Crab right now!
       let targetScuttle = null;
@@ -36746,9 +37223,10 @@ function liveMatchTick() {
         }
       } else if (u.side === 'blue' && uOrder?.mode === 'counter' && uOrder.target) {
         const cp = laneCoord(uOrder.target, clampLanePush(uOrder.target, L.lanePush[uOrder.target] - 0.065));
-        u.tx = clamp(cp.x + Math.cos(phaseAngle) * 0.025, 0.12, 0.88);
-        u.ty = clamp(cp.y + Math.sin(phaseAngle) * 0.025, 0.12, 0.88);
-        moveLerp = 0.14;
+        u.tx = clamp(cp.x, 0.12, 0.88);
+        u.ty = clamp(cp.y, 0.12, 0.88);
+        u.state = 'cover';
+        moveLerp = 0.15;
       } else {
         // 🧭 Realistic Sequential Jungle Clear Path (Red->Krugs->Raptors->Wolves->Blue->Gromp or reverse!)
         const nextCamp = min >= 1.25 ? getNextJungleCampForUnit(u) : (L.jungleCamps || []).find(c => c.id === getJungleRouteIds(u.side, getDesiredJungleRouteDir(u.side))[0]);
@@ -36759,39 +37237,44 @@ function liveMatchTick() {
           // Scale jungle camp-to-camp movement cleanly with L.speed so 6-camp full clear finishes before 03:30 at 1x/2x/4x!
           moveLerp = clamp(0.19 * Math.min(2.4, Math.pow(L.speed || 1, 0.72)), 0.17, 0.44);
         } else if (u.side === 'blue' && uOrder?.mode === 'obj') {
-          const pitX = min < 16 ? (Math.sin(L.sec * 0.04) > 0 ? 0.64 : 0.36) : 0.36;
-          const pitY = min < 16 ? (Math.sin(L.sec * 0.04) > 0 ? 0.66 : 0.34) : 0.34;
-          u.tx = clamp(pitX + Math.cos(phaseAngle) * 0.05, 0.16, 0.84);
-          u.ty = clamp(pitY + Math.sin(phaseAngle) * 0.05, 0.16, 0.84);
+          const nextKind = L.nextObj?.kind || (min < 16 ? 'dragon' : 'baron');
+          const pitTop = ['grubs', 'herald', 'baron'].includes(nextKind);
+          u.tx = pitTop ? 0.36 : 0.64;
+          u.ty = pitTop ? 0.34 : 0.66;
+          u.state = 'obj_ready';
         } else if (u.side === 'blue' && ['top', 'mid', 'bot'].includes(L.focusLane)) {
-          // After finishing full clear -> hover right near the focused gank lane!
-          const fp = laneCoord(L.focusLane, clampLanePush(L.focusLane, L.lanePush[L.focusLane] - 0.04));
-          u.tx = clamp(fp.x + Math.cos(phaseAngle) * 0.04, 0.14, 0.86);
-          u.ty = clamp(fp.y + Math.sin(phaseAngle) * 0.04, 0.14, 0.86);
+          // After finishing full clear -> hold steadily behind the focused gank lane (no aimless orbiting!)
+          const fp = laneCoord(L.focusLane, clampLanePush(L.focusLane, L.lanePush[L.focusLane] - 0.055));
+          u.tx = clamp(fp.x, 0.14, 0.86);
+          u.ty = clamp(fp.y, 0.14, 0.86);
+          u.state = 'gank_wait';
         } else {
-          // Wait near river / next-respawning buff side cleanly (no erratic wide orbiting!)
+          // Hold steadily near river / next-respawning buff side (zero erratic orbiting!)
           const waitSpot = u.jglPathDir === 'top_to_bot'
             ? (u.side === 'blue' ? { x: 0.59, y: 0.68 } : { x: 0.69, y: 0.57 })
             : (u.side === 'blue' ? { x: 0.35, y: 0.38 } : { x: 0.41, y: 0.32 });
-          u.tx = clamp(waitSpot.x + Math.cos(phaseAngle) * 0.03, 0.14, 0.86);
-          u.ty = clamp(waitSpot.y + Math.sin(phaseAngle) * 0.03, 0.14, 0.86);
+          u.tx = clamp(waitSpot.x, 0.14, 0.86);
+          u.ty = clamp(waitSpot.y, 0.14, 0.86);
+          u.state = 'hold';
         }
       }
-    } else if (u.side === 'blue' && isSup && uOrder?.mode === 'scout' && Math.sin(L.sec * 0.075) > -0.15) {
-      // 🕵️ SUP physically walks deep into chosen enemy jungle quadrant to check camps!
+    } else if (u.side === 'blue' && isSup && uOrder?.mode === 'scout') {
+      // 🕵️ SUP walks cleanly to the chosen enemy jungle quadrant lookout spot (no erratic flipping/orbiting!)
       const sQuad = uOrder.target === 'bot' ? 'bot' : 'top';
-      const sx = sQuad === 'top' ? 0.49 : 0.74;
-      const sy = sQuad === 'top' ? 0.28 : 0.51;
-      u.tx = clamp(sx + Math.cos(L.sec * 0.09) * 0.055, 0.36, 0.86);
-      u.ty = clamp(sy + Math.sin(L.sec * 0.09) * 0.055, 0.16, 0.64);
-      moveLerp = 0.14;
+      u.tx = sQuad === 'top' ? 0.49 : 0.74;
+      u.ty = sQuad === 'top' ? 0.28 : 0.51;
+      u.state = 'scout';
+      moveLerp = 0.15;
     } else {
       let myLane = (min >= 18 && u.idx >= 3) ? 'mid' : (min >= 18 && u.idx === 2) ? 'bot' : u.lane;
       if (u.side === 'blue' && uOrder) {
-        if (uOrder.mode === 'rotate' && uOrder.target && Math.sin(L.sec * 0.07 + 1.2) > -0.25) {
+        if (uOrder.mode === 'rotate' && uOrder.target) {
           myLane = uOrder.target;
-        } else if ((uOrder.mode === 'gank' || uOrder.mode === 'roam') && uOrder.target && Math.sin(L.sec * 0.085 + u.idx) > 0.05) {
-          myLane = uOrder.target;
+        } else if ((uOrder.mode === 'gank' || uOrder.mode === 'roam') && uOrder.target) {
+          const ownLn = (min >= 18 && u.idx >= 3) ? 'mid' : u.lane;
+          const ownBounds = getLanePushBounds(ownLn);
+          const ownSafeToLeave = (L.lanePush[ownLn] ?? 0.5) >= ownBounds.minPush + 0.085;
+          if (ownSafeToLeave) myLane = uOrder.target;
         }
       }
       // Strictly clamp laner position to the lane's current living frontline turrets!
@@ -36804,6 +37287,17 @@ function liveMatchTick() {
         else if (uOrder.mode === 'aggro' || uOrder.mode === 'push') offset = -0.012;
       }
       let targetP = clamp(curPush + offset, minPush, maxPush);
+      // 👁️ Hãm vị trí lính/tướng chờ cắm mắt bụi sông trước khi dâng cao qua giữa bản đồ!
+      const wardWait = isLaneWaitingForFlankWard(u.side, myLane, L);
+      if (wardWait.waiting && wardWait.reason === 'ward_in_transit') {
+        targetP = u.side === 'blue'
+          ? Math.min(targetP, Math.max(minPush + 0.02, Math.min(maxPush - 0.07, 0.505)))
+          : Math.max(targetP, Math.min(maxPush - 0.02, Math.max(minPush + 0.07, 0.495)));
+      } else if (wardWait.waiting && wardWait.reason === 'no_wards_caution' && (u.side === 'red' || L.stance !== 'aggro')) {
+        targetP = u.side === 'blue'
+          ? Math.min(targetP, Math.max(minPush + 0.02, 0.515))
+          : Math.max(targetP, Math.min(maxPush - 0.02, 0.485));
+      }
       // 🛡️ Khi mất Tốc Biến ở thế Cân Bằng / An Toàn (và không ép lệnh Hổ Báo / Đẩy Đường riêng): hạn chế đẩy cao để tránh bị gank!
       const isNoFlashCaution = u.side === 'blue' && !isUnitFlashReady(u) && L.stance !== 'aggro' && !['aggro', 'push'].includes(uOrder?.mode);
       if (isNoFlashCaution) {
@@ -36811,15 +37305,22 @@ function liveMatchTick() {
         targetP = Math.min(targetP, Math.max(minPush + 0.02, safeCap));
       }
       if (u.side === 'red' && curPush <= minPush + 0.03) targetP = clamp(minPush + 0.018, minPush, maxPush);
-      if (u.side === 'blue' && curPush >= maxPush - 0.03 && !isNoFlashCaution) targetP = clamp(maxPush - 0.018, minPush, maxPush);
+      if (u.side === 'blue' && curPush >= maxPush - 0.03 && !isNoFlashCaution && !wardWait.waiting) targetP = clamp(maxPush - 0.018, minPush, maxPush);
       const p = laneCoord(myLane, targetP);
       const supOff = u.idx === 4 ? (u.side === 'blue' ? -0.018 : 0.018) : 0;
       u.tx = clamp(p.x + supOff, 0.08, 0.92);
       u.ty = clamp(p.y + supOff, 0.08, 0.92);
     }
 
-    u.x = clamp(u.x + (u.tx - u.x) * moveLerp + (Math.random() - 0.5) * 0.004, 0.05, 0.95);
-    u.y = clamp(u.y + (u.ty - u.y) * moveLerp + (Math.random() - 0.5) * 0.004, 0.05, 0.95);
+    const dxMove = u.tx - u.x;
+    const dyMove = u.ty - u.y;
+    if (Math.hypot(dxMove, dyMove) <= 0.004) {
+      u.x = clamp(u.tx, 0.05, 0.95);
+      u.y = clamp(u.ty, 0.05, 0.95);
+    } else {
+      u.x = clamp(u.x + dxMove * moveLerp, 0.05, 0.95);
+      u.y = clamp(u.y + dyMove * moveLerp, 0.05, 0.95);
+    }
 
     // 🏠 Base Fountain Arrival: Hồi 100% HP + Mua Trang Bị + Nạp Mắt Đá Tỏa Sáng SP + Mua Mắt Tím!
     if (u.recallTask) {
@@ -37445,9 +37946,26 @@ function liveMatchTick() {
     if (noFlashHoldBack && L.lanePush[lane] > 0.52) {
       delta = Math.min(delta, -0.0032 * step);
     }
-    // Clamp wave strictly between Blue's and Red's CURRENT alive frontline turrets (no walking past T1 between T1 & T2!)
+    // 👁️ Hãm nhịp đẩy chờ cắm xong mắt bụi sông trước khi vượt qua giữa bản đồ (không kẹt nếu hết mắt!)
+    const blueWardWait = isLaneWaitingForFlankWard('blue', lane, L);
+    const redWardWait = isLaneWaitingForFlankWard('red', lane, L);
+    if (blueWardWait.waiting && delta > 0) {
+      if (blueWardWait.reason === 'ward_in_transit' && L.lanePush[lane] >= 0.505) {
+        delta = Math.min(delta, -0.0018 * step);
+      } else if (blueWardWait.reason === 'no_wards_caution' && L.stance !== 'aggro' && L.lanePush[lane] >= 0.50) {
+        delta *= L.stance === 'safe' ? 0.15 : 0.45;
+      }
+    }
+    if (redWardWait.waiting && delta < 0) {
+      if (redWardWait.reason === 'ward_in_transit' && L.lanePush[lane] <= 0.495) {
+        delta = Math.max(delta, 0.0018 * step);
+      } else if (redWardWait.reason === 'no_wards_caution' && L.lanePush[lane] <= 0.50) {
+        delta *= 0.45;
+      }
+    }
+    // Clamp wave strictly between Blue's and Red's CURRENT alive frontline turrets (no random wave jitter!)
     if (lane !== structOrderSiegedLane) {
-      L.lanePush[lane] = clamp(L.lanePush[lane] + delta + (Math.random() - 0.5) * 0.0018, minPush, maxPush);
+      L.lanePush[lane] = clamp(L.lanePush[lane] + delta, minPush, maxPush);
     }
 
     if (lane !== structOrderSiegedLane && rFront && L.lanePush[lane] >= maxPush - 0.028) {
@@ -37529,8 +38047,8 @@ function liveMatchTick() {
       const loPre = L.laneOrders || {};
       ['top', 'mid', 'bot'].forEach(lane => {
         const { minPush: pMin, maxPush: pMax } = getLanePushBounds(lane);
-        const blueWardThresh = Math.min(0.54, pMax - 0.055);
-        const redWardThresh = Math.max(0.46, pMin + 0.055);
+        const blueWardThresh = Math.min(0.50, pMax - 0.075);
+        const redWardThresh = Math.max(0.50, pMin + 0.075);
         const pOrd = lane === 'top' ? loPre.TOP : lane === 'mid' ? loPre.MID : loPre.ADC;
         const pushingHigh = L.lanePush[lane] >= blueWardThresh || pOrd?.mode === 'push' || pOrd?.mode === 'aggro' || (lane === 'bot' && loPre.SUP?.mode === 'aggro');
         if (pushingHigh && !hasLaneBushWard('blue', lane)) {
@@ -40223,7 +40741,10 @@ function finishSingleGame(blueWin) {
             <b class="text-gold">+${tpGain} TP</b>
           </div>
           ${sMvpBlock}
-          <button class="btn btn-cyan mt-3" onclick="$('matchOverlay').classList.add('hidden'); onMatchCompleted(${playerWon}, ${M.blueSeries}, ${M.redSeries});">Tiếp Tục Lịch Thi Đấu →</button>
+          <div class="flex flex-wrap justify-center gap-2 mt-3">
+            <button class="btn btn-cyan" onclick="$('matchOverlay').classList.add('hidden'); onMatchCompleted(${playerWon}, ${M.blueSeries}, ${M.redSeries});">Tiếp Tục Lịch Thi Đấu →</button>
+            <button class="btn btn-gold" onclick="onPostMatchSaveAndExit(${playerWon}, ${M.blueSeries}, ${M.redSeries})">💾 Lưu & Tạm Thoát</button>
+          </div>
         </div>
       </div>`;
   } else {
@@ -40414,7 +40935,16 @@ window.GameBridge = {
         ensurePatchRoleTiers(G.patch);
       }
       ensureSaveIntegrity();
-      try { localStorage.setItem(SAVE_KEY, JSON.stringify(G)); } catch (e) {}
+      try {
+        const savedRaw = JSON.stringify(G);
+        const store = readSaveSlotStore();
+        const slot = (store.activeSlot >= 1 && store.activeSlot <= SAVE_SLOTS_MAX) ? store.activeSlot : 1;
+        store.activeSlot = slot;
+        localStorage.setItem(getSaveSlotKey(slot), savedRaw);
+        try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+        store.slots[slot] = buildSaveSlotMeta(G, savedRaw.length);
+        writeSaveSlotStore(store);
+      } catch (e) {}
       if (typeof closeModal === 'function') closeModal();
       const cb = $('customClubBuilder');
       if (cb) cb.classList.add('hidden');
