@@ -25095,6 +25095,85 @@ function aiChooseBan(forSide = 'red') {
   return pickWeightedTop(scored, 1.6, 3, 3.5).c.id;
 }
 
+function optimizeAiFlexSwaps(side, opts = {}) {
+  const d = M?.draft;
+  if (!d) return [];
+  const team = side === 'red' ? M.red : M.blue;
+  const oppTeam = side === 'red' ? M.blue : M.red;
+  const myPicks = side === 'red' ? d.redPicks : d.bluePicks;
+  const oppPicks = side === 'red' ? d.bluePicks : d.redPicks;
+  const filledSlots = [0, 1, 2, 3, 4].filter(i => !!myPicks[i]);
+  if (filledSlots.length < 2) return [];
+
+  const tierVal = { 'S+': 10.5, S: 7, A: 2.5, B: -1.5, C: -5.5, D: -10 };
+  const mastVal = { 'S+': 13, S: 9, A: 4, B: 0, C: -3 };
+
+  const evalSlot = (slotIdx, champ) => {
+    const p = team.roster[slotIdx];
+    const oppP = oppTeam.roster[slotIdx];
+    const role = ROLES[slotIdx];
+    const laneTier = getChampRoleTier(champ, role, G.patch);
+    const fit = getChampStyleFit(p, champ, slotIdx);
+    let sc = (tierVal[laneTier] ?? 0)
+           + (mastVal[p.pool[champ.id] || 'C'] || 0)
+           + (fit === 2 ? 6 : fit === 1 ? 3 : 0)
+           + (champ.role === role ? 1.0 : 0);
+    if (oppPicks[slotIdx]) {
+      sc += calcLaneMatchupEdge(champ, p, oppPicks[slotIdx], oppP).edge * 1.35;
+    }
+    return sc;
+  };
+
+  // Chỉ xét các slot mà tướng đang có khả năng flex (tránh bùng nổ tổ hợp vô ích, dù 5! = 120 vẫn rất nhanh)
+  const baseScore = filledSlots.reduce((s, i) => s + evalSlot(i, myPicks[i]), 0);
+  const champs = filledSlots.map(i => myPicks[i]);
+  let bestScore = baseScore;
+  let bestAssign = null;
+  const used = new Array(champs.length).fill(false);
+  const cur = new Array(filledSlots.length).fill(null);
+
+  const dfs = (pos, acc) => {
+    if (pos === filledSlots.length) {
+      if (acc > bestScore) {
+        bestScore = acc;
+        bestAssign = cur.slice();
+      }
+      return;
+    }
+    const slotIdx = filledSlots[pos];
+    const role = ROLES[slotIdx];
+    for (let k = 0; k < champs.length; k++) {
+      if (used[k]) continue;
+      const ch = champs[k];
+      // Tôn trọng đúng vị trí hợp lệ (hoặc giữ nguyên vị trí hiện tại nếu bắt buộc trái vai)
+      if (!champCanPlayRole(ch, role) && k !== pos) continue;
+      used[k] = true;
+      cur[pos] = ch;
+      dfs(pos + 1, acc + evalSlot(slotIdx, ch));
+      used[k] = false;
+    }
+  };
+  dfs(0, 0);
+
+  if (!bestAssign || bestScore - baseScore < 1.5) return [];
+
+  const moved = [];
+  filledSlots.forEach((slotIdx, pos) => {
+    if (myPicks[slotIdx]?.id !== bestAssign[pos]?.id) {
+      const fromIdx = filledSlots.find(fi => myPicks[fi]?.id === bestAssign[pos]?.id);
+      if (fromIdx !== undefined) moved.push({ champ: bestAssign[pos].name, from: ROLES[fromIdx], to: ROLES[slotIdx] });
+    }
+  });
+  filledSlots.forEach((slotIdx, pos) => { myPicks[slotIdx] = bestAssign[pos]; });
+
+  if (moved.length && !opts.silent) {
+    const label = side === 'red' ? `${team.short} (Địch)` : `${team.short}`;
+    const summary = moved.map(m => `${m.champ} → ${m.to}`).join(', ');
+    toast(`🔀 ${label} đổi đường Flex: ${summary}!`, side === 'red' ? '#F59E0B' : '#0AC8B9');
+  }
+  return moved;
+}
+
 function aiChoosePick(side) {
   const d = M.draft;
   const team = side === 'red' ? M.red : M.blue;
@@ -25103,16 +25182,6 @@ function aiChoosePick(side) {
   const oppPicks = side === 'red' ? d.bluePicks : d.redPicks;
   const openSlots = [0, 1, 2, 3, 4].filter(i => !myPicks[i]);
   if (!openSlots.length) return null;
-  // Pick highest priority open role (prefer MID/ADC/JGL early, TOP/SUP later)
-  const PICK_ORDERS = [[2, 1, 3, 0, 4], [1, 2, 3, 0, 4], [3, 2, 1, 0, 4], [2, 3, 1, 4, 0], [1, 3, 2, 0, 4]];
-  const prio = PICK_ORDERS[Math.floor(Math.random() * PICK_ORDERS.length)];
-  const slot = prio.find(i => openSlots.includes(i)) ?? openSlots[0];
-  const role = ROLES[slot];
-  const player = team.roster[slot];
-  const oppPlayer = oppTeam.roster[slot];
-  const avail = BASE_CHAMPIONS.filter(c => !isChampBlocked(c.id) && champCanPlayRole(c, role));
-  const pool = avail.length ? avail : BASE_CHAMPIONS.filter(c => !isChampBlocked(c.id));
-  if (!pool.length) return null;
 
   const myComp = getDominantComp(myPicks);
   const oppComp = getDominantComp(oppPicks);
@@ -25120,75 +25189,128 @@ function aiChoosePick(side) {
   const mastVal = { 'S+': 13, S: 9, A: 4, B: 0, C: -3 };
   const allyIds = myPicks.filter(Boolean).map(x => x.id);
   const pickedSoFar = myPicks.filter(Boolean);
+  const pickCount = pickedSoFar.length;
+  const isEarlyPhase = pickCount <= 1;
+  const isLatePhase = pickCount >= 3;
   const apCount = pickedSoFar.filter(x => isApChamp(x)).length;
   const adCount = pickedSoFar.length - apCount;
+  const manualPlan = (side === 'blue' && M?.draft?.compPlan && M.draft.compPlan !== 'auto') ? M.draft.compPlan : null;
+  const eraId = d.eraId || getActiveMatchEraId();
+  const mod = d.eraModifier;
 
-  const scored = pool.map(c => {
-    const fit = getChampStyleFit(player, c, slot);
-    const laneTier = getChampRoleTier(c, role, G.patch);
-    let sc = (tierVal[laneTier] ?? 0)
-           + (mastVal[player.pool[c.id] || 'C'] || 0)
-           + (fit === 2 ? 6 : fit === 1 ? 3 : 0)
-           + (c.role === role ? 1.4 : 0)
-           + Math.random() * 2.5;
-    // Cân bằng sát thương Phép/Vật Lý: nếu đội AI đã nhiều AD (VD Mid/Top/Jgl AD) -> ưu tiên Pháp Sư Đường Dưới (Ziggs/Seraphine/Swain/Karthus/Hwei...)!
-    if (role === 'ADC' && isBotMageChamp(c)) {
-      if (adCount >= 2 && apCount === 0) sc += 5.2;
-      else if (player.primaryStyle === 'adc_apc') sc += 4.0;
-    } else if (pickedSoFar.length >= 2 && apCount === 0 && isApChamp(c)) {
-      sc += 2.6;
-    } else if (pickedSoFar.length >= 2 && adCount === 0 && !isApChamp(c)) {
-      sc += 2.6;
-    }
-    // Pick đầu ưu tiên tướng linh hoạt (nhiều vị trí) để che đội hình
-    if (pickedSoFar.length <= 1 && getChampRoles(c).length >= 2 && ['S+', 'S', 'A'].includes(laneTier)) sc += 2.0;
-    const manualPlan = (side === 'blue' && M?.draft?.compPlan && M.draft.compPlan !== 'auto') ? M.draft.compPlan : null;
-    if (manualPlan) {
-      if (champFitsComp(c, manualPlan, slot)) sc += (c.comp === manualPlan ? 10.5 : 8.0);
-      else sc -= 2.5;
-    } else if (myComp.count >= 1 && c.comp === myComp.id) {
-      sc += 5;
-    }
-    if (oppComp.count >= 1 && COMP_COUNTERS[c.comp] === oppComp.id) sc += 6;
-    // Mastery-weighted lane counter & duo synergy awareness for AI draft!
-    if (oppPicks[slot]) {
-      sc += calcLaneMatchupEdge(c, player, oppPicks[slot], oppPlayer).edge * (pickedSoFar.length >= 3 ? 1.3 : 0.9);
-    }
-    CHAMP_SYNERGY_PAIRS.forEach(sp => {
-      if (sp.pair.includes(c.id)) {
-        const partner = sp.pair[0] === c.id ? sp.pair[1] : sp.pair[0];
-        if (allyIds.includes(partner)) sc += sp.bonus * 2.2;
+  // Ưu tiên mềm theo đường ở lượt đầu (nhưng không khóa cứng — tướng S+/tủ ở đường nào cũng có thể cướp ngay!)
+  const earlyRoleBias = { 2: 1.6, 1: 1.4, 3: 1.0, 4: 0.0, 0: -0.6 };
+
+  // Chấm điểm toàn bộ cặp (vị trí mở, tướng còn hở) cùng lúc thay vì bốc ngẫu nhiên 1 đường cố định
+  const bestByChampId = new Map();
+  const allUnblocked = BASE_CHAMPIONS.filter(c => !isChampBlocked(c.id));
+  if (!allUnblocked.length) return null;
+
+  openSlots.forEach(slot => {
+    const role = ROLES[slot];
+    const player = team.roster[slot];
+    const oppPlayer = oppTeam.roster[slot];
+    const avail = allUnblocked.filter(c => champCanPlayRole(c, role));
+    const pool = avail.length ? avail : allUnblocked;
+    const oppChampInSlot = oppPicks[slot];
+
+    pool.forEach(c => {
+      const fit = getChampStyleFit(player, c, slot);
+      const laneTier = getChampRoleTier(c, role, G.patch);
+      const mastery = player.pool[c.id] || 'C';
+      let sc = (tierVal[laneTier] ?? 0)
+             + (mastVal[mastery] || 0)
+             + (fit === 2 ? 6 : fit === 1 ? 3 : 0)
+             + (c.role === role ? 1.4 : 0)
+             + Math.random() * 1.8;
+
+      // 1) Ưu tiên cướp tướng tủ + meta S+/S đang hở ở BẤT KỲ đường nào (tránh bỏ lỡ power pick!)
+      if (isEarlyPhase) {
+        sc += earlyRoleBias[slot] || 0;
+        if (laneTier === 'S+') sc += 3.0;
+        else if (laneTier === 'S' && mastery === 'S+') sc += 1.8;
+      }
+
+      // 2) Tướng đa vị trí (Flex) mạnh ở nhiều đường ĐANG MỞ -> cộng điểm để che đội hình
+      if (pickCount <= 2) {
+        const strongOpenFlex = openSlots.filter(si =>
+          champCanPlayRole(c, ROLES[si]) && ['S+', 'S', 'A'].includes(getChampRoleTier(c, ROLES[si], G.patch))
+        ).length;
+        if (strongOpenFlex >= 3) sc += 3.4;
+        else if (strongOpenFlex >= 2) sc += 2.4;
+      }
+
+      // Cân bằng sát thương Phép/Vật Lý
+      if (role === 'ADC' && isBotMageChamp(c)) {
+        if (adCount >= 2 && apCount === 0) sc += 5.2;
+        else if (player.primaryStyle === 'adc_apc') sc += 4.0;
+      } else if (pickCount >= 2 && apCount === 0 && isApChamp(c)) {
+        sc += 2.6;
+      } else if (pickCount >= 2 && adCount === 0 && !isApChamp(c)) {
+        sc += 2.6;
+      }
+
+      // Giáo án & khắc chế lối chơi
+      if (manualPlan) {
+        if (champFitsComp(c, manualPlan, slot)) sc += (c.comp === manualPlan ? 10.5 : 8.0);
+        else sc -= 2.5;
+      } else if (myComp.count >= 1 && c.comp === myComp.id) {
+        sc += 5;
+      }
+      if (oppComp.count >= 1 && COMP_COUNTERS[c.comp] === oppComp.id) sc += 6;
+
+      // 3) Chủ động counterpick khi đối thủ đã lộ tướng ở đường này!
+      if (oppChampInSlot) {
+        const mu = calcLaneMatchupEdge(c, player, oppChampInSlot, oppPlayer);
+        sc += mu.edge * (isLatePhase ? 1.55 : 1.15);
+        if (mu.status === 'counter' && mu.edge >= 4.0) sc += (isLatePhase ? 3.5 : 2.2);
+        else if (mu.status === 'countered' && mu.edge <= -4.0) sc -= 1.8;
+      }
+
+      // Cặp tướng phối hợp với đồng đội
+      CHAMP_SYNERGY_PAIRS.forEach(sp => {
+        if (sp.pair.includes(c.id)) {
+          const partner = sp.pair[0] === c.id ? sp.pair[1] : sp.pair[0];
+          if (allyIds.includes(partner)) sc += sp.bonus * 2.2;
+        }
+      });
+
+      // Ảnh hưởng sự kiện / kỷ nguyên mùa giải
+      if (eraId === 'dragon_forecast' && mod?.dragonPlan?.[2]) {
+        const mat = DRAGON_DRAFT_MATRIX[mod.dragonPlan[2].id];
+        if (mat?.synChamps?.includes(c.id)) sc += 5.0;
+        else if (mat?.synComps?.includes(c.comp)) sc += 2.4;
+        if (mat?.cntChamps?.includes(c.id)) sc += 3.2;
+        else if (mat?.cntComps?.includes(c.comp)) sc += 1.5;
+      } else if (eraId === 'item_forecast' && mod?.ascended) {
+        if ((c.items || []).some(id => mod.ascended.includes(id))) sc += 4.2;
+        if ((c.items || []).some(id => mod.taxed.includes(id))) sc -= 3.2;
+      } else if (eraId === 'eclipse_fog') {
+        if ((CHAMP_SKILLS[c.id] || []).some(s => s.kind === 'vision_scout' || s.kind === 'global_roam')) sc += 3.5;
+      } else if (eraId === 'spell_storm' && mod?.storm) {
+        if ((mod.storm.favorComps || []).includes(c.comp)) sc += 3.2;
+      } else if (eraId === 'arcane_flex' && role === 'ADC' && isBotMageChamp(c)) {
+        sc += 4.8;
+      } else if (eraId === 'ardent_s7') {
+        if (c.style === 'sup_enchanter' || c.style === 'adc_hyper') sc += 4.5;
+        else if (c.style === 'mid_assassin') sc -= 2.0;
+      } else if (eraId === 'plating_s9') {
+        if (['mid_roam', 'adc_lane', 'jgl_carry', 'top_bruiser'].includes(c.style)) sc += 3.2;
+      } else if (eraId === 'void_s14') {
+        if (['top_bruiser', 'top_split', 'jgl_carry'].includes(c.style)) sc += 3.6;
+      }
+
+      // Giữ lại đường tối ưu nhất cho mỗi tướng để top-3 luôn là 3 tướng khác nhau
+      const prev = bestByChampId.get(c.id);
+      if (!prev || sc > prev.sc) {
+        bestByChampId.set(c.id, { slot, c, sc });
       }
     });
-    // Season Era Forecast awareness for AI Pick!
-    const eraId = d.eraId || getActiveMatchEraId();
-    const mod = d.eraModifier;
-    if (eraId === 'dragon_forecast' && mod?.dragonPlan?.[2]) {
-      const mat = DRAGON_DRAFT_MATRIX[mod.dragonPlan[2].id];
-      if (mat?.synChamps?.includes(c.id)) sc += 5.0;
-      else if (mat?.synComps?.includes(c.comp)) sc += 2.4;
-      if (mat?.cntChamps?.includes(c.id)) sc += 3.2;
-      else if (mat?.cntComps?.includes(c.comp)) sc += 1.5;
-    } else if (eraId === 'item_forecast' && mod?.ascended) {
-      if ((c.items || []).some(id => mod.ascended.includes(id))) sc += 4.2;
-      if ((c.items || []).some(id => mod.taxed.includes(id))) sc -= 3.2;
-    } else if (eraId === 'eclipse_fog') {
-      if ((CHAMP_SKILLS[c.id] || []).some(s => s.kind === 'vision_scout' || s.kind === 'global_roam')) sc += 3.5;
-    } else if (eraId === 'spell_storm' && mod?.storm) {
-      if ((mod.storm.favorComps || []).includes(c.comp)) sc += 3.2;
-    } else if (eraId === 'arcane_flex' && role === 'ADC' && isBotMageChamp(c)) {
-      sc += 4.8;
-    } else if (eraId === 'ardent_s7') {
-      if (c.style === 'sup_enchanter' || c.style === 'adc_hyper') sc += 4.5;
-      else if (c.style === 'mid_assassin') sc -= 2.0;
-    } else if (eraId === 'plating_s9') {
-      if (['mid_roam', 'adc_lane', 'jgl_carry', 'top_bruiser'].includes(c.style)) sc += 3.2;
-    } else if (eraId === 'void_s14') {
-      if (['top_bruiser', 'top_split', 'jgl_carry'].includes(c.style)) sc += 3.6;
-    }
-    return { c, sc };
-  }).sort((a, b) => b.sc - a.sc);
-  return { slot, champ: pickWeightedTop(scored, 2.0, 3, 4).c };
+  });
+
+  const scored = Array.from(bestByChampId.values()).sort((a, b) => b.sc - a.sc);
+  const picked = pickWeightedTop(scored, 1.6, 3, 3.2);
+  return picked ? { slot: picked.slot, champ: picked.c } : null;
 }
 
 function scheduleAiDraftIfNeeded() {
@@ -25207,6 +25329,9 @@ function scheduleAiDraftIfNeeded() {
       } else {
         const res = aiChoosePick('red');
         if (res) d.redPicks[res.slot] = res.champ;
+        if (d.redPicks.filter(Boolean).length === 5) {
+          optimizeAiFlexSwaps('red');
+        }
         SFX.play('enemyPick');
       }
       d.step++;
@@ -25833,6 +25958,8 @@ function autoDraft() {
     }
     d.step++;
   }
+  if (d.redPicks.filter(Boolean).length === 5) optimizeAiFlexSwaps('red');
+  if (d.bluePicks.filter(Boolean).length === 5) optimizeAiFlexSwaps('blue');
   SFX.play('draftComplete');
   renderDraftScreen();
 }
