@@ -28317,6 +28317,27 @@ function evalWinCondFit(compId, winCond, picks = null) {
   return { status: 'suboptimal', mod: -2.0, label: 'Chưa tối ưu (-2.0)' };
 }
 
+function getNaturalAutoWinCond(compId) {
+  if (['engage', 'snowball'].includes(compId)) return compId;
+  if (['protect', 'poke', 'split'].includes(compId)) return compId;
+  return 'engage';
+}
+
+function calcWinCondBonus(wc, fitStatus, compId, min, myUlts, visDiff) {
+  let mod = 0;
+  if (wc === 'protect' && min >= 18 && fitStatus === 'match') mod += 1.8;
+  if (wc === 'engage' && min >= 12 && fitStatus === 'match') mod += (myUlts >= 3 ? 1.5 : 0.9);
+  if (wc === 'snowball' && fitStatus === 'match') {
+    mod += min < 18 ? 2.2 : min < 25 ? 0.8 : -1.4;
+  }
+  if (wc === 'poke') {
+    if (visDiff >= 1 && fitStatus === 'match') mod += 1.6;
+    if (visDiff < 0) mod -= 1.0;
+  }
+  if (wc === 'split' && fitStatus === 'match' && min >= 14) mod += 0.6;
+  return mod;
+}
+
 function getReadyUltsCount(side) {
   const L = M?.live;
   if (!L) return 0;
@@ -28432,15 +28453,15 @@ function getStagePower(side) {
       else if (compId === 'snowball' && min < 16) tacticMod -= 1.2;
       else if ((compId === 'protect' || compId === 'poke') && min >= 20) tacticMod -= 0.8;
     }
-    const wcFit = evalWinCondFit(compId, L.winCond, M?.draft?.bluePicks);
-    tacticMod += wcFit.mod;
-    if (L.winCond === 'protect' && min >= 18 && wcFit.status === 'match') tacticMod += 2.0;
-    if (L.winCond === 'engage' && min >= 12 && wcFit.status === 'match') tacticMod += (myUlts >= 3 ? 1.8 : 1.0);
-    if (L.winCond === 'snowball' && wcFit.status === 'match') {
-      tacticMod += min < 18 ? 2.4 : min < 25 ? 0.8 : -1.4;
+    if (L.winCond === 'auto') {
+      const autoWc = getNaturalAutoWinCond(compId);
+      const autoFit = evalWinCondFit(compId, autoWc, M?.draft?.bluePicks);
+      const autoExtra = calcWinCondBonus(autoWc, autoFit.status, compId, min, myUlts, visDiff);
+      tacticMod += (autoFit.mod + autoExtra) * 0.50;
+    } else {
+      const wcFit = evalWinCondFit(compId, L.winCond, M?.draft?.bluePicks);
+      tacticMod += wcFit.mod + calcWinCondBonus(L.winCond, wcFit.status, compId, min, myUlts, visDiff);
     }
-    if (L.winCond === 'poke' && visDiff >= 1 && wcFit.status === 'match') tacticMod += 1.6;
-    if (L.winCond === 'poke' && visDiff < 0) tacticMod -= 1.8;
     const hasRedJglWard = hasWardInZone('blue', 'invade');
     if (L.focusLane === 'invade' && L.roamLanes.length === 0 && !hasRedJglWard) tacticMod -= 2.4;
     if (L.roamLanes.length >= 3) tacticMod -= 3.5;
@@ -28451,9 +28472,10 @@ function getStagePower(side) {
       else if (redIdleSec >= 200) tacticMod += 1.0;
     }
   } else {
-    const redAutoWc = ['engage', 'snowball'].includes(compId) ? 'engage' : compId;
+    const redAutoWc = getNaturalAutoWinCond(compId);
     const redWcFit = evalWinCondFit(compId, redAutoWc, M?.draft?.redPicks);
-    tacticMod += redWcFit.mod * 0.85 + (L.redAI?.counterBonus || 0);
+    const redExtra = calcWinCondBonus(redAutoWc, redWcFit.status, compId, min, myUlts, visDiff);
+    tacticMod += (redWcFit.mod + redExtra) * 0.78 + (L.redAI?.counterBonus || 0);
   }
 
   // Anti-Heal Counter-Item & In-Match Mental (Tilt / Clutch) Modifiers — capped so mental never creates an unrecoverable 17-pt snowball!
@@ -32121,9 +32143,19 @@ function updateControlButtons() {
     const notes = [];
     const compId = L.analysis.blue.comp.id;
     const wcFit = evalWinCondFit(compId, L.winCond, M?.draft?.bluePicks);
-    if (L.winCond !== 'auto') {
+    if (L.winCond === 'auto') {
+      const autoWc = getNaturalAutoWinCond(compId);
+      notes.push(`<span class="text-cyan">🧭 Tự động → <b>${WIN_COND_LABELS[autoWc]}</b> (50% hiệu quả)</span>`);
+    } else {
       const col = wcFit.status === 'match' ? 'text-green' : 'text-red';
-      notes.push(`<span class="${col}">🧭 ${WIN_COND_LABELS[L.winCond]}: <b>${wcFit.label}</b></span>`);
+      const extraTag = (L.winCond === 'poke' && wcFit.status === 'match')
+        ? ' · +12% bào trụ'
+        : (L.winCond === 'split' && wcFit.status === 'match')
+          ? ' · +1.4 giao tranh nhỏ'
+          : (L.winCond === 'protect' && wcFit.status === 'match')
+            ? ' · +16% ADC / -6% cánh đơn'
+            : '';
+      notes.push(`<span class="${col}">🧭 ${WIN_COND_LABELS[L.winCond]}: <b>${wcFit.label}</b>${extraTag}</span>`);
     }
     if (L.stance === 'aggro') {
       const blueGoldLead = L.units.filter(u => u.side === 'blue').reduce((s, u) => s + (u.gold || 0), 0) - L.units.filter(u => u.side === 'red').reduce((s, u) => s + (u.gold || 0), 0);
@@ -33172,8 +33204,18 @@ function simulateTeamfight(x, y, blueGroup, redGroup, contextLabel, bonusBlue = 
       else if (rFzW > bFzW) fogCombatDiff = -1.2;
     }
   }
-  const bBasePow = getStagePower('blue') + bHpMod + headcountDiff + bonusBlue + fogCombatDiff + ultFightDiff + spellDiff + defItemDiff + shieldDiff;
-  const rBasePow = getStagePower('red') + rHpMod;
+  // Đẩy Lẻ 1-3-1 nhận thưởng nhẹ khi giao tranh nhỏ lẻ (1–3 người) ở cánh!
+  const isSmallSkirmish = Math.max(bAlive.length, rAlive.length) <= 3;
+  const bSplitWcEff = L.winCond === 'auto' ? getNaturalAutoWinCond(L.analysis.blue.comp.id) : L.winCond;
+  const rSplitWcEff = getNaturalAutoWinCond(L.analysis.red.comp.id);
+  const bSplitSkirmish = (isSmallSkirmish && bSplitWcEff === 'split' && evalWinCondFit(L.analysis.blue.comp.id, 'split', M?.draft?.bluePicks).status === 'match')
+    ? (L.winCond === 'auto' ? 0.7 : 1.4)
+    : 0;
+  const rSplitSkirmish = (isSmallSkirmish && rSplitWcEff === 'split' && evalWinCondFit(L.analysis.red.comp.id, 'split', M?.draft?.redPicks).status === 'match')
+    ? 1.1
+    : 0;
+  const bBasePow = getStagePower('blue') + bHpMod + headcountDiff + bonusBlue + fogCombatDiff + ultFightDiff + spellDiff + defItemDiff + shieldDiff + bSplitSkirmish;
+  const rBasePow = getStagePower('red') + rHpMod + rSplitSkirmish;
   const rawEdge = bBasePow - rBasePow;
   // Lợi thế vượt quá 7 điểm giảm dần biên độ để đội kém 2 OVR vẫn có thể giao tranh ăn miếng trả miếng & lật kèo!
   const scaledEdge = Math.sign(rawEdge) * (Math.abs(rawEdge) <= 7 ? Math.abs(rawEdge) : 7 + (Math.abs(rawEdge) - 7) * 0.45);
@@ -34928,7 +34970,7 @@ function executeResolvedPlay(play) {
         const tf = simulateTeamfight(
           play.x, play.y, bSquad, rSquad,
           `${play.title} (${bAliveSq.length}v${rAliveSq.length})`,
-          (L.analysis.blue.comp.id === 'engage' ? 2.0 : 0) + objJglBonus + balancedObjBonus + topRiverPrepMod + arrivalCombatDiff + redTrapBonus - frozenCount * 1.4
+          (L.analysis.blue.comp.id === 'engage' ? 1.2 : 0) + objJglBonus + balancedObjBonus + topRiverPrepMod + arrivalCombatDiff + redTrapBonus - frozenCount * 1.4
         );
         if (stayBlueG > 0) {
           addLiveLog(`💰 Các đường không bỏ lane vẫn farm & bào trụ thu về +${stayBlueG}G!`, '#FACC15');
@@ -36774,7 +36816,7 @@ function liveMatchTick() {
     );
     const stanceFarmMod = (u.side === 'blue' && L.stance === 'safe') ? 1.08 : 1.0;
     const protectCarryMod = (u.side === 'blue' && L.winCond === 'protect' && wcFit.status === 'match')
-      ? (isAdc ? 1.16 : (!isSup && !isJgl ? 0.97 : 1.0))
+      ? (isAdc ? 1.16 : (!isSup && !isJgl ? 0.94 : 1.0))
       : 1.0;
     const supProtectAdcMod = (u.side === 'blue' && isAdc && L.laneOrders?.SUP?.mode === 'protect') ? 1.08 : 1.0;
     let laneOrderFarmMod = 1.0;
@@ -38027,7 +38069,8 @@ function liveMatchTick() {
         const orderTowerMult = bAtTurret.length > 0 ? ((isBlueLanePush ? 1.34 : 1.0) * (adcRotateHere && bAtTurret.some(u => u.idx === 3) ? 1.24 : 1.0)) : 1.0;
         const bMelterMult = bAtTurret.some(u => u.ch.id === 'volibear') ? 1.28 : (bAtTurret.some(u => TOWER_MELTER_CHAMPS.has(u.ch.id)) ? 1.22 : 1.0);
         const bGrubsMult = bAtTurret.length > 0 ? getGrubsTowerBonusMult('blue', L, era) : 1.0;
-        const dps = (13 + min * 1.35) * eraTowerDps * atkCount * bBaronMult * bGrubsMult * (bAtTurret.length > 0 && L.stance === 'aggro' ? 1.12 : 1) * splitSideBoost * orderTowerMult * bMelterMult * plateMult * defMult;
+        const pokeSiegeMult = (bAtTurret.length > 0 && L.winCond === 'poke' && wcFit.status === 'match') ? 1.12 : 1.0;
+        const dps = (13 + min * 1.35) * eraTowerDps * atkCount * bBaronMult * bGrubsMult * (bAtTurret.length > 0 && L.stance === 'aggro' ? 1.12 : 1) * splitSideBoost * orderTowerMult * pokeSiegeMult * bMelterMult * plateMult * defMult;
         if (L.tickCount % 5 === 0 && bAtTurret.length) {
           L.fx.push({ type: 'line', x1: bAtTurret[0].x, y1: bAtTurret[0].y, x2: rFront.obj.x, y2: rFront.obj.y, color: '#0AC8B9', a: 0.75 });
         } else if (L.tickCount % 7 === 0 && uncontestedMinions) {
