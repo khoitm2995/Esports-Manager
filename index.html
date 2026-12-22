@@ -34431,6 +34431,10 @@ function startPreObjSetup(kind, title, desc, x, y, spawnAt) {
     lastVisionCheckAt: 0,
     blueScoutAttempted: null,
     blueScoutedAt: 0,
+    forceFightDone: false,
+    forceFightResult: null,
+    lastWardActionAt: -99,
+    lastSweepActionAt: -99,
     startedAt: L.sec
   };
   SFX.play('click');
@@ -34475,6 +34479,145 @@ function togglePreObjSetupEdit() {
   if (!st) return;
   st.editOpen = !st.editOpen;
   renderKeyMomentBar();
+}
+
+function preObjSetupAction(action) {
+  const L = M?.live;
+  const st = L?.objSetup;
+  if (!L || !st || L.ended || L.keyMoment || L.sec >= st.spawnAt) return;
+
+  const squadAll = L.units.filter(u => u.side === 'blue' && u.alive && (st.blueIdxs || []).includes(u.idx) && !u.recallTask);
+  const arrived = squadAll.filter(u => Math.hypot(u.x - st.x, u.y - st.y) <= 0.25);
+
+  if (action === 'call_more') {
+    const curSize = clamp(Number(st.blueSize) || 0, 0, 5);
+    if (curSize >= 5) return toast('Đã đủ cả 5/5 người tại khu vực mục tiêu!', '#94A3B8');
+    const prevIdxs = new Set(st.blueIdxs || []);
+    const nextSize = curSize + 1;
+    st.decided = true;
+    st.editOpen = false;
+    st.blueSize = nextSize;
+    st.blueIdxs = getSquadIdxsForSize(nextSize, st.kind);
+    const addedRoles = st.blueIdxs.filter(i => !prevIdxs.has(i)).map(i => ROLES[i]);
+    const leftSec = Math.max(1, Math.ceil(st.spawnAt - L.sec));
+    SFX.play('click');
+    addLiveLog(`➕ [GỌI THÊM NGƯỜI -${leftSec}s] Điều thêm ${addedRoles.join('+') || 'đồng đội'} lên tụ quân tại ${st.title} (${nextSize}/5 người)!`, '#38BDF8');
+    tryAutoScoutPreObjPit(st, L);
+    renderKeyMomentBar();
+    return;
+  }
+
+  if (action === 'ward') {
+    const wardCd = Math.ceil(((st.lastWardActionAt ?? -99) + 6) - L.sec);
+    if (wardCd > 0) return toast(`Đang giãn cách cắm mắt (${wardCd}s)!`, '#F97316');
+    const cost = 10;
+    if (L.energy < cost) return toast(`Chưa đủ Năng Lượng Chiến Thuật (cần ${cost}đ)!`, '#E84057');
+    const actors = arrived.length ? arrived : squadAll.filter(u => Math.hypot(u.x - st.x, u.y - st.y) <= 0.36);
+    if (!actors.length) return toast('Chưa có đồng đội nào tiến gần hang để cắm mắt — chờ thêm vài giây!', '#F97316');
+    const placer = actors.find(u => (u.controlStock || 0) > 0 && unitHasWardCharge(u, true))
+      || actors.find(u => unitHasWardCharge(u, false));
+    if (!placer) return toast('Các tướng quanh hang đang hết điểm mắt — cần Biến Về hoặc chờ hồi mắt!', '#F97316');
+    const zone = st.kind === 'dragon' ? 'dragon' : 'baron';
+    const isCtrl = (placer.controlStock || 0) > 0 && unitHasWardCharge(placer, true);
+    const offsets = [
+      { dx: -0.055, dy: -0.045 },
+      { dx: 0.065, dy: -0.025 },
+      { dx: 0.015, dy: -0.072 },
+      { dx: -0.025, dy: 0.062 },
+      { dx: 0.055, dy: 0.048 }
+    ];
+    let placed = null;
+    for (let k = 0; k < offsets.length; k++) {
+      const off = offsets[(k + (st.blueWardsPlaced || 0)) % offsets.length];
+      const wx = clamp(st.x + off.dx, 0.10, 0.90);
+      const wy = clamp(st.y + off.dy, 0.10, 0.90);
+      const tooClose = L.wards.some(w => w.side === 'blue' && w.expiresAt > L.sec && Math.hypot(w.x - wx, w.y - wy) < 0.035);
+      if (!tooClose) {
+        placed = placeWardAtPoint('blue', zone, wx, wy, isCtrl, placer);
+        if (placed) break;
+      }
+    }
+    if (!placed) {
+      const off = offsets[(st.blueWardsPlaced || 0) % offsets.length];
+      placed = placeWardAtPoint('blue', zone, clamp(st.x + off.dx, 0.10, 0.90), clamp(st.y + off.dy, 0.10, 0.90), isCtrl, placer);
+    }
+    if (!placed) return toast('Không thể cắm thêm mắt ngay lúc này!', '#F97316');
+    L.energy = Math.max(0, L.energy - cost);
+    st.lastWardActionAt = L.sec;
+    st.blueWardsPlaced = (st.blueWardsPlaced || 0) + 1;
+    st.blueWarded = true;
+    SFX.play('ward');
+    addLiveLog(`👁️ [CẮM MẮT TỤ QUÂN] ${placer.p.name} (${ROLES[placer.idx]}) đặt ${isCtrl ? '💎 Mắt Tím' : '🟡 Mắt Vật Tổ'} kiểm soát quanh ${st.title}!`, '#38BDF8');
+    renderKeyMomentBar();
+    updateLiveHudAndBoard();
+    return;
+  }
+
+  if (action === 'sweep') {
+    const sweepCd = Math.ceil(((st.lastSweepActionAt ?? -99) + 8) - L.sec);
+    if (sweepCd > 0) return toast(`Đang giãn cách quét mắt (${sweepCd}s)!`, '#F97316');
+    const actors = arrived.length ? arrived : squadAll.filter(u => Math.hypot(u.x - st.x, u.y - st.y) <= 0.36);
+    if (!actors.length) return toast('Chưa có đồng đội nào tiến gần hang để quét mắt — chờ thêm vài giây!', '#F97316');
+    const sweeper = actors.find(u => u.trinket === 'oracle_lens' && (u.oracleCharges || 0) >= 1)
+      || actors.find(u => isUnitOracleActive(u));
+    if (!sweeper) return toast('Chưa có tướng nào quanh hang mang Máy Quét Oracle sẵn sàng!', '#F97316');
+    if (sweeper.trinket === 'oracle_lens' && (sweeper.oracleCharges || 0) >= 1 && !isUnitOracleActive(sweeper)) {
+      activateUnitOracleLens(sweeper, { avoidAttackWards: false, label: `Quét hang ${st.title}`, silent: true });
+    }
+    const beforeCnt = L.wards.filter(w => w.side === 'red' && w.expiresAt > L.sec && Math.hypot(w.x - st.x, w.y - st.y) <= 0.25).length;
+    L.blueSweepBuffUntil = Math.max(L.blueSweepBuffUntil || 0, L.sec + 24);
+    L.sweeps.push({ side: 'blue', x: st.x, y: st.y, r: 0.18, until: L.sec + 5 });
+    L.wards.filter(w => w.side === 'red' && w.expiresAt > L.sec && Math.hypot(w.x - st.x, w.y - st.y) <= 0.25).forEach(ew => {
+      ew.disabledUntil = Math.max(ew.disabledUntil || 0, L.sec + 6);
+      ew.revealedUntil = Math.max(ew.revealedUntil || 0, L.sec + 6);
+      damageWardByBasicAttack(ew, sweeper, ew.hp || 4);
+    });
+    const afterCnt = L.wards.filter(w => w.side === 'red' && w.expiresAt > L.sec && Math.hypot(w.x - st.x, w.y - st.y) <= 0.25).length;
+    const cleared = Math.max(0, beforeCnt - afterCnt);
+    st.lastSweepActionAt = L.sec;
+    st.blueWardsCleared = (st.blueWardsCleared || 0) + cleared;
+    SFX.play('ward');
+    addLiveLog(`🧹 [QUÉT MẮT TỤ QUÂN] ${sweeper.p.name} (${ROLES[sweeper.idx]}) quét sạch khu vực ${st.title}${cleared > 0 ? ` — phá ${cleared} mắt địch!` : ' (chưa phát hiện mắt địch ẩn)!'}`, '#2DD4BF');
+    renderKeyMomentBar();
+    return;
+  }
+
+  if (action === 'force_fight') {
+    if (st.forceFightDone) return toast('Đã ép giao tranh trong đợt tụ quân này!', '#94A3B8');
+    const cost = 25;
+    if (L.energy < cost) return toast(`Chưa đủ Năng Lượng Chiến Thuật (cần ${cost}đ)!`, '#E84057');
+    if (arrived.length < 1) return toast('Chưa có ai tụ quân tới hang — chờ đồng đội tới trước khi ép giao tranh!', '#F97316');
+    const redNear = L.units.filter(u => u.side === 'red' && u.alive && !u.recallTask && Math.hypot(u.x - st.x, u.y - st.y) <= 0.29);
+    if (!redNear.length) {
+      addLiveLog(`👀 [CHƯA CÓ ĐỊCH QUANH HANG] ${arrived.length} thành viên đã ép sẵn tại ${st.title} nhưng chưa phát hiện quân địch tiến vào — hoàn lại năng lượng!`, '#FDE047');
+      toast('Chưa có địch quanh hang để ép giao tranh — tranh thủ cắm/quét mắt!', '#FDE047');
+      return;
+    }
+    L.energy = Math.max(0, L.energy - cost);
+    st.forceFightDone = true;
+    const visBonus = ((L.blueSweepBuffUntil || 0) > L.sec ? 2.8 : 0) + (st.visionOwner === 'blue' ? 1.8 : 0);
+    const numBonus = Math.max(0, arrived.length - redNear.length) * 1.2;
+    const leftSec = Math.max(1, Math.ceil(st.spawnAt - L.sec));
+    const label = `⚔️ Ép giao tranh trước ${st.title} (-${leftSec}s · ${arrived.length}v${redNear.length})`;
+    L.fx.push({ type: 'ring', x: st.x, y: st.y, r: 8, maxR: 42, color: '#EF4444', a: 1 });
+    SFX.play('tactic');
+    const tf = simulateTeamfight(st.x, st.y, arrived, redNear, label, visBonus + numBonus);
+    st.forceFightResult = tf.winner;
+    if (tf.winner === 'blue') {
+      st.visionOwner = 'blue';
+      L.blueSweepBuffUntil = Math.max(L.blueSweepBuffUntil || 0, L.sec + 12);
+      addLiveLog(`🔥 [ÉP GIAO TRANH THẮNG -${leftSec}s!] ${M.blue.short} chủ động mở combat (${arrived.length}v${redNear.length}) quét tan đội hình địch quanh ${st.title} (Hạ ${tf.rDeaths} • Mất ${tf.bDeaths}) — làm chủ hoàn toàn khu vực!`, '#22C55E');
+    } else if (tf.winner === 'red') {
+      st.visionOwner = 'red';
+      addLiveLog(`⚠️ [ÉP GIAO TRANH THẤT BẠI -${leftSec}s] Pha mở combat (${arrived.length}v${redNear.length}) trước ${st.title} bị ${M.red.short} phản công (Mất ${tf.bDeaths} • Hạ ${tf.rDeaths})!`, '#E84057');
+    } else {
+      addLiveLog(`⚔️ [GIAO TRANH HÒA -${leftSec}s] Hai đội giằng co quanh ${st.title} (Hạ ${tf.rDeaths} • Mất ${tf.bDeaths}).`, '#FACC15');
+    }
+    L.paused = false;
+    updateControlButtons?.();
+    renderKeyMomentBar();
+    updateLiveHudAndBoard();
+  }
 }
 
 function setKeyMomentSquadSize(sz) {
@@ -34730,15 +34873,34 @@ function renderKeyMomentBar() {
             ? ` · <span style="color:#86EFAC;">👁️ ${setupIntel.sourceLabel || 'Soi hang'}: 0 địch trong khu vực tranh chấp!</span>`
             : ' · 🏃 Đang di chuyển ra hang tập trung...');
       }
+      const squadBlueAll = L.units.filter(u => u.side === 'blue' && u.alive && (setup.blueIdxs || []).includes(u.idx) && !u.recallTask);
+      const nearBlue = squadBlueAll.filter(u => Math.hypot(u.x - setup.x, u.y - setup.y) <= 0.36);
+      const canWardSetup = !L.ended && nearBlue.length > 0 && L.energy >= 10 && L.sec >= ((setup.lastWardActionAt ?? -99) + 6)
+        && nearBlue.some(u => ((u.controlStock || 0) > 0 && unitHasWardCharge(u, true)) || unitHasWardCharge(u, false));
+      const wardCdLeft = Math.max(0, Math.ceil(((setup.lastWardActionAt ?? -99) + 6) - L.sec));
+      const canSweepSetup = !L.ended && nearBlue.length > 0 && L.sec >= ((setup.lastSweepActionAt ?? -99) + 8)
+        && nearBlue.some(u => (u.trinket === 'oracle_lens' && (u.oracleCharges || 0) >= 1) || isUnitOracleActive(u));
+      const sweepCdLeft = Math.max(0, Math.ceil(((setup.lastSweepActionAt ?? -99) + 8) - L.sec));
+      const canCallMore = !L.ended && (setup.blueSize || 0) < 5;
+      const canForceFight = !L.ended && !setup.forceFightDone && bArr >= 1 && L.energy >= 25;
+      const fightLbl = setup.forceFightDone
+        ? (setup.forceFightResult === 'blue' ? '✅ Đã ép thắng' : setup.forceFightResult === 'red' ? '❌ Đã ép thua' : '⚔️ Đã ép combat')
+        : `💥 Ép Giao Tranh (${bArr > 0 ? (visEnemyCnt > 0 ? `${bArr}v${visEnemyCnt} · ` : `${bArr} người · `) : ''}25đ)`;
       mount.innerHTML = `
-        <div class="key-moment-bar" style="padding:7px 11px;border-color:rgba(56,189,248,0.5);background:rgba(15,23,42,0.88);">
-          <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="key-moment-bar" style="padding:8px 11px;border-color:rgba(56,189,248,0.58);background:linear-gradient(135deg,rgba(14,116,144,0.22),rgba(15,23,42,0.92));">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <div class="flex items-center gap-2" style="font-size:11.5px;">
               ${renderAsset('map', objImgId, setup.title, '#38bdf8', 'asset-sm')}
               <span class="badge tier-A" style="background:rgba(56,189,248,0.18);color:#7DD3FC;border-color:#38BDF8;">⏳ ${setup.title} ra sau ${leftSec}s</span>
               <span>Chuẩn bị: <b class="text-cyan">${setup.blueSize > 0 ? `${setup.blueSize} người (${rolesTxt})` : 'Để sau (0)'}</b><span class="text-muted">${visDoneTxt}</span></span>
             </div>
             <div class="flex items-center gap-1">${farSetupBtn}<button class="btn btn-sm btn-ghost" style="padding:2px 8px;font-size:10px;" onclick="togglePreObjSetupEdit()">✏️ Đổi quân số</button></div>
+          </div>
+          <div class="km-actions-grid">
+            <button class="btn btn-sm" style="border-color:rgba(56,189,248,0.65);color:#BAE6FD;background:rgba(14,116,144,0.25);" ${canWardSetup ? '' : 'disabled'} onclick="preObjSetupAction('ward')" title="Cử đồng đội gần hang cắm Mắt Tím (nếu có) hoặc Mắt Vật Tổ kiểm soát quanh mục tiêu (10đ)">👁️ Cắm Mắt ${wardCdLeft > 0 ? `(${wardCdLeft}s)` : '(10đ)'}</button>
+            <button class="btn btn-sm" style="border-color:rgba(45,212,191,0.65);color:#99F6E4;background:rgba(15,118,110,0.25);" ${canSweepSetup ? '' : 'disabled'} onclick="preObjSetupAction('sweep')" title="Kích hoạt Máy Quét Oracle tại hang để dọn sạch mắt địch (0đ)">🧹 Quét Mắt ${sweepCdLeft > 0 ? `(${sweepCdLeft}s)` : '(0đ)'}</button>
+            <button class="btn btn-sm btn-red" style="${canForceFight ? 'border-color:#EF4444;box-shadow:0 0 10px rgba(239,68,68,0.3);' : ''}" ${canForceFight ? '' : 'disabled'} onclick="preObjSetupAction('force_fight')" title="Chủ động ép giao tranh ngay trước khi mục tiêu xuất hiện (cần đã tụ quân tại hang, lợi thế khi đã quét mắt / đông người hơn)">${fightLbl}</button>
+            <button class="btn btn-sm btn-cyan" ${canCallMore ? '' : 'disabled'} onclick="preObjSetupAction('call_more')" title="Điều thêm 1 thành viên nữa di chuyển lên khu vực mục tiêu tranh chấp">➕ Gọi Thêm Người (${setup.blueSize || 0}/5)</button>
           </div>
         </div>`;
     }
