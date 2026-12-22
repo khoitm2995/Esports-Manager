@@ -28410,22 +28410,27 @@ function getStagePower(side) {
   if (side === 'blue' && L.blueSweepBuffUntil > L.sec) visionMod += 1.0;
   if (side === 'red' && L.redSweepBuffUntil > L.sec) visionMod += 1.0;
 
-  // Rebalanced Stance + Win Condition + Counter-Play Modifiers
+  // Rebalanced Stance + Tempo (Early Snowball / Mid Control / Late Scaling) Modifiers
   let tacticMod = 0;
   const compId = an.comp.id;
   if (side === 'blue') {
+    const bTeamGoldNow = L.units.filter(u => u.side === 'blue').reduce((s, u) => s + (u.gold || 0), 0);
+    const rTeamGoldNow = L.units.filter(u => u.side === 'red').reduce((s, u) => s + (u.gold || 0), 0);
+    const blueGoldLead = bTeamGoldNow - rTeamGoldNow;
     if (L.stance === 'aggro') {
-      if ((compId === 'protect' || compId === 'poke') && min < 18) tacticMod -= 3.6;
-      else if (visDiff < 0) tacticMod -= 2.6;
-      else tacticMod += min < 16 ? 1.8 : 0.9;
+      if ((compId === 'protect' || compId === 'poke') && min < 18) tacticMod -= 2.6;
+      else if (compId === 'snowball' && min < 18) tacticMod += 2.4;
+      else if (compId === 'snowball' && min >= 25) tacticMod -= 1.0;
+      else if (blueGoldLead <= -3000) tacticMod += 0.3;
+      else tacticMod += min < 16 ? 1.8 : 1.0;
     } else if (L.stance === 'safe') {
       if (compId === 'snowball' && min < 18) tacticMod -= 2.8;
       else if ((compId === 'protect' || compId === 'poke') && min >= 14) tacticMod += 2.6;
-      else tacticMod += min >= 20 ? 1.0 : -1.0;
+      else if (min < 16) tacticMod -= 1.0;
     } else if (L.stance === 'balanced') {
-      if ((compId === 'engage' || compId === 'split') && min >= 14 && min < 26) tacticMod += 1.2;
+      if ((compId === 'engage' || compId === 'split') && min >= 12 && min < 26) tacticMod += 1.4;
       else if (compId === 'snowball' && min < 16) tacticMod -= 1.2;
-      else if ((compId === 'protect' || compId === 'poke') && min >= 20) tacticMod -= 1.2;
+      else if ((compId === 'protect' || compId === 'poke') && min >= 20) tacticMod -= 0.8;
     }
     const wcFit = evalWinCondFit(compId, L.winCond, M?.draft?.bluePicks);
     tacticMod += wcFit.mod;
@@ -28572,6 +28577,7 @@ function startLiveRiftGame() {
     showAllTacCards: false,
     stance: 'balanced',
     balancedHoldSec: 0,
+    safeHoldSec: 0,
     bushActionMode: 'menu', // 'menu' | 'stealth' | 'control' | 'ambush' (tối ưu cho điện thoại & PC!)
     bushMenu: null,         // { bush, leftPct, topPct }
     structMenu: null,       // { struct, leftPct, topPct, extraIdxs: [] }
@@ -32120,23 +32126,32 @@ function updateControlButtons() {
       notes.push(`<span class="${col}">🧭 ${WIN_COND_LABELS[L.winCond]}: <b>${wcFit.label}</b></span>`);
     }
     if (L.stance === 'aggro') {
-      const bW = L.wards.filter(w => w.side === 'blue' && w.expiresAt > L.sec).length;
-      const rW = L.wards.filter(w => w.side === 'red' && w.expiresAt > L.sec).length;
+      const blueGoldLead = L.units.filter(u => u.side === 'blue').reduce((s, u) => s + (u.gold || 0), 0) - L.units.filter(u => u.side === 'red').reduce((s, u) => s + (u.gold || 0), 0);
+      const anyFlankWard = ['top', 'mid', 'bot'].some(ln => hasLaneBushWard('blue', ln));
       if ((compId === 'protect' || compId === 'poke') && L.sec < 1080) {
-        notes.push('<span class="text-red">⚠️ Hổ Báo sớm với đội hình Late/Cấu Rỉa (-3.6 lực)</span>');
-      } else if (bW < rW) {
-        notes.push('<span class="text-red">⚠️ Hổ Báo khi thua mắt (-2.6 lực & dễ bị phản gank)</span>');
+        notes.push('<span class="text-red">⚠️ Hổ Báo sớm với đội hình Late/Cấu Rỉa (-2.6 lực)</span>');
+      } else if (compId === 'snowball' && L.sec >= 1500) {
+        notes.push('<span class="text-orange">⏳ Snowball quá 25p đang hụt hơi (-1.0 lực)</span>');
+      } else if (compId === 'snowball' && L.sec < 1080) {
+        notes.push('<span class="text-green">🔥 Hổ Báo đúng nhịp Snowball (+2.4 lực, +10% vàng hạ gục/giáp trụ)</span>');
       } else {
-        notes.push('<span class="text-orange">🔥 Hổ Báo: +Đẩy trụ & ép Tốc Biến • ⚠️ -16% né gank ngược</span>');
+        notes.push(`<span class="text-orange">🔥 Hổ Báo: +15% đẩy, +12% trụ, +10% vàng hạ gục/giáp trụ${!anyFlankWard ? ' • ⚠️ thiếu mắt cánh (dễ bị gank)' : ''}${blueGoldLead <= -3000 ? ' • ⚠️ đang thua vàng nặng' : ''}</span>`);
       }
     } else if (L.stance === 'safe') {
-      notes.push('<span class="text-cyan">🛡️ An Toàn: +12% Farm, né ~65% khi có mắt defense (50% nền)</span>');
+      const sHold = L.safeHoldSec || 0;
+      const isScalingNow = (compId === 'protect' || compId === 'poke') && L.sec >= 840;
+      const safeWarn = (sHold >= 180 && (!isScalingNow || sHold >= 300))
+        ? ` · <b class="text-red">⚠️ Ôm trụ quá lâu (AI +${sHold >= 300 ? '1.0' : '0.5'} lực)</b>`
+        : '';
+      notes.push(`<span class="text-cyan">🛡️ An Toàn: +8% Farm, né 38% nền (+30% mắt defense), -18% sát thương trụ${L.sec < 840 ? ' • -0.9 mục tiêu sớm' : ''}${safeWarn}</span>`);
     } else if (L.stance === 'balanced') {
       const holdSec = L.balancedHoldSec || 0;
-      const staticWarn = holdSec >= 180
-        ? ` · <b class="text-red">⚠️ AI địch bắt bài nhịp tĩnh (+${holdSec >= 300 ? '1.0' : '0.6'} lực) — hãy đổi nhịp!</b>`
+      const minNow = L.sec / 60;
+      const balOffRhythm = (compId === 'snowball' && minNow < 18) || ((compId === 'protect' || compId === 'poke') && minNow >= 20) || minNow < 12 || minNow >= 26;
+      const staticWarn = (holdSec >= 180 && balOffRhythm)
+        ? ` · <b class="text-red">⚠️ Lệch nhịp quá lâu (AI +${holdSec >= 300 ? '1.0' : '0.5'} lực) — hãy đổi thế!</b>`
         : '';
-      notes.push(`<span class="text-cyan">⚖️ Cân Bằng: +15% ⚡, +18% mắt, +25% hồi Tilt, +1.2 mục tiêu${staticWarn}</span>`);
+      notes.push(`<span class="text-cyan">⚖️ Cân Bằng: +15% ⚡, +18% mắt, +25% hồi Tilt, +1.2/+1.6 mục tiêu${staticWarn}</span>`);
     }
     if ((L.redAI?.counterBonus || 0) > 0 && L.redAI?.lastNote) {
       notes.push(`<span class="text-red">🧠 ${escHtml(L.redAI.lastNote)}</span>`);
@@ -32869,7 +32884,8 @@ function killUnit(victim, killer, assisters = [], x = null, y = null) {
     if (killer?.side === 'blue') L.energy = Math.min(L.maxEnergy, L.energy + 4);
     if (killer?.side) recordFeatProgress(killer.side, 'firstBlood');
   }
-  const killGold = isFB ? (era.combat.fbGold || 400) : (era.combat.killGold || 300);
+  const baseKillGold = isFB ? (era.combat.fbGold || 400) : (era.combat.killGold || 300);
+  const killGold = (killer?.side === 'blue' && L.stance === 'aggro') ? Math.round(baseKillGold * 1.10) : baseKillGold;
   const validAssists = assisters.filter(u => u && u !== killer && u.side === killer?.side);
   const victimTeamAvgLvl = L.units.filter(u => u.side === victim.side).reduce((s, u) => s + (u.lvl || 1), 0) / 5;
   const killerShutdownShare = validAssists.length && shutdownGold >= 250 ? Math.round(shutdownGold * 0.80) : shutdownGold;
@@ -32988,15 +33004,22 @@ function damageStructure(defenderSide, lane, dmg, attackers, label = '', opts = 
     const curPlatesBroken = Math.min(5, Math.floor((1 - obj.hp / obj.maxHp) * 5));
     const newlyBroken = Math.max(0, curPlatesBroken - prevPlatesBroken);
     if (newlyBroken > 0) {
+      const aggroPlateMult = (atkSide === 'blue' && L.stance === 'aggro') ? 1.10 : 1.0;
       if (opts.isHeraldCharge) {
-        const heraldPlateG = Math.round(newlyBroken * 125 * plateGoldMult);
+        const heraldPlateG = Math.round(newlyBroken * 125 * plateGoldMult * aggroPlateMult);
         awardTeamGold(atkSide, heraldPlateG, hasChampAttackers ? attackers : null);
         addLiveLog(`💰 [GIÁP TRỤ SỨ GIẢ] ${atkSide === 'blue' ? M.blue.short : M.red.short} bóc ${newlyBroken} lớp giáp trụ T1 đường ${lane.toUpperCase()} (+${heraldPlateG}G)!`, '#FACC15');
       } else if (plateGoldMult > 1.0) {
-        const bonusPlateG = Math.round(newlyBroken * 135 * (plateGoldMult - 1.0));
+        const bonusPlateG = Math.round(newlyBroken * 135 * (plateGoldMult - 1.0) * aggroPlateMult);
         if (bonusPlateG > 0) {
           awardTeamGold(atkSide, bonusPlateG, hasChampAttackers ? attackers : null);
           addLiveLog(`💰 [GIÁP TRỤ VÀNG] ${atkSide === 'blue' ? M.blue.short : M.red.short} bóc ${newlyBroken} lớp giáp trụ T1 đường ${lane.toUpperCase()} (+${bonusPlateG}G)!`, '#FACC15');
+        }
+      } else if (aggroPlateMult > 1.0) {
+        const aggroPlateG = Math.round(newlyBroken * 125 * 0.10);
+        if (aggroPlateG > 0) {
+          awardTeamGold(atkSide, aggroPlateG, hasChampAttackers ? attackers : null);
+          addLiveLog(`🔥 [GIÁP TRỤ HỔ BÁO] ${M.blue.short} ép bóc ${newlyBroken} lớp giáp trụ T1 ${lane.toUpperCase()} (+${aggroPlateG}G thưởng)!`, '#F59E0B');
         }
       }
     }
@@ -34832,7 +34855,9 @@ function executeResolvedPlay(play) {
       const rActiveWards = L.wards.filter(w => w.side === 'red' && w.expiresAt > L.sec).length
         + (L.scuttleShrines || []).filter(sh => sh.side === 'red' && sh.expiresAt > L.sec).length * 1.5;
       const visDiff = bActiveWards - rActiveWards;
-      const balancedObjRaw = L.stance === 'balanced' ? (visDiff >= 1 ? 1.6 : 1.2) : 0;
+      const balancedObjRaw = L.stance === 'balanced'
+        ? (visDiff >= 1 ? 1.6 : 1.2)
+        : (L.stance === 'safe' && min < 14 ? -0.9 : 0);
       const balancedObjBonus = balancedObjRaw * (0.48 + 0.52 * bAliveRatio);
 
       // Trường hợp 1 mình Rừng ăn lẻ gặp đối thủ kéo >1 người tranh chấp:
@@ -35491,14 +35516,24 @@ function runRedAIAdaptation() {
     bonus += 2.2;
     reasons.push('bắt bài lối đánh lệch đội hình');
   }
-  if (L.stance === 'aggro' && (rWards >= bWards || ((compId === 'protect' || compId === 'poke') && min < 18))) {
+  const blueFlankWardedCnt = ['top', 'mid', 'bot'].filter(ln => hasLaneBushWard('blue', ln)).length;
+  const redFlankVisionEdge = (rWards > bWards) || (blueFlankWardedCnt === 0 && (L.redSweepBuffUntil || 0) > L.sec);
+  if (L.stance === 'aggro' && (redFlankVisionEdge || ((compId === 'protect' || compId === 'poke') && min < 18))) {
     bonus += 1.6;
-    reasons.push('cài bẫy phản công thế Hổ Báo');
+    reasons.push('khai thác thế Hổ Báo thiếu tầm nhìn cánh');
   }
-  if (L.stance === 'balanced' && (L.balancedHoldSec || 0) >= 180) {
+  const balOffRhythm = (compId === 'snowball' && min < 18) || ((compId === 'protect' || compId === 'poke') && min >= 20) || min < 12 || min >= 26;
+  if (L.stance === 'balanced' && balOffRhythm && (L.balancedHoldSec || 0) >= 180) {
     const isLongStatic = (L.balancedHoldSec || 0) >= 300;
-    bonus += isLongStatic ? 1.0 : 0.6;
-    reasons.push(isLongStatic ? 'bắt bài nhịp Cân Bằng tĩnh tại (≥5 phút)' : 'bắt bài nhịp Cân Bằng tĩnh tại (≥3 phút)');
+    bonus += isLongStatic ? 1.0 : 0.5;
+    reasons.push(isLongStatic ? 'bắt bài giữ Cân Bằng lệch nhịp (≥5 phút)' : 'bắt bài giữ Cân Bằng lệch nhịp (≥3 phút)');
+  }
+  const safeHold = L.safeHoldSec || 0;
+  const safeScalingNow = (compId === 'protect' || compId === 'poke') && min >= 14;
+  if (L.stance === 'safe' && safeHold >= 180 && (!safeScalingNow || safeHold >= 300)) {
+    const isLongSafe = safeHold >= 300;
+    bonus += isLongSafe ? 1.0 : 0.5;
+    reasons.push(isLongSafe ? 'ép bản đồ khi đối thủ ôm trụ quá lâu (≥5 phút)' : 'ép bản đồ khi đối thủ chơi An Toàn lệch nhịp (≥3 phút)');
   }
   if (min < 6.5) {
     // Early game: Red AI mirrors player and focuses on lane bush wards to block Blue ganks!
@@ -35652,7 +35687,7 @@ function runRedAIAdaptation() {
           addLiveLog(`🔴 [AI PHỤC KÍCH] ${M.red.short} đã rải mắt & quét sạch tầm nhìn trước — phục kích bắt lẻ ${vic.p.name}${ambRes.result === 'kill' ? '' : ambRes.result === 'escaped' ? ' nhưng bị thoát' : ' nhưng bị phản đòn' + (ambRes.attackerDied ? ' — ' + killer.p.name + ' bị hạ ngược!' : '')}!`, '#E84057');
         }
       }
-    } else if (L.stance === 'aggro' && rWards >= bWards) {
+    } else if (L.stance === 'aggro' && redFlankVisionEdge) {
       const rJgl = L.units.find(u => u.side === 'red' && u.idx === 1 && u.alive);
       const lane = ['top', 'mid', 'bot'][randInt(0, 2)];
       const blueHasWard = hasLaneBushWard('blue', lane) && (L.redSweepBuffUntil || 0) <= L.sec;
@@ -35677,11 +35712,16 @@ function liveMatchTick() {
   L.tickCount++;
   const min = L.sec / 60;
 
-  // Track Macro 'balanced' hold duration (decays 2x faster on safe/aggro to prevent 1s toggle reset)
+  // Track Macro 'balanced' & 'safe' hold durations (decay 2x faster when switching away to prevent 1s toggle resets)
   if (L.stance === 'balanced') {
     L.balancedHoldSec = (L.balancedHoldSec || 0) + step;
   } else {
     L.balancedHoldSec = Math.max(0, (L.balancedHoldSec || 0) - step * 2);
+  }
+  if (L.stance === 'safe') {
+    L.safeHoldSec = (L.safeHoldSec || 0) + step;
+  } else {
+    L.safeHoldSec = Math.max(0, (L.safeHoldSec || 0) - step * 2);
   }
 
   const era = getSeasonRules(L.eraId || getActiveMatchEraId());
@@ -36732,7 +36772,7 @@ function liveMatchTick() {
       L.roamLanes.includes(u.lane)
       || (uOrder && ['gank', 'roam', 'tele', 'rotate'].includes(uOrder.mode))
     );
-    const stanceFarmMod = (u.side === 'blue' && L.stance === 'safe') ? 1.12 : 1.0;
+    const stanceFarmMod = (u.side === 'blue' && L.stance === 'safe') ? 1.08 : 1.0;
     const protectCarryMod = (u.side === 'blue' && L.winCond === 'protect' && wcFit.status === 'match')
       ? (isAdc ? 1.16 : (!isSup && !isJgl ? 0.97 : 1.0))
       : 1.0;
@@ -38021,7 +38061,7 @@ function liveMatchTick() {
         const farmDefMult = (bDefAtTurret.length > 0 && isBlueLaneFarm) ? 0.82 : 1.0;
         const rMelterMult = rAtTurret.some(u => u.ch.id === 'volibear') ? 1.28 : (rAtTurret.some(u => TOWER_MELTER_CHAMPS.has(u.ch.id)) ? 1.22 : 1.0);
         const rGrubsMult = rAtTurret.length > 0 ? getGrubsTowerBonusMult('red', L, era) : 1.0;
-        const dps = (13 + min * 1.35) * eraTowerDps * atkCount * rBaronMult * rGrubsMult * (bDefAtTurret.length > 0 && L.stance === 'safe' ? 0.78 : 1) * farmDefMult * rSplitSideBoost * rMelterMult * plateMult * defMult;
+        const dps = (13 + min * 1.35) * eraTowerDps * atkCount * rBaronMult * rGrubsMult * (bDefAtTurret.length > 0 && L.stance === 'safe' ? 0.82 : 1) * farmDefMult * rSplitSideBoost * rMelterMult * plateMult * defMult;
         if (L.tickCount % 5 === 0 && rAtTurret.length) {
           L.fx.push({ type: 'line', x1: rAtTurret[0].x, y1: rAtTurret[0].y, x2: bFront.obj.x, y2: bFront.obj.y, color: '#E84057', a: 0.75 });
         } else if (L.tickCount % 7 === 0 && uncontestedRedMinions) {
@@ -38450,14 +38490,14 @@ function liveMatchTick() {
 
             const laneSafeBonus = (laneOrd?.mode === 'farm' ? 0.32 : 0) + (lane === 'bot' && lo.SUP?.mode === 'protect' ? 0.28 : 0);
             const safeEscape = wardBlockedGank || (defT2FreezeSafe && Math.random() < 0.34) || (!defOverextendedBlind && gankSide === 'red' && (
-              (L.stance === 'safe' && Math.random() < 0.50)
+              (L.stance === 'safe' && Math.random() < 0.38)
               || (laneSafeBonus > 0 && Math.random() < laneSafeBonus)
               || (hasWardInZone('blue', 'defense') && L.stance !== 'aggro' && Math.random() < (L.stance === 'safe' ? 0.30 : 0.20))
             ));
             if (!safeEscape) {
               // Đẩy quá cao thiếu mắt bụi (Overextend) bị phạt mạnh -22% tỷ lệ Tốc Biến thoát thân — áp dụng đối xứng cho cả Người Chơi & AI!
               const blueAggroExposed = gankSide === 'red' && (L.stance === 'aggro' || laneOrd?.mode === 'aggro') && !defHasBushWard;
-              const flashEscapeChance = clamp((nearOwnTurret ? 0.76 : 0.52) - (atkSwept ? 0.14 : 0) - (defOverextendedBlind ? 0.22 : 0) - (blueAggroExposed ? 0.14 : 0) - ((roamJoin.length + redRoamJoin.length) ? 0.14 : 0), 0.14, 0.82);
+              const flashEscapeChance = clamp((nearOwnTurret ? 0.76 : 0.52) - (atkSwept ? 0.14 : 0) - (defOverextendedBlind ? 0.22 : 0) - (blueAggroExposed ? 0.10 : 0) - ((roamJoin.length + redRoamJoin.length) ? 0.14 : 0), 0.14, 0.82);
               if (vicHasFlash && Math.random() < flashEscapeChance) {
                 const fCd = getEffectiveSpellCd(vic.spells?.[0] || 'flash', vic);
                 vic.spellCd[0] = fCd;
