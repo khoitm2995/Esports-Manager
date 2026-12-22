@@ -28185,6 +28185,7 @@ function startLiveRiftGame() {
       sweepTimer: 78,
       actionTimer: 46,
       counterBonus: 0,
+      lastPlayAt: 0,
       laneOrders: {
         TOP: { mode: 'farm', target: 'mid', prevMode: 'farm', expiresAt: 0 },
         JGL: { mode: 'farm', target: 'mid', prevMode: 'farm', expiresAt: 0 },
@@ -28729,8 +28730,350 @@ function closeBushPopover() {
     M.live.bushMenu = null;
     M.live.campMenu = null;
     M.live.structMenu = null;
+    M.live.unitMenu = null;
   }
   renderBushPopover();
+}
+
+function getUnitFlashSlotIdx(u) {
+  if (!u || !Array.isArray(u.spells)) return -1;
+  return u.spells.indexOf('flash');
+}
+
+function getUnitFlashCdLeft(u) {
+  const fi = getUnitFlashSlotIdx(u);
+  if (fi < 0) return 0;
+  return Math.max(0, Math.ceil(u.spellCd?.[fi] || 0));
+}
+
+function isUnitFlashReady(u) {
+  const fi = getUnitFlashSlotIdx(u);
+  if (fi < 0) return true; // Tướng không mang Tốc Biến -> không khóa theo CD Tốc Biến
+  return (u.spellCd?.[fi] || 0) <= 0;
+}
+
+function isUnitVisibleOnBlueMap(u, L = M?.live, visSources = null) {
+  if (!u || !L) return false;
+  if (u.side === 'blue') return true;
+  if (!u.alive) return false;
+  if (!L.fogOfWar) return true;
+  if ((L.globalRevealUntil || 0) > L.sec) return true;
+  if ((u.revealedUntil || 0) > L.sec) return true;
+  if ((u.revealedToEnemyByWardUntil || 0) > L.sec) return true;
+  return isPointVisibleToBlue(u.x, u.y, visSources || getBlueVisionSources(L), true, 'champion');
+}
+
+function getBlueAssassinUnit(L = M?.live) {
+  if (!L) return null;
+  const candidates = L.units.filter(u => {
+    if (u.side !== 'blue' || !u.alive || u.recallTask) return false;
+    const style = u.ch?.style || '';
+    const hasBurstSkill = (CHAMP_SKILLS[u.ch?.id] || []).some(sk => sk.kind === 'assassin_burst');
+    return style === 'mid_assassin' || style === 'jgl_carry' || hasBurstSkill;
+  });
+  if (!candidates.length) return null;
+  return candidates.sort((a, b) => {
+    const aIsMidAss = a.ch?.style === 'mid_assassin' ? 0 : 1;
+    const bIsMidAss = b.ch?.style === 'mid_assassin' ? 0 : 1;
+    if (aIsMidAss !== bIsMidAss) return aIsMidAss - bIsMidAss;
+    const aUlt = (a.lvl >= 6 && (a.ultCd || 0) <= 0) ? 0 : 1;
+    const bUlt = (b.lvl >= 6 && (b.ultCd || 0) <= 0) ? 0 : 1;
+    return aUlt - bUlt;
+  })[0];
+}
+
+function toggleUnitMenuExtra(idx) {
+  const um = M?.live?.unitMenu;
+  if (!um) return;
+  um.extraIdxs = Array.isArray(um.extraIdxs) ? um.extraIdxs : [];
+  const p = um.extraIdxs.indexOf(idx);
+  if (p >= 0) um.extraIdxs.splice(p, 1);
+  else um.extraIdxs.push(idx);
+  renderBushPopover();
+}
+
+function orderUnitRecall(roleIdx) {
+  const L = M?.live;
+  if (!L || L.ended) return false;
+  const u = L.units.find(x => x.side === 'blue' && x.idx === roleIdx);
+  if (!u || !u.alive) {
+    toast('⚠️ Tướng đang đếm số, chưa thể Biến Về!', '#F97316');
+    return false;
+  }
+  u.wardTask = null;
+  u.sweepTask = null;
+  u.bloomTask = null;
+  u.farsightTask = null;
+  u.manualCampOrder = null;
+  u.recallTask = { startedAt: L.sec, empowered: !!(L.baronBuff?.side === 'blue' && L.baronBuff.until > L.sec) };
+  u.state = 'recall';
+  SFX.play('click');
+  addLiveLog(`🏠 [BIẾN VỀ] ${u.p.name} (${ROLES[u.idx]}) chủ động Biến Về hồi máu & mua đồ.`, '#38BDF8');
+  toast(`🏠 ${u.p.name} (${ROLES[u.idx]}) đang Biến Về!`, '#38BDF8');
+  updateControlButtons();
+  return true;
+}
+
+function pingEnemyUnitCooldown(roleIdx) {
+  const L = M?.live;
+  if (!L || L.ended) return false;
+  const u = L.units.find(x => x.side === 'red' && x.idx === roleIdx);
+  if (!u) return false;
+  const fCd = getUnitFlashCdLeft(u);
+  const uCd = Math.max(0, Math.ceil(u.ultCd || 0));
+  const fTxt = fCd > 0 ? `MẤT TỐC BIẾN (${fCd}s)` : 'CÒN TỐC BIẾN';
+  const rTxt = u.lvl >= 6 ? (uCd > 0 ? `Mất Chiêu Cuối (${uCd}s)` : 'Còn Chiêu Cuối') : `Lv${u.lvl} (chưa R)`;
+  SFX.play('click');
+  addLiveLog(`📢 [ĐÁNH DẤU ${ROLES[u.idx]} ĐỊCH] ${u.p.name} (${u.ch.name}): ${fTxt} · ${rTxt}!`, fCd > 0 ? '#FACC15' : '#94A3B8');
+  toast(`📢 ${u.ch.name}: ${fTxt} · ${rTxt}`, fCd > 0 ? '#FACC15' : '#94A3B8');
+  return true;
+}
+
+function orderGankOnEnemyUnit(roleIdx, extraIdxs = []) {
+  const L = M?.live;
+  if (!L || L.ended) return false;
+  const enemy = L.units.find(x => x.side === 'red' && x.idx === roleIdx && x.alive);
+  if (!enemy) {
+    toast('⚠️ Mục tiêu địch không còn trên bản đồ!', '#F97316');
+    return false;
+  }
+  const cdLeft = Math.ceil((L.unitGankCdUntil || 0) - L.sec);
+  if (cdLeft > 0) {
+    toast(`⏳ Lệnh gọi gank mục tiêu đang hồi (${cdLeft}s)!`, '#F97316');
+    return false;
+  }
+  const extras = [...new Set(extraIdxs || [])].filter(i => i !== roleIdx || true);
+  const cost = extras.length > 0 ? 22 : 18;
+  if (L.energy < cost) {
+    toast(`Cần ${cost}⚡ Năng Lượng Chiến Thuật để gọi gank ${enemy.ch.name}!`, '#E84057');
+    return false;
+  }
+  const targetLane = getUnitEffectiveLane(enemy, L) === 'jgl' ? 'mid' : getUnitEffectiveLane(enemy, L);
+  const bUnits = L.units.filter(u => u.side === 'blue');
+  const jgl = bUnits.find(u => u.idx === 1 && u.alive);
+  const localIds = targetLane === 'top' ? [0] : targetLane === 'mid' ? [2] : [3, 4];
+  const squad = [...new Set([...(jgl ? [1] : []), ...localIds, ...extras])]
+    .map(i => bUnits.find(u => u.idx === i && u.alive))
+    .filter(Boolean);
+  if (squad.length < 1) {
+    toast('⚠️ Không có đồng đội sống sót để đi gank!', '#F97316');
+    return false;
+  }
+  L.energy = Math.max(0, L.energy - cost);
+  L.unitGankCdUntil = L.sec + 42;
+  const gx = enemy.x, gy = enemy.y;
+  squad.forEach(u => { u.tx = gx; u.ty = gy; u.state = 'gank'; });
+  L.fx.push({ type: 'line', x1: squad[0].x, y1: squad[0].y, x2: gx, y2: gy, color: '#FACC15', a: 1 });
+  SFX.play('tactic');
+
+  const rJgl = L.units.find(u => u.side === 'red' && u.idx === 1 && u.alive);
+  const redGuards = L.units.filter(u => u.side === 'red' && u.alive && u !== enemy && Math.hypot(u.x - gx, u.y - gy) <= 0.24);
+  const redSeesGank = ['top', 'mid', 'bot'].includes(targetLane) && hasLaneBushWard('red', targetLane);
+  let blueSwept = (L.blueSweepBuffUntil || 0) > L.sec || squad.some(u => isUnitOracleActive(u));
+  if (redSeesGank && !blueSwept && jgl && jgl.trinket === 'oracle_lens' && (jgl.oracleCharges || 0) > 0) {
+    if (activateUnitOracleLens(jgl, { avoidAttackWards: true, label: `Gank ${enemy.ch.name}`, silent: true })) {
+      blueSwept = true;
+    }
+  }
+  const enemyNoFlash = !isUnitFlashReady(enemy);
+  const visMod = (redSeesGank && !blueSwept) ? -22 : (blueSwept ? 20 : 12);
+  const flashMod = enemyNoFlash ? 20 : -10;
+  const nearEnemyTower = L.structs?.red?.lanes?.[targetLane]?.some(t => t.alive && Math.hypot(enemy.x - t.x, enemy.y - t.y) <= 0.14);
+  const towerMod = nearEnemyTower ? -16 : 0;
+  const guardMod = redGuards.length * -11;
+  const lead = squad[0];
+  const avgStat = squad.reduce((s, u) => s + (u.p?.stats?.mac || 70) + (u.p?.stats?.mec || 70) * 0.5, 0) / squad.length;
+  const eStat = (enemy.p?.stats?.lan || 70) + (enemy.p?.stats?.men || 70) * 0.5;
+  const prob = clamp(46 + (squad.length - 1) * 11 + visMod + flashMod + towerMod + guardMod + (avgStat - eStat) * 0.4, 15, 92);
+  const roll = Math.random() * 100;
+  const sqNames = squad.map(u => `${u.p.name} (${ROLES[u.idx]})`).join(', ');
+
+  if (roll < prob) {
+    const defRes = tryClutchDefItem(enemy, 800, `Gank vào ${enemy.ch.name}`, 'hook_kick');
+    if (defRes.triggered) {
+      spendCombatCooldowns(squad, [enemy], 0.35);
+      addLiveLog(`🛡️ [GANK HỤT] ${sqNames} ập vào ${enemy.p.name} (${enemy.ch.name}) nhưng địch dùng đồ thủ thoát kịp!`, '#FACC15');
+    } else {
+      const fb = killUnit(enemy, lead, squad.slice(1), gx, gy);
+      squad.forEach((u, i) => { u.dmg += i === 0 ? 620 : 380; });
+      if (['top', 'mid', 'bot'].includes(targetLane)) L.lanePush[targetLane] = clampLanePush(targetLane, L.lanePush[targetLane] + 0.08);
+      addLiveLog(`${fb ? '🩸 CHIẾN CÔNG ĐẦU! ' : ''}🎯 [GANK MỤC TIÊU THÀNH CÔNG!] ${sqNames} bắt gọn ${enemy.p.name} (${enemy.ch.name})${enemyNoFlash ? ' — tận dụng địch mất Tốc Biến!' : ''}!`, '#0AC8B9');
+      if (Math.random() < 0.55) triggerRedCounterPlay('gank', { toLane: targetLane });
+    }
+  } else if (((redSeesGank && !blueSwept) || nearEnemyTower || roll > prob + 18) && (rJgl || redGuards.length)) {
+    // Đánh đổi: bị phản gank / chết ngược / đốt Tốc Biến!
+    const counterAttackers = [rJgl, enemy, ...redGuards].filter((u, i, arr) => u && u.alive && arr.indexOf(u) === i);
+    const vic = squad[Math.random() < 0.60 ? 0 : squad.length - 1];
+    spendCombatCooldowns(squad, counterAttackers, 0.45);
+    const fi = getUnitFlashSlotIdx(vic);
+    if (fi >= 0 && (vic.spellCd?.[fi] || 0) <= 0 && Math.random() < 0.55) {
+      vic.spellCd[fi] = getEffectiveSpellCd('flash', vic);
+      vic.hp = Math.max(Math.round(vic.maxHp * 0.28), Math.round(vic.hp * 0.48));
+      addLiveLog(`⚡ [PHẢN GANK] Pha gank ${enemy.ch.name} bị lộ${redSeesGank && !blueSwept ? ' (dính mắt địch)' : ''}! ${vic.p.name} phải đốt TỐC BIẾN rút lui!`, '#FACC15');
+    } else if (counterAttackers.length) {
+      const killer = counterAttackers[0];
+      const fb = killUnit(vic, killer, counterAttackers.slice(1), gx, gy);
+      killer.dmg += 640;
+      if (['top', 'mid', 'bot'].includes(targetLane)) L.lanePush[targetLane] = clampLanePush(targetLane, L.lanePush[targetLane] - 0.08);
+      addLiveLog(`${fb ? '🩸 CHIẾN CÔNG ĐẦU! ' : ''}💀 [GANK PHẢN ĐÒN — CHẾT NGƯỢC!] Gank ${enemy.ch.name} thất bại${nearEnemyTower ? ' sát trụ địch' : redSeesGank && !blueSwept ? ' do mắt địch' : ''} — ${killer.p.name} phản công hạ gục ${vic.p.name}!`, '#E84057');
+    }
+  } else {
+    const eFi = getUnitFlashSlotIdx(enemy);
+    const burnedEnemyFlash = eFi >= 0 && (enemy.spellCd?.[eFi] || 0) <= 0;
+    if (burnedEnemyFlash) {
+      enemy.spellCd[eFi] = getEffectiveSpellCd('flash', enemy);
+      addLiveLog(`⚡ [GANK ÉP PHÉP] ${sqNames} ập vào ${enemy.p.name} (${enemy.ch.name}) — ép địch mất TỐC BIẾN (${enemy.spellCd[eFi]}s)!`, '#FACC15');
+    } else {
+      // Mất phép bổ trợ / ult nhỏ khi gank hụt
+      spendCombatCooldowns([lead], [enemy], 0.35);
+      addLiveLog(`🎯 [GANK HỤT] ${enemy.p.name} (${enemy.ch.name}) rút lui kịp — ${lead.p.name} tốn bớt chiêu khi truy đuổi.`, '#94A3B8');
+    }
+  }
+  updateLiveHudAndBoard();
+  updateControlButtons();
+  return true;
+}
+
+function orderBurstOnEnemyUnit(roleIdx) {
+  const L = M?.live;
+  if (!L || L.ended) return false;
+  const enemy = L.units.find(x => x.side === 'red' && x.idx === roleIdx && x.alive);
+  if (!enemy) {
+    toast('⚠️ Mục tiêu địch không còn trên bản đồ!', '#F97316');
+    return false;
+  }
+  const assassin = getBlueAssassinUnit(L);
+  if (!assassin) {
+    toast('🗡️ Đội hình hiện tại không có Sát Thủ / tướng dồn sát thương còn sống!', '#F97316');
+    return false;
+  }
+  const cdLeft = Math.ceil((L.unitBurstCdUntil || 0) - L.sec);
+  if (cdLeft > 0) {
+    toast(`⏳ Lệnh dồn sát thương đang hồi (${cdLeft}s)!`, '#F97316');
+    return false;
+  }
+  if (L.energy < 22) {
+    toast('Cần 22⚡ Năng Lượng Chiến Thuật để gọi Sát Thủ dồn sát thương!', '#E84057');
+    return false;
+  }
+  L.energy = Math.max(0, L.energy - 22);
+  L.unitBurstCdUntil = L.sec + 58;
+  assassin.tx = enemy.x;
+  assassin.ty = enemy.y;
+  assassin.state = 'gank';
+  L.fx.push({ type: 'line', x1: assassin.x, y1: assassin.y, x2: enemy.x, y2: enemy.y, color: '#EC4899', a: 1 });
+  SFX.play('skillBurst');
+
+  const redGuards = L.units.filter(u => u.side === 'red' && u.alive && u !== enemy && Math.hypot(u.x - enemy.x, u.y - enemy.y) <= 0.22);
+  const rawBurst = Math.round(620 + assassin.lvl * 58 + assassin.itemsBuilt * 190 + (assassin.p?.stats?.mec || 75) * 4);
+  const saveRes = tryReactiveAllySave(enemy, rawBurst, `${assassin.ch.name} dồn ST`, 'assassin_burst');
+  const defRes = tryClutchDefItem(enemy, Math.max(0, rawBurst - (saveRes.blockedDmg || 0)), `${assassin.ch.name} dồn ST`, 'assassin_burst');
+  const blocked = saveRes.saved || defRes.triggered;
+  const enemyNoFlash = !isUnitFlashReady(enemy);
+  const ultReady = assassin.lvl >= 6 && (assassin.ultCd || 0) <= 0;
+  const prob = clamp(52 + (ultReady ? 14 : -14) + (enemyNoFlash ? 16 : -8) + (assassin.lvl - enemy.lvl) * 6 - redGuards.length * 16 - (blocked ? 38 : 0) + ((assassin.p?.stats?.mec || 75) - (enemy.p?.stats?.mec || 75)) * 0.6, 12, 92);
+
+  if (assassin.lvl >= 6 && ultReady) assassin.ultCd = Math.max(assassin.ultCd || 0, 55);
+  if (Math.random() * 100 < prob) {
+    const fb = killUnit(enemy, assassin, [], enemy.x, enemy.y);
+    assassin.dmg += rawBurst;
+    if (redGuards.length >= 2 && Math.random() < 0.42) {
+      // Đánh đổi 1-đổi-1 khi lao vào giữa 2+ người bảo kê!
+      const fi = getUnitFlashSlotIdx(assassin);
+      if (fi >= 0 && (assassin.spellCd?.[fi] || 0) <= 0 && Math.random() < 0.55) {
+        assassin.spellCd[fi] = getEffectiveSpellCd('flash', assassin);
+        assassin.hp = Math.max(Math.round(assassin.maxHp * 0.25), Math.round(assassin.hp * 0.45));
+        addLiveLog(`${fb ? '🩸 CHIẾN CÔNG ĐẦU! ' : ''}🗡️ [ÁM SÁT THÀNH CÔNG] ${assassin.p.name} (${assassin.ch.name}) dồn chết ${enemy.p.name} rồi đốt TỐC BIẾN rút ra giữa ${redGuards.length} người bảo kê!`, '#EC4899');
+      } else {
+        killUnit(assassin, redGuards[0], redGuards.slice(1), enemy.x, enemy.y);
+        addLiveLog(`${fb ? '🩸 CHIẾN CÔNG ĐẦU! ' : ''}⚔️ [ĐỔI MẠNG 1-1!] ${assassin.p.name} (${assassin.ch.name}) dồn chết ${enemy.p.name} nhưng bị ${redGuards.map(g => g.p.name).join(' + ')} bắt giữ hạ ngược!`, '#F97316');
+      }
+    } else {
+      addLiveLog(`${fb ? '🩸 CHIẾN CÔNG ĐẦU! ' : ''}🗡️ [ÁM SÁT HOÀN HẢO!] ${assassin.p.name} (${assassin.ch.name}) dồn sát thương hạ gục tức thì ${enemy.p.name} (${enemy.ch.name})!`, '#0AC8B9');
+    }
+  } else {
+    // Dồn hụt -> mất chiêu cuối, có thể đốt Tốc Biến hoặc chết ngược!
+    const aFi = getUnitFlashSlotIdx(assassin);
+    if (redGuards.length >= 1 && Math.random() < 0.45) {
+      killUnit(assassin, redGuards[0], [enemy, ...redGuards.slice(1)], enemy.x, enemy.y);
+      addLiveLog(`💀 [DỒN ST THẤT BẠI — CHẾT NGƯỢC!] ${assassin.p.name} lao vào ${enemy.ch.name} hụt${blocked ? ' (bị đồ thủ/hỗ trợ cứu)' : ''} và bị ${redGuards[0].p.name} hạ ngược!`, '#E84057');
+    } else if (aFi >= 0 && (assassin.spellCd?.[aFi] || 0) <= 0) {
+      assassin.spellCd[aFi] = getEffectiveSpellCd('flash', assassin);
+      assassin.hp = Math.max(Math.round(assassin.maxHp * 0.25), Math.round(assassin.hp * 0.42));
+      addLiveLog(`⚡ [DỒN ST HỤT] ${assassin.p.name} dồn không chết ${enemy.ch.name}${blocked ? ' (bị chắn ST)' : ''} — phải đốt TỐC BIẾN & Chiêu Cuối để thoát thân!`, '#FACC15');
+    } else {
+      assassin.hp = Math.max(Math.round(assassin.maxHp * 0.22), Math.round(assassin.hp * 0.45));
+      addLiveLog(`⚠️ [DỒN ST HỤT] ${assassin.p.name} dồn sát thương ${enemy.ch.name} không thành${blocked ? ' (bị đồ thủ/hỗ trợ cản)' : ''} — mất Chiêu Cuối & máu thấp!`, '#F97316');
+    }
+  }
+  updateLiveHudAndBoard();
+  updateControlButtons();
+  return true;
+}
+
+function pickUnitPopoverAction(action, payload) {
+  const L = M?.live;
+  const um = L?.unitMenu;
+  if (!L || !um) return;
+  const u = L.units.find(x => x.side === um.side && x.idx === um.idx);
+  if (!u) { closeBushPopover(); return; }
+  if (action === 'gank') {
+    const extras = [...(um.extraIdxs || [])];
+    L.unitMenu = null;
+    renderBushPopover();
+    orderGankOnEnemyUnit(u.idx, extras);
+  } else if (action === 'burst') {
+    L.unitMenu = null;
+    renderBushPopover();
+    orderBurstOnEnemyUnit(u.idx);
+  } else if (action === 'focus') {
+    toggleFocusEnemy(u.idx);
+    renderBushPopover();
+  } else if (action === 'farsight') {
+    L.unitMenu = null;
+    renderBushPopover();
+    castFarsightAtTarget({ x: u.x, y: u.y, zone: getUnitEffectiveLane(u, L) === 'top' ? 'baron' : 'dragon', label: `Vị trí ${u.ch.name}` });
+  } else if (action === 'dive') {
+    const lane = ['top', 'mid', 'bot'].includes(getUnitEffectiveLane(u, L)) ? getUnitEffectiveLane(u, L) : 'mid';
+    const rFront = getFrontlineTarget('red', lane);
+    if (rFront) {
+      L.unitMenu = null;
+      const st = getClickableStructures(L).find(s => s.side === 'red' && s.lane === lane && (s.kind === 'tower' || s.kind === 'nexus_tower'));
+      if (st) {
+        L.structMenu = { struct: st, leftPct: um.leftPct, topPct: um.topPct, extraIdxs: [] };
+        renderBushPopover();
+        pickStructPopoverAction('dive');
+        return;
+      }
+    }
+    L.unitMenu = null;
+    renderBushPopover();
+    toast('⚠️ Mục tiêu không đứng gần trụ địch có thể băng!', '#F97316');
+  } else if (action === 'ping_cd') {
+    pingEnemyUnitCooldown(u.idx);
+  } else if (action === 'protect') {
+    toggleProtectAlly(u.idx);
+    renderBushPopover();
+  } else if (action === 'recall') {
+    L.unitMenu = null;
+    renderBushPopover();
+    orderUnitRecall(u.idx);
+  } else if (action === 'ally_mode') {
+    const role = ROLES[u.idx];
+    setLaneOrder(role, payload);
+    renderBushPopover();
+  } else if (action === 'ally_target') {
+    const role = ROLES[u.idx];
+    setLaneOrderTarget(role, payload);
+    renderBushPopover();
+  } else if (action === 'ward_lane') {
+    L.unitMenu = null;
+    renderBushPopover();
+    const ln = getUnitEffectiveLane(u, L);
+    const z = ln === 'top' ? 'baron' : ln === 'bot' ? 'dragon' : 'lane_bush';
+    orderUnitToWard('blue', z, false, u);
+  }
+  drawLiveRift();
 }
 
 // 🏰 Danh sách tất cả Trụ, Nhà Lính, Trụ Nhà Chính & Nhà Chính có thể click trên bản đồ!
@@ -29189,7 +29532,92 @@ function renderBushPopover() {
   const bm = L?.bushMenu;
   const cm = L?.campMenu;
   const sm = L?.structMenu;
-  if (!bm?.bush && !cm?.camp && !sm?.struct) { el.innerHTML = ''; return; }
+  const um = L?.unitMenu;
+  if (!bm?.bush && !cm?.camp && !sm?.struct && !um) { el.innerHTML = ''; return; }
+
+  // ⚔️🛡️ Popover khi bấm trực tiếp vào Tướng Địch hoặc Tướng Đồng Minh trên bản đồ!
+  if (um) {
+    const u = L.units.find(x => x.side === um.side && x.idx === um.idx);
+    if (!u) { el.innerHTML = ''; return; }
+    const left = clamp(um.leftPct, 21, 79);
+    const top = clamp(um.topPct, 22, 82);
+    const role = ROLES[u.idx];
+    const hpPct = u.alive ? Math.round(clamp((u.hp / Math.max(1, u.maxHp)) * 100, 0, 100)) : 0;
+    const fCd = getUnitFlashCdLeft(u);
+    const flashTxt = fCd > 0 ? `<span style="color:#FDE047;">⏳ Mất Tốc Biến (${fCd}s)</span>` : `<span style="color:#86EFAC;">⚡ Còn Tốc Biến</span>`;
+    const farStU = getBlueFarsightStatus(L);
+    const canFarU = farStU.readyHolders.length > 0;
+
+    if (um.side === 'red') {
+      const isFocused = L.focusEnemyIdx === u.idx;
+      const assassin = getBlueAssassinUnit(L);
+      const gankCd = Math.max(0, Math.ceil((L.unitGankCdUntil || 0) - L.sec));
+      const burstCd = Math.max(0, Math.ceil((L.unitBurstCdUntil || 0) - L.sec));
+      const eLane = getUnitEffectiveLane(u, L);
+      const extraSet = new Set(um.extraIdxs || []);
+      const baseCallIdxs = eLane === 'top' ? [0, 1] : eLane === 'bot' ? [1, 3, 4] : [1, 2];
+      const extraOpts = [0, 2, 4].filter(i => !baseCallIdxs.includes(i) && L.units.some(a => a.side === 'blue' && a.idx === i && a.alive));
+      const gankCost = extraSet.size > 0 ? 22 : 18;
+      const nearRedTower = ['top', 'mid', 'bot'].includes(eLane) && L.structs?.red?.lanes?.[eLane]?.some(t => t.alive && Math.hypot(u.x - t.x, u.y - t.y) <= 0.16);
+      el.innerHTML = `
+        <div style="position:absolute;left:${left}%;top:${top}%;transform:translate(-50%,-102%);z-index:37;background:rgba(5,11,22,0.97);border:1px solid rgba(232,64,87,0.85);border-radius:9px;padding:7px 8px;box-shadow:0 10px 28px rgba(0,0,0,0.75);min-width:236px;max-width:278px;">
+          <div class="flex items-center justify-between gap-2 mb-1" style="font-size:11px;">
+            <strong class="text-red">${escHtml(u.ch.icon || '⚔️')} ${escHtml(u.ch.name)} <span class="text-muted">(${role} · ${escHtml(u.p.name)})</span></strong>
+            <button class="btn btn-sm btn-ghost" style="padding:0 5px;font-size:10px;line-height:1.2;" onclick="closeBushPopover()">✕</button>
+          </div>
+          <div class="text-muted mb-1" style="font-size:9.5px;">Lv${u.lvl} · HP: <b style="color:${hpPct < 45 ? '#FCA5A5' : '#86EFAC'};">${hpPct}%</b> · ${flashTxt}</div>
+          ${extraOpts.length ? `<div style="margin-bottom:5px;padding:4px 5px;border-radius:6px;background:rgba(15,23,42,0.78);border:1px solid rgba(148,163,184,0.22);">
+            <div class="text-muted mb-1" style="font-size:9px;">👥 Gọi thêm người tới gank (+4⚡):</div>
+            <div class="flex flex-wrap gap-1">${extraOpts.map(i => `<button class="btn btn-sm ${extraSet.has(i) ? 'btn-cyan' : 'btn-ghost'}" style="padding:1px 6px;font-size:9.5px;" onclick="toggleUnitMenuExtra(${i})">+ ${ROLES[i]}</button>`).join('')}</div>
+          </div>` : ''}
+          <div class="flex flex-col gap-1">
+            <button class="btn btn-sm" style="font-size:10.5px;padding:4px 7px;justify-content:flex-start;border-color:rgba(250,204,21,0.75);color:#FEF08A;background:rgba(250,204,21,0.14);" ${(gankCd > 0 || L.energy < gankCost || !u.alive) ? 'disabled' : ''} onclick="pickUnitPopoverAction('gank')" title="Rủi ro: có thể bị phản gank, chết ngược hoặc mất Tốc Biến nếu lộ mắt / sát trụ">🎯 Gọi Gank ${gankCd > 0 ? `(${gankCd}s)` : `(${gankCost}⚡)`}</button>
+            ${assassin ? `<button class="btn btn-sm" style="font-size:10.5px;padding:4px 7px;justify-content:flex-start;border-color:rgba(236,72,153,0.75);color:#FBCFE8;background:rgba(236,72,153,0.16);" ${(burstCd > 0 || L.energy < 22 || !u.alive) ? 'disabled' : ''} onclick="pickUnitPopoverAction('burst')" title="Rủi ro: tốn Chiêu Cuối, có thể bị đổi mạng hoặc chết ngược nếu có bảo kê/đồ thủ">🗡️ Dồn ST — ${escHtml(assassin.ch.name)} ${burstCd > 0 ? `(${burstCd}s)` : '(22⚡)'}</button>` : `<div class="text-muted" style="font-size:9px;padding:2px 4px;">🗡️ Chưa có Sát Thủ còn sống để dồn sát thương</div>`}
+            <button class="btn btn-sm ${isFocused ? 'btn-red' : ''}" style="font-size:10.5px;padding:3px 7px;justify-content:flex-start;" onclick="pickUnitPopoverAction('focus')">${isFocused ? '🎯 Bỏ Ghim Mục Tiêu' : '🎯 Ghim Ưu Tiên Dồn ST (0⚡)'}</button>
+            ${nearRedTower ? `<button class="btn btn-sm" style="font-size:10.5px;padding:3px 7px;justify-content:flex-start;border-color:rgba(249,115,22,0.75);color:#FED7AA;background:rgba(249,115,22,0.16);" onclick="pickUnitPopoverAction('dive')">🔥 Băng Trụ Bắt Mục Tiêu</button>` : ''}
+            <button class="btn btn-sm" style="font-size:10.5px;padding:3px 7px;justify-content:flex-start;border-color:rgba(56,189,248,0.65);color:#BAE6FD;background:rgba(56,189,248,0.12);" ${canFarU ? '' : 'disabled'} onclick="pickUnitPopoverAction('farsight')">🔵 Soi Thấu Kính Vị Trí</button>
+            <button class="btn btn-sm btn-ghost" style="font-size:10px;padding:2px 7px;justify-content:flex-start;color:#CBD5E1;" onclick="pickUnitPopoverAction('ping_cd')">📢 Ghi Nhận Tốc Biến / Chiêu Cuối (0⚡)</button>
+          </div>
+          <div class="text-muted mt-1" style="font-size:8.8px;line-height:1.25;">⚠️ Gank / Dồn ST thất bại có thể bị phản gank, đổi mạng hoặc mất Tốc Biến & Chiêu Cuối.</div>
+        </div>`;
+      return;
+    }
+
+    // Ally champion popover
+    const ordDef = LANE_ORDER_DEFS[role];
+    const curOrd = L.laneOrders?.[role] || { mode: DEFAULT_SUSTAINED_MODE[role] || 'farm', target: 'mid' };
+    const activeModeDef = ordDef?.modes?.find(m => m.id === curOrd.mode);
+    const isProtected = L.protectAllyIdx === u.idx;
+    const flashSafeWarn = (fCd > 0 && L.stance !== 'aggro' && !['aggro', 'push'].includes(curOrd.mode) && ['TOP', 'MID', 'ADC'].includes(role))
+      ? `<div style="font-size:9px;color:#FDE047;margin-bottom:4px;">🛡️ Mất Tốc Biến ở thế ${L.stance === 'safe' ? 'An Toàn' : 'Cân Bằng'} → tự hạn chế đẩy cao (chỉ đẩy cao khi chọn Hổ Báo)</div>`
+      : '';
+    el.innerHTML = `
+      <div style="position:absolute;left:${left}%;top:${top}%;transform:translate(-50%,-102%);z-index:37;background:rgba(5,11,22,0.97);border:1px solid rgba(10,200,185,0.85);border-radius:9px;padding:7px 8px;box-shadow:0 10px 28px rgba(0,0,0,0.75);min-width:236px;max-width:282px;">
+        <div class="flex items-center justify-between gap-2 mb-1" style="font-size:11px;">
+          <strong class="text-cyan">${escHtml(u.ch.icon || '🛡️')} ${escHtml(u.ch.name)} <span class="text-muted">(${role} · ${escHtml(u.p.name)})</span></strong>
+          <button class="btn btn-sm btn-ghost" style="padding:0 5px;font-size:10px;line-height:1.2;" onclick="closeBushPopover()">✕</button>
+        </div>
+        <div class="text-muted mb-1" style="font-size:9.5px;">Lv${u.lvl} · HP: <b style="color:${u.alive ? (hpPct < 45 ? '#FCA5A5' : '#86EFAC') : '#94A3B8'};">${u.alive ? `${hpPct}%` : 'Đang hồi sinh'}</b> · ${flashTxt}</div>
+        ${flashSafeWarn}
+        <div class="text-muted mb-1" style="font-size:9px;">🧭 Chỉ đạo riêng cho <b>${role}</b>:</div>
+        <div class="flex flex-wrap gap-1 mb-1">
+          ${(ordDef?.modes || []).map(m => {
+            const act = curOrd.mode === m.id;
+            return `<button class="btn btn-sm ${act ? 'btn-cyan' : 'btn-ghost'}" style="padding:2px 6px;font-size:9.5px;" title="${escHtml(m.tip)}" onclick="pickUnitPopoverAction('ally_mode','${m.id}')">${m.icon} ${escHtml(m.label)}</button>`;
+          }).join('')}
+        </div>
+        ${(activeModeDef?.targets?.length) ? `<div class="flex flex-wrap gap-1 mb-1" style="padding:3px 4px;border-radius:6px;background:rgba(15,23,42,0.75);border:1px solid rgba(148,163,184,0.2);">
+          <span class="text-muted" style="font-size:9px;width:100%;">${escHtml(activeModeDef.targetLabel || 'Chọn mục tiêu:')}</span>
+          ${activeModeDef.targets.map(tl => `<button class="btn btn-sm ${curOrd.target === tl ? 'btn-cyan' : 'btn-ghost'}" style="padding:1px 6px;font-size:9.5px;" onclick="pickUnitPopoverAction('ally_target','${tl}')">${escHtml(activeModeDef.targetLabels?.[tl] || LANE_LABEL_MAP[tl] || tl)}</button>`).join('')}
+        </div>` : ''}
+        <div class="flex flex-col gap-1">
+          <button class="btn btn-sm ${isProtected ? 'btn-cyan' : ''}" style="font-size:10px;padding:3px 7px;justify-content:flex-start;" onclick="pickUnitPopoverAction('protect')">${isProtected ? '🛡️ Bỏ Ghim Bảo Kê' : '🛡️ Ghim Ưu Tiên Bảo Kê (0⚡)'}</button>
+          <button class="btn btn-sm btn-ghost" style="font-size:10px;padding:2px 7px;justify-content:flex-start;" ${u.alive ? '' : 'disabled'} onclick="pickUnitPopoverAction('ward_lane')">👁️ Cắm Mắt Quanh Khu Vực</button>
+          <button class="btn btn-sm btn-ghost" style="font-size:10px;padding:2px 7px;justify-content:flex-start;color:#93C5FD;" ${u.alive ? '' : 'disabled'} onclick="pickUnitPopoverAction('recall')">🏠 Biến Về Hồi Máu & Mua Đồ</button>
+        </div>
+      </div>`;
+    return;
+  }
 
   // 🏰 Popover khi bấm vào Trụ / Nhà Lính / Nhà Chính!
   if (sm && sm.struct) {
@@ -30158,10 +30586,10 @@ function renderCounterItemsBar() {
       ? `🩸 Chống Hồi Máu (06:00)`
       : `🩸 Lên Chống Hồi Máu (8⚡ • Địch: ${redHealers} hồi máu)`;
 
-  const gaDisabled = L.ended || min < 18 || bUnits.every(u => u.gaOwned);
+  const gaDisabled = L.ended || min < 18 || gaOwners.length >= 1;
   const gaLbl = min < 18
     ? `👼 Giáp Thiên Thần (18:00)`
-    : `👼 Giáp Thiên Thần (10⚡${gaOwners.length ? ` • ${gaOwners.length}/5` : ''})`;
+    : `👼 Giáp Thiên Thần (10⚡${gaOwners.length ? ` • ${gaOwners.length}/1` : ''})`;
 
   const calmHtml = tiltedBlue.map(u => `
     <button class="counter-item-btn is-calm" ${(L.ended || calmCd > 0 || L.energy < 4) ? 'disabled' : ''} onclick="calmPlayerMental(${u.idx})" title="Trấn an tinh thần cho ${u.p.name} thoát trạng thái TILT (-4⚡, hồi 35s)">
@@ -30171,8 +30599,8 @@ function renderCounterItemsBar() {
   let gaPickerHtml = '';
   if (L.gaPickerOpen && min >= 18) {
     gaPickerHtml = `<div class="lane-target-bar" style="margin-top:4px;border-color:rgba(245,158,11,0.45);background:rgba(245,158,11,0.08);">
-      <span class="text-gold" style="font-weight:800;">👼 Chọn tướng lên Giáp Thiên Thần (10⚡ + 500G):</span>
-      ${bUnits.map(u => `<button class="lane-target-btn" ${u.gaOwned || L.energy < 10 ? 'disabled' : ''} onclick="buyGuardianAngel(${u.idx})">${ROLES[u.idx]} ${escHtml(u.ch.name)}${u.gaOwned ? ' ✓' : ''}</button>`).join('')}
+      <span class="text-gold" style="font-weight:800;">👼 Chọn tướng lên Giáp Thiên Thần (10⚡ + 900G, cần ≥2400G · tối đa 1/đội):</span>
+      ${bUnits.map(u => `<button class="lane-target-btn" ${u.gaOwned || gaOwners.length >= 1 || u.gold < 2400 || L.energy < 10 ? 'disabled' : ''} onclick="buyGuardianAngel(${u.idx})">${ROLES[u.idx]} ${escHtml(u.ch.name)}${u.gaOwned ? ' ✓' : ''}</button>`).join('')}
       <button class="lane-target-btn" onclick="toggleGaPicker()">✕</button>
     </div>`;
   }
@@ -30227,7 +30655,7 @@ function renderCounterItemsBar() {
   mount.innerHTML = `<div class="counter-items-bar">
     <span class="text-muted" style="font-weight:800;">🛡️ Đồ Khắc Chế, 1-3-1 & Tâm Lý:</span>
     <button class="counter-item-btn ${L.blueAntiHeal ? 'is-active' : ''}" ${ahDisabled ? 'disabled' : ''} onclick="buyTeamAntiHeal()" title="Giảm -45% toàn bộ hồi máu của địch cả trận (8⚡ + 500G đầu tư MID/ADC)">${ahLbl}</button>
-    <button class="counter-item-btn is-ga" ${gaDisabled ? 'disabled' : ''} onclick="toggleGaPicker()" title="Chỉ đạo 1 tướng lên Giáp Thiên Thần tự động Hồi Sinh trong giao tranh (10⚡ + 500G, hồi 240s)">${gaLbl}</button>
+    <button class="counter-item-btn is-ga" ${gaDisabled ? 'disabled' : ''} onclick="toggleGaPicker()" title="Chỉ đạo 1 tướng lên Giáp Thiên Thần tự động Hồi Sinh trong giao tranh (10⚡ + 900G, cần ≥2400G, tối đa 1/đội, hồi 240s)">${gaLbl}</button>
     ${splitControlsHtml}
     ${calmHtml}
     ${gaPickerHtml}
@@ -31232,9 +31660,26 @@ function updateControlButtons() {
     } else if (L.stance === 'balanced') {
       const holdSec = L.balancedHoldSec || 0;
       const staticWarn = holdSec >= 180
-        ? ` · <b class="text-red">⚠️ AI địch bắt bài nhịp tĩnh (+${holdSec >= 300 ? '1.8' : '1.2'} lực) — hãy đổi nhịp!</b>`
+        ? ` · <b class="text-red">⚠️ AI địch bắt bài nhịp tĩnh (+${holdSec >= 300 ? '1.0' : '0.6'} lực) — hãy đổi nhịp!</b>`
         : '';
       notes.push(`<span class="text-cyan">⚖️ Cân Bằng: +15% ⚡, +18% mắt, +25% hồi Tilt, +1.2 mục tiêu${staticWarn}</span>`);
+    }
+    if ((L.redAI?.counterBonus || 0) > 0 && L.redAI?.lastNote) {
+      notes.push(`<span class="text-red">🧠 ${escHtml(L.redAI.lastNote)}</span>`);
+    }
+    if (L.sec >= 480) {
+      const redIdleSec = L.sec - (L.redAI?.lastPlayAt || 0);
+      if (redIdleSec >= 200) {
+        notes.push(`<span class="text-green">🧠 Đọc bài AI tĩnh (+${redIdleSec >= 360 ? '1.6' : '1.0'} lực)</span>`);
+      }
+    }
+    if (L.stance !== 'aggro') {
+      const noFlashRoles = L.units
+        .filter(u => u.side === 'blue' && u.alive && [0, 2, 3].includes(u.idx) && !isUnitFlashReady(u) && !['aggro', 'push'].includes(L.laneOrders?.[ROLES[u.idx]]?.mode))
+        .map(u => ROLES[u.idx]);
+      if (noFlashRoles.length) {
+        notes.push(`<span class="text-gold">🛡️ Mất Tốc Biến (${noFlashRoles.join('/')}) → giữ thế lính thấp</span>`);
+      }
     }
     if (L.focusLane === 'camp_top_river' || L.focusLane === 'camp_bot_river') {
       notes.push(`<span class="text-cyan">🌊 Rừng đang rình ${L.focusLane === 'camp_top_river' ? 'Sông Trên' : 'Sông Dưới'}</span>`);
@@ -31257,7 +31702,7 @@ function updateControlButtons() {
     if (!notes.length) {
       notes.push(`<span class="text-muted">⚖️ Thế trận cân bằng · Rải mắt và quét mắt trước khi Gank hoặc Phục Kích để tối ưu tỉ lệ.</span>`);
     }
-    hint.innerHTML = notes.slice(0, 3).join(' &nbsp;·&nbsp; ');
+    hint.innerHTML = notes.slice(0, 4).join(' &nbsp;·&nbsp; ');
   }
 
   // Update contextual tactical cards (stage-filtered + live vision readiness cues)
@@ -31707,6 +32152,16 @@ function bindRiftCanvasInteraction() {
   const findHit = (pt) => {
     const L = M?.live;
     if (!L) return null;
+    // Ưu tiên bấm vào tướng (địch lộ tầm nhìn hoặc đồng minh) để gank / dồn ST / chỉ đạo riêng
+    const visSrc = getBlueVisionSources(L);
+    const hitEnemy = L.units
+      .filter(u => u.side === 'red' && u.alive && isUnitVisibleOnBlueMap(u, L, visSrc))
+      .find(u => Math.hypot(pt.x - u.x, pt.y - u.y) <= 0.036);
+    if (hitEnemy) return { type: 'unit', item: hitEnemy };
+    const hitAlly = L.units
+      .filter(u => u.side === 'blue')
+      .find(u => Math.hypot(pt.x - u.x, pt.y - u.y) <= 0.035);
+    if (hitAlly) return { type: 'unit', item: hitAlly };
     const hitBloom = (L.blooms || []).find(b => (b.stage === 'ready' || b.stage === 'sprouting') && Math.hypot(pt.x - b.x, pt.y - b.y) <= 0.050);
     if (hitBloom) return { type: 'bloom', item: hitBloom };
     const hitSc = (L.scuttles || []).find(sc => sc.alive && Math.hypot(pt.x - sc.x, pt.y - sc.y) <= 0.045);
@@ -31723,12 +32178,17 @@ function bindRiftCanvasInteraction() {
     const L = M?.live;
     if (!L || L.ended) return;
     const hit = findHit(toLogical(e));
+    L.hoveredUnitKey = hit?.type === 'unit' ? `${hit.item.side}_${hit.item.idx}` : null;
     L.hoveredBloomId = hit?.type === 'bloom' ? hit.item.id : null;
     L.hoveredBushId = hit?.type === 'bush' ? hit.item.id : null;
     L.hoveredCampId = hit?.type === 'camp' ? hit.item.id : null;
     L.hoveredStructId = hit?.type === 'struct' ? hit.item.id : null;
     c.style.cursor = hit ? 'pointer' : 'default';
-    c.title = hit?.type === 'bloom'
+    c.title = hit?.type === 'unit'
+      ? (hit.item.side === 'red'
+        ? `🎯 ${hit.item.ch.name} (${ROLES[hit.item.idx]} · Địch) — Bấm để Gọi Gank / Dồn Sát Thương / Ghim mục tiêu / Soi Thấu Kính`
+        : `🛡️ ${hit.item.ch.name} (${ROLES[hit.item.idx]} · Đồng minh) — Bấm để chỉ đạo riêng vị trí này`)
+      : hit?.type === 'bloom'
       ? (hit.item.stage === 'sprouting'
         ? `🌱 Mầm Hoa Soi Sáng (${hit.item.label}) — đang nở (còn ${Math.max(1, Math.ceil((hit.item.readyAt || 0) - L.sec))}s / 60s)`
         : `🌸 BẤM ĐỂ ĐÁNH Hoa Soi Sáng (${hit.item.label}) — Đánh được cả 4 bên nếu địch chưa phá • Phóng phấn hoa soi thẳng Hang Baron/Hang Rồng (lộ tướng 3s, mắt/bẫy/quái 12s)`)
@@ -31748,6 +32208,7 @@ function bindRiftCanvasInteraction() {
   });
   c.addEventListener('mouseleave', () => {
     if (M?.live) {
+      M.live.hoveredUnitKey = null;
       M.live.hoveredBloomId = null;
       M.live.hoveredBushId = null;
       M.live.hoveredCampId = null;
@@ -31761,18 +32222,27 @@ function bindRiftCanvasInteraction() {
     const rect = c.getBoundingClientRect();
     const hit = findHit(toLogical(e));
     if (!hit) {
-      if (L.bushMenu || L.campMenu || L.structMenu) closeBushPopover();
+      if (L.bushMenu || L.campMenu || L.structMenu || L.unitMenu) closeBushPopover();
       return;
     }
-    if (hit.type === 'bloom') {
-      if (L.bushMenu || L.campMenu || L.structMenu) closeBushPopover();
+    if (hit.type === 'unit') {
+      L.bushMenu = null;
+      L.campMenu = null;
+      L.structMenu = null;
+      const leftPct = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 100;
+      const topPct = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 100;
+      L.unitMenu = { side: hit.item.side, idx: hit.item.idx, leftPct, topPct, extraIdxs: [] };
+      renderBushPopover();
+    } else if (hit.type === 'bloom') {
+      if (L.bushMenu || L.campMenu || L.structMenu || L.unitMenu) closeBushPopover();
       triggerScryerBloom('blue', hit.item.id);
     } else if (hit.type === 'scuttle') {
-      if (L.bushMenu || L.campMenu || L.structMenu) closeBushPopover();
+      if (L.bushMenu || L.campMenu || L.structMenu || L.unitMenu) closeBushPopover();
       orderScuttleContest(hit.item.id);
     } else if (hit.type === 'struct') {
       L.bushMenu = null;
       L.campMenu = null;
+      L.unitMenu = null;
       const leftPct = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 100;
       const topPct = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 100;
       L.structMenu = { struct: hit.item, leftPct, topPct, extraIdxs: [] };
@@ -31780,6 +32250,7 @@ function bindRiftCanvasInteraction() {
     } else if (hit.type === 'camp') {
       L.bushMenu = null;
       L.structMenu = null;
+      L.unitMenu = null;
       const leftPct = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 100;
       const topPct = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 100;
       L.campMenu = { camp: hit.item, leftPct, topPct };
@@ -31787,6 +32258,7 @@ function bindRiftCanvasInteraction() {
     } else if (hit.type === 'bush') {
       L.campMenu = null;
       L.structMenu = null;
+      L.unitMenu = null;
       if (e.shiftKey) {
         if (L.bushMenu) closeBushPopover();
         orderUnitToWardBush(hit.item, true);
@@ -34423,23 +34895,22 @@ function useTacticalCard(type, cost) {
     const ambZone = L.visionZone === 'lane_bush' ? 'dragon' : (L.visionZone || 'dragon');
     const ctr = getZoneCenter('blue', ambZone);
     const ambVis = getAmbushVisionStatus('blue', ctr.x, ctr.y);
-    const visBonus = ambVis.readyBoth ? 28 : (ambVis.hasAllyWard || ambVis.sweptClean ? -4 : -26);
-    const prob = clamp(46 + visBonus + visAdvantage * 3 + (getStagePower('blue') - getStagePower('red')) * 1.5, 16, 90);
-    const roll = Math.random() * 100;
-    if (rAlive.length && roll < prob) {
-      const vic = (L.focusEnemyIdx !== null && L.focusEnemyIdx !== undefined && rAlive.find(u => u.idx === L.focusEnemyIdx))
-        || rAlive[randInt(0, rAlive.length - 1)];
+    const visEdge = ambVis.readyBoth ? 22 : (ambVis.hasAllyWard || ambVis.sweptClean ? -4 : -22);
+    const vic = (L.focusEnemyIdx !== null && L.focusEnemyIdx !== undefined && rAlive.find(u => u.idx === L.focusEnemyIdx))
+      || (rAlive.length ? rAlive[randInt(0, rAlive.length - 1)] : null);
+    if (vic && bAlive.length) {
       const killer = bAlive.find(u => u.idx === 2 || u.idx === 3) || bAlive[0];
-      killUnit(vic, killer, bAlive, ctr.x, ctr.y);
-      killer.dmg += 900;
-      addLiveLog(`🌿 PHỤC KÍCH THÀNH CÔNG${ambVis.readyBoth ? ' (Rải mắt + Quét sạch tầm nhìn!)' : ''}! Bắt chết ${vic.p.name} tại ${zNames[ambZone] || 'ven sông'} — tạo thế hơn người 5v4!`, '#0AC8B9');
-    } else if ((!ambVis.sweptClean || !ambVis.hasAllyWard) && rAlive.length >= 3 && roll > prob + 16) {
-      const vic = bAlive[randInt(0, bAlive.length - 1)];
-      killUnit(vic, rAlive[0], rAlive, ctr.x, ctr.y);
-      addLiveLog(`⚠️ LỘ PHỤC KÍCH! ${!ambVis.sweptClean ? 'Chưa quét sạch mắt địch' : 'Thiếu mắt kiểm soát quanh bụi'} — ${M.red.short} phản công bắt chết ${vic.p.name}!`, '#E84057');
+      const ambAtk = [killer, ...bAlive.filter(u => u !== killer)].slice(0, 3);
+      const ambRes = resolveAmbush(ambAtk, [vic], { victim: vic, x: ctr.x, y: ctr.y, label: 'cú phục kích sông', edge: visEdge + visAdvantage * 2, dmgBonus: 900 });
+      if (ambRes.result === 'kill') {
+        addLiveLog(`🌿 PHỤC KÍCH THÀNH CÔNG${ambVis.readyBoth ? ' (Rải mắt + Quét sạch tầm nhìn!)' : ''}! Bắt chết ${vic.p.name} tại ${zNames[ambZone] || 'ven sông'} — tạo thế hơn người 5v4!`, '#0AC8B9');
+      } else if (ambRes.result === 'escaped') {
+        addLiveLog(`⚡ PHỤC KÍCH BỊ THOÁT! ${vic.p.name} dùng đồ thủ/Tốc Biến thoát khỏi bẫy tại ${zNames[ambZone] || 'ven sông'}.`, '#FACC15');
+      } else {
+        addLiveLog(`⚠️ LỘ PHỤC KÍCH! ${!ambVis.sweptClean ? 'Chưa quét sạch mắt địch' : 'Thiếu mắt kiểm soát quanh bụi'} — ${M.red.short} phản đòn${ambRes.attackerDied ? `, hạ ngược ${killer.p.name}!` : '!'}`, '#E84057');
+      }
     } else {
-      const tip = !ambVis.readyBoth ? ' (Mẹo: Rải mắt + Quét phá mắt trước sẽ tăng vọt tỉ lệ phục kích!)' : '';
-      addLiveLog(`🌿 Rình rập ven sông nhưng ${M.red.short} đánh cảnh giác không mắc bẫy.${tip}`, '#94A3B8');
+      addLiveLog(`🌿 Rình rập ven sông nhưng ${M.red.short} đánh cảnh giác không mắc bẫy.`, '#94A3B8');
     }
   } else if (type === 'baron') {
     if (L.sec < L.obj.baron.spawnAt) return toast('Baron chưa xuất hiện!', '#E84057');
@@ -34621,11 +35092,10 @@ function runRedAIAdaptation() {
   }
 
   if (L.roamLanes.length >= 2) {
-    bonus += L.roamLanes.length >= 3 ? 2.5 : 1.0;
+    bonus += L.roamLanes.length >= 3 ? 1.8 : 0.9;
     reasons.push('khai thác đường trống đẩy trụ');
   }
 
-  if ((ai.laneOrders && Object.values(ai.laneOrders).some(o => o && SITUATIONAL_LANE_MODES.has(o.mode))) || ai.campRiver) ai.lastPlayAt = L.sec;
   ai.counterBonus = clamp(bonus, 0, 2.5);
   ai.lastNote = reasons.length ? `AI Địch đang ${reasons[0]} (+${ai.counterBonus.toFixed(1)} sức mạnh)` : (ai.campRiver ? 'AI Địch đang rình bụi Sông' : 'AI Địch kiểm soát mục tiêu chuẩn');
 
@@ -34673,7 +35143,7 @@ function runRedAIAdaptation() {
           if (!diveEscaped) killUnit(vic, rDivers[0], rDivers, bFront.obj.x, bFront.obj.y);
           ai.lastPlayAt = L.sec;
           damageStructure('blue', diveLane, Math.round(480 + rDivers.length * 120), rDivers, `(AI băng trụ ${diveLane.toUpperCase()}!)`);
-          addLiveLog(`🔴 [AI BĂNG TRỤ!] ${M.red.short} băng trụ ${diveLane.toUpperCase()} (${rDivers.length}v${bDefs.length}) ${diveEscaped ? 'suýt hạ gục ' + vic.p.name + ' nhưng bị thoát' : 'hạ gục ' + vic.p.name}!`, '#E84057');
+          addLiveLog(`🔴 [AI BĂNG TRỤ!] ${M.red.short} băng trụ ${diveLane.toUpperCase()} (${rDivers.length}v${bDefs.length}) ${diveEscaped ? 'suýt hạ gục ' + vic.p.name + ' nhưng bị thoát!' : 'hạ gục ' + vic.p.name + '!'}`, diveEscaped ? '#FACC15' : '#E84057');
         } else {
           const tanker = rDivers[0];
           if ((tanker.spellCd?.[0] || 0) <= 0) {
@@ -36334,8 +36804,14 @@ function liveMatchTick() {
         else if (uOrder.mode === 'aggro' || uOrder.mode === 'push') offset = -0.012;
       }
       let targetP = clamp(curPush + offset, minPush, maxPush);
+      // 🛡️ Khi mất Tốc Biến ở thế Cân Bằng / An Toàn (và không ép lệnh Hổ Báo / Đẩy Đường riêng): hạn chế đẩy cao để tránh bị gank!
+      const isNoFlashCaution = u.side === 'blue' && !isUnitFlashReady(u) && L.stance !== 'aggro' && !['aggro', 'push'].includes(uOrder?.mode);
+      if (isNoFlashCaution) {
+        const safeCap = L.stance === 'safe' ? Math.min(maxPush - 0.11, 0.46) : Math.min(maxPush - 0.08, 0.51);
+        targetP = Math.min(targetP, Math.max(minPush + 0.02, safeCap));
+      }
       if (u.side === 'red' && curPush <= minPush + 0.03) targetP = clamp(minPush + 0.018, minPush, maxPush);
-      if (u.side === 'blue' && curPush >= maxPush - 0.03) targetP = clamp(maxPush - 0.018, minPush, maxPush);
+      if (u.side === 'blue' && curPush >= maxPush - 0.03 && !isNoFlashCaution) targetP = clamp(maxPush - 0.018, minPush, maxPush);
       const p = laneCoord(myLane, targetP);
       const supOff = u.idx === 4 ? (u.side === 'blue' ? -0.018 : 0.018) : 0;
       u.tx = clamp(p.x + supOff, 0.08, 0.92);
@@ -36962,6 +37438,12 @@ function liveMatchTick() {
     if (isBlueLaneFreeze && bOnLane.length > 0 && !bBaronOn && !bSuper) {
       const freezeAnchor = clamp(minPush + 0.055, minPush + 0.035, 0.455);
       delta = clamp((freezeAnchor - L.lanePush[lane]) * 0.22, -0.0075 * step, 0.0075 * step);
+    }
+    // 🛡️ Hạn chế đẩy lính cao khi chủ lực đường mất Tốc Biến ở thế Cân Bằng (chỉ đẩy cao khi chọn Hổ Báo / lệnh riêng)!
+    const primaryBlueUnit = lane === 'top' ? bOnLane.find(u => u.idx === 0) : lane === 'mid' ? bOnLane.find(u => u.idx === 2) : bOnLane.find(u => u.idx === 3);
+    const noFlashHoldBack = primaryBlueUnit && !isUnitFlashReady(primaryBlueUnit) && L.stance !== 'aggro' && !isBlueLaneAggro && !isBlueLanePush && !bBaronOn && !bSuper;
+    if (noFlashHoldBack && L.lanePush[lane] > 0.52) {
+      delta = Math.min(delta, -0.0032 * step);
     }
     // Clamp wave strictly between Blue's and Red's CURRENT alive frontline turrets (no walking past T1 between T1 & T2!)
     if (lane !== structOrderSiegedLane) {
@@ -39245,6 +39727,14 @@ function drawLiveRift() {
     ctx.strokeStyle = isBlueCamper ? '#2DD4BF' : isBlueInvader ? '#F97316' : isBlueRoamer ? '#FACC15' : (u.side === 'red' && unitScryerRevealed ? '#38BDF8' : (vSide === 'blue' ? '#0AC8B9' : '#E84057'));
     ctx.lineWidth = (u.spikeTicks > 0 || isBlueInvader || isBlueRoamer || isBlueCamper || (u.side === 'red' && unitScryerRevealed)) ? 2.8 : 2;
     ctx.beginPath(); ctx.arc(px, py, champR, 0, Math.PI * 2); ctx.stroke();
+    const isHoveredUnit = L.hoveredUnitKey === `${u.side}_${u.idx}` || (L.unitMenu && L.unitMenu.side === u.side && L.unitMenu.idx === u.idx);
+    if (isHoveredUnit) {
+      ctx.save();
+      ctx.strokeStyle = u.side === 'red' ? '#FACC15' : '#38BDF8';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(px, py, champR + 4.2, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
     if (u.side === 'red' && u.alive && unitScryerRevealed) {
       ctx.save();
       ctx.strokeStyle = 'rgba(56, 189, 248, 0.92)';
