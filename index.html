@@ -24603,6 +24603,16 @@ function calcDraftAnalysis(blueTeam, redTeam, draft) {
   };
 }
 
+// 🎲 Chọn có trọng số trong top-N (chỉ trong khoảng điểm gap) để AI bớt dễ đoán
+function pickWeightedTop(scored, temp = 2.0, maxN = 3, gap = 4) {
+  const top = scored[0];
+  const cand = scored.slice(0, maxN).filter(x => top.sc - x.sc <= gap);
+  const ws = cand.map(x => Math.exp((x.sc - top.sc) / temp));
+  let r = Math.random() * ws.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < cand.length; i++) { r -= ws[i]; if (r <= 0) return cand[i]; }
+  return cand[0];
+}
+
 function aiChooseBan(forSide = 'red') {
   const d = M.draft;
   const targetPicks = forSide === 'red' ? d.bluePicks : d.redPicks;
@@ -24657,10 +24667,13 @@ function aiChooseBan(forSide = 'red') {
     } else if (eraId === 'void_s14') {
       if (['top_bruiser', 'top_split', 'jgl_carry'].includes(c.style)) eraBanBonus += 2.8;
     }
-    sc += bestRoleThreat + flexThreatBonus + eraBanBonus;
+    // Đọc pick công khai của đối thủ: nếu đã lộ hướng đội hình (≥2 tướng cùng lối), cấm tướng hợp lối đó ở vị trí còn trống
+    const oppDomBan = getDominantComp(targetPicks);
+    const readBanBonus = (oppDomBan.count >= 2 && champRoles.some(rName => openOppRoles.includes(ROLES.indexOf(rName))) && champFitsComp(c, oppDomBan.id)) ? 3.0 : 0;
+    sc += bestRoleThreat + flexThreatBonus + eraBanBonus + readBanBonus;
     return { c, sc };
   }).sort((a, b) => b.sc - a.sc);
-  return scored[0].c.id;
+  return pickWeightedTop(scored, 1.6, 3, 3.5).c.id;
 }
 
 function aiChoosePick(side) {
@@ -24708,6 +24721,8 @@ function aiChoosePick(side) {
     } else if (pickedSoFar.length >= 2 && adCount === 0 && !isApChamp(c)) {
       sc += 2.6;
     }
+    // Pick đầu ưu tiên tướng linh hoạt (nhiều vị trí) để che đội hình
+    if (pickedSoFar.length <= 1 && getChampRoles(c).length >= 2 && ['S+', 'S', 'A'].includes(laneTier)) sc += 2.0;
     const manualPlan = (side === 'blue' && M?.draft?.compPlan && M.draft.compPlan !== 'auto') ? M.draft.compPlan : null;
     if (manualPlan) {
       if (champFitsComp(c, manualPlan, slot)) sc += (c.comp === manualPlan ? 10.5 : 8.0);
@@ -24718,7 +24733,7 @@ function aiChoosePick(side) {
     if (oppComp.count >= 1 && COMP_COUNTERS[c.comp] === oppComp.id) sc += 6;
     // Mastery-weighted lane counter & duo synergy awareness for AI draft!
     if (oppPicks[slot]) {
-      sc += calcLaneMatchupEdge(c, player, oppPicks[slot], oppPlayer).edge * 0.9;
+      sc += calcLaneMatchupEdge(c, player, oppPicks[slot], oppPlayer).edge * (pickedSoFar.length >= 3 ? 1.3 : 0.9);
     }
     CHAMP_SYNERGY_PAIRS.forEach(sp => {
       if (sp.pair.includes(c.id)) {
@@ -24754,7 +24769,7 @@ function aiChoosePick(side) {
     }
     return { c, sc };
   }).sort((a, b) => b.sc - a.sc);
-  return { slot, champ: scored[0].c };
+  return { slot, champ: pickWeightedTop(scored, 2.0, 3, 4).c };
 }
 
 function scheduleAiDraftIfNeeded() {
@@ -34451,6 +34466,45 @@ function useTacticalCard(type, cost) {
   updateControlButtons();
 }
 
+// ⚔️ Giao tranh nhỏ dùng chung cho MỌI cú phục kích / bắt lẻ (đối xứng 2 phe): thay cho tung xác suất hạ gục cố định.
+// Kết quả: 'kill' (hạ gục), 'escaped' (Zhonya/QSS/Tốc Biến cứu), 'repelled' (bên phục kích bị phản đòn, có thể bị hạ ngược).
+function resolveAmbush(attackers, defenders, opts = {}) {
+  const L = M?.live;
+  const out = { result: 'none', firstBlood: false, attackerDied: false };
+  const atk = (attackers || []).filter(u => u && u.alive);
+  const def = (defenders || []).filter(u => u && u.alive);
+  if (!L || !atk.length || !def.length) return out;
+  const victim = (opts.victim && opts.victim.alive) ? opts.victim : def[0];
+  const lead = atk[0];
+  const pw = u => (u.p?.stats?.mec || 60) + (u.lvl || 1) * 4 + (u.itemsBuilt || 0) * 9
+    + ((u.defItem && (u.defItemCd || 0) <= 0) ? 14 : 0)
+    + ((u.hp / Math.max(1, u.maxHp || 1)) - 0.7) * 20;
+  const atkAvg = atk.reduce((sum, u) => sum + pw(u), 0) / atk.length;
+  const defAvg = def.reduce((sum, u) => sum + pw(u), 0) / def.length;
+  const headDiff = clamp(atk.length - def.length, -2, 2);
+  const prob = clamp(50 + headDiff * 16 + (atkAvg - defAvg) * 0.22 + (opts.edge || 0), 15, 90);
+  if (lead.side === 'red' && L.redAI) L.redAI.lastPlayAt = L.sec;
+  const label = opts.label || 'cú phục kích';
+  const ox = opts.x ?? null, oy = opts.y ?? null;
+  if (Math.random() * 100 < prob) {
+    if (tryAmbushEscape(victim, label)) { out.result = 'escaped'; return out; }
+    out.firstBlood = killUnit(victim, lead, atk, ox, oy);
+    const dmg = opts.dmgBonus || 0;
+    const helperDmg = opts.helperDmgBonus ?? Math.round(dmg * 0.45);
+    atk.forEach((u, i) => { u.dmg += (i === 0 ? dmg : helperDmg); });
+    out.result = 'kill';
+    return out;
+  }
+  out.result = 'repelled';
+  lead.hp = Math.max(Math.round(lead.maxHp * 0.30), Math.round(lead.hp * 0.60));
+  const dieChance = clamp(0.20 - (atkAvg - defAvg) * 0.004, 0.06, 0.35);
+  if (Math.random() < dieChance) {
+    killUnit(lead, def[0], def.slice(1), ox, oy);
+    out.attackerDied = !lead.alive;
+  }
+  return out;
+}
+
 // 🏃 Cơ hội thoát cho nạn nhân của cú phục kích / băng trụ AI (Zhonya/QSS sẵn sàng hoặc Tốc Biến) — thay cho hạ gục chắc chắn
 function tryAmbushEscape(victim, label) {
   const L = M?.live;
@@ -34644,10 +34698,10 @@ function runRedAIAdaptation() {
         if (bAlive.length && rAlive.length >= 3 && Math.random() < 0.45) {
           const vic = bAlive[randInt(0, bAlive.length - 1)];
           const killer = rAlive.find(u => u.idx === 2 || u.idx === 3) || rAlive[0];
-          const ambEscaped = tryAmbushEscape(vic, 'cú phục kích sông');
-          if (!ambEscaped) { killUnit(vic, killer, rAlive, ctr.x, ctr.y); killer.dmg += 760; }
+          const ambAtk = [killer, ...rAlive.filter(u => u !== killer)].slice(0, 3);
+          const ambRes = resolveAmbush(ambAtk, [vic], { x: ctr.x, y: ctr.y, label: 'cú phục kích sông', edge: 8, dmgBonus: 760 });
           ai.lastPlayAt = L.sec;
-          addLiveLog(`🔴 [AI PHỤC KÍCH] ${M.red.short} đã rải mắt & quét sạch tầm nhìn trước — phục kích bắt lẻ ${vic.p.name}${ambEscaped ? ' nhưng bị thoát' : ''}!`, '#E84057');
+          addLiveLog(`🔴 [AI PHỤC KÍCH] ${M.red.short} đã rải mắt & quét sạch tầm nhìn trước — phục kích bắt lẻ ${vic.p.name}${ambRes.result === 'kill' ? '' : ambRes.result === 'escaped' ? ' nhưng bị thoát' : ' nhưng bị phản đòn' + (ambRes.attackerDied ? ' — ' + killer.p.name + ' bị hạ ngược!' : '')}!`, '#E84057');
         }
       }
     } else if (L.stance === 'aggro' && rWards >= bWards) {
@@ -34655,13 +34709,12 @@ function runRedAIAdaptation() {
       const lane = ['top', 'mid', 'bot'][randInt(0, 2)];
       const blueHasWard = hasLaneBushWard('blue', lane) && (L.redSweepBuffUntil || 0) <= L.sec;
       const bTarget = L.units.find(u => u.side === 'blue' && u.alive && (lane === 'top' ? u.idx === 0 : lane === 'mid' ? u.idx === 2 : u.idx === 3));
-      if (rJgl && bTarget && Math.random() < (blueHasWard ? 0.22 : 0.55)) {
+      if (rJgl && bTarget && Math.random() < 0.8) {
         const p = laneCoord(lane, L.lanePush[lane]);
-        const gankEscaped = tryAmbushEscape(bTarget, 'cú phục kích đường');
-        if (!gankEscaped) { killUnit(bTarget, rJgl, [rJgl], p.x, p.y); rJgl.dmg += 560; }
-        L.lanePush[lane] = clampLanePush(lane, L.lanePush[lane] - 0.08);
+        const gankRes = resolveAmbush([rJgl], [bTarget], { x: p.x, y: p.y, label: 'cú phục kích đường', edge: blueHasWard ? -20 : 12, dmgBonus: 560 });
+        if (gankRes.result === 'kill') L.lanePush[lane] = clampLanePush(lane, L.lanePush[lane] - 0.08);
         ai.lastPlayAt = L.sec;
-        addLiveLog(`🧠 ${M.red.short} đọc vị thế Hổ Báo! ${rJgl.p.name} phục kích ${gankEscaped ? bTarget.p.name + ' nhưng bị thoát' : 'hạ gục ' + bTarget.p.name} khi đẩy quá cao tại ${lane.toUpperCase()}!`, '#E84057');
+        addLiveLog(`🧠 ${M.red.short} đọc vị thế Hổ Báo! ${rJgl.p.name} phục kích ${gankRes.result === 'kill' ? 'hạ gục ' + bTarget.p.name : gankRes.result === 'escaped' ? bTarget.p.name + ' nhưng bị thoát' : bTarget.p.name + ' nhưng bị phản đòn' + (gankRes.attackerDied ? ' — ' + rJgl.p.name + ' bị hạ gục ngược!' : '')} khi đẩy quá cao tại ${lane.toUpperCase()}!`, '#E84057');
       }
     }
   }
@@ -36526,21 +36579,21 @@ function liveMatchTick() {
         const wasWarding = !!victim.wardTask;
         const redHasWard = L.wards.some(w => w.side === 'red' && w.expiresAt > L.sec && Math.hypot(w.x - bJgl.x, w.y - bJgl.y) <= 0.10);
         const nearbyHelpers = L.units.filter(u => u.side === 'blue' && u.alive && u !== bJgl && Math.hypot(u.x - bJgl.x, u.y - bJgl.y) <= 0.24);
-        const prob = clamp((redHasWard ? 42 : 85) + nearbyHelpers.length * 10 + (wasWarding ? 8 : 0), 25, 95);
-        if (Math.random() * 100 < prob) {
-          const attackers = [bJgl, ...nearbyHelpers];
-          const fb = killUnit(victim, bJgl, attackers, bJgl.x, bJgl.y);
-          bJgl.dmg += 760;
-          nearbyHelpers.forEach(u => { u.dmg += 340; });
+        const blueAtk = [bJgl, ...nearbyHelpers];
+        const blueRes = resolveAmbush(blueAtk, redNear, { victim, x: bJgl.x, y: bJgl.y, label: 'cú bắt lẻ từ bụi', edge: (redHasWard ? -20 : 12) + (wasWarding ? 6 : 0), dmgBonus: 760, helperDmgBonus: 340 });
+        if (blueRes.result === 'kill') {
+          const attackers = blueAtk;
+          const fb = blueRes.firstBlood;
           spendCombatCooldowns(attackers, [victim], 0.45);
           L.riverAmbushCd = 40;
           addLiveLog(`${fb ? '🩸 CHIẾN CÔNG ĐẦU! ' : ''}🌿 BẮT LẺ TỪ ${activeBlueAmbush.label.toUpperCase()}! ${bJgl.p.name} núp bụi hạ gục ${victim.p.name}${wasWarding ? ' ngay lúc đang đi cắm mắt!' : ' khi địch đi ngang qua!'}`, '#0AC8B9');
           if (activeBlueAmbush.isCustom) L.bushAmbush = null;
           else clearRiverCamp(false);
         } else {
-          if (victim.spellCd[0] <= 0) victim.spellCd[0] = getEffectiveSpellCd(victim.spells?.[0] || 'flash', victim);
           L.riverAmbushCd = 32;
-          addLiveLog(`🌿 ${bJgl.p.name} phục kích tại ${activeBlueAmbush.label} nhưng ${redHasWard ? 'bụi đã bị địch cắm mắt' : 'địch phản xạ nhanh'} — ${victim.p.name} kịp Tốc Biến thoát thân!`, '#94A3B8');
+          addLiveLog(blueRes.result === 'escaped'
+            ? `🌿 ${bJgl.p.name} phục kích tại ${activeBlueAmbush.label} nhưng ${victim.p.name} kịp thoát thân!`
+            : `🌿 ${bJgl.p.name} phục kích tại ${activeBlueAmbush.label} nhưng ${redHasWard ? 'bụi đã bị địch cắm mắt' : 'địch phản đòn'} — ${blueRes.attackerDied ? bJgl.p.name + ' bị hạ gục ngược!' : bJgl.p.name + ' phải rút lui bị thương'}`, '#94A3B8');
           if (activeBlueAmbush.isCustom) L.bushAmbush = null;
           else clearRiverCamp(false);
         }
@@ -36556,17 +36609,18 @@ function liveMatchTick() {
       const bWarder = L.units.find(u => u.side === 'blue' && u.alive && u.wardTask && Math.hypot(u.x - rJgl.x, u.y - rJgl.y) <= 0.155);
       const blueSpotsBush = L.blueSweepBuffUntil > L.sec || L.wards.some(w => w.side === 'blue' && w.expiresAt > L.sec && Math.hypot(w.x - rJgl.x, w.y - rJgl.y) <= 0.14);
       if (bWarder && !blueSpotsBush) {
-        if (Math.random() < 0.58) {
-          const fb = killUnit(bWarder, rJgl, [rJgl], rJgl.x, rJgl.y);
-          rJgl.dmg += 720;
+        const rrRes = resolveAmbush([rJgl], [bWarder], { x: rJgl.x, y: rJgl.y, label: 'cú rình bụi sông', edge: 12, dmgBonus: 720 });
+        if (rrRes.result === 'kill') {
+          const fb = rrRes.firstBlood;
           spendCombatCooldowns([rJgl], [bWarder], 0.40);
           L.redRiverAmbushCd = 55;
           addLiveLog(`${fb ? '🩸 CHIẾN CÔNG ĐẦU! ' : ''}⚠️ BỊ RÌNH BỤI SÔNG! ${bWarder.p.name} đi bộ ra cắm mắt thiếu quét radar bị ${rJgl.p.name} (${M.red.short}) phục kích hạ gục!`, '#E84057');
         } else {
-          if (bWarder.spellCd[0] <= 0) bWarder.spellCd[0] = getEffectiveSpellCd(bWarder.spells?.[0] || 'flash', bWarder);
           bWarder.wardTask = null;
           L.redRiverAmbushCd = 45;
-          addLiveLog(`⚠️ ${bWarder.p.name} suýt bị ${rJgl.p.name} phục kích khi ra cắm mắt — phải Tốc Biến rút lui!`, '#F97316');
+          addLiveLog(rrRes.result === 'escaped'
+            ? `⚠️ ${bWarder.p.name} suýt bị ${rJgl.p.name} phục kích khi ra cắm mắt — kịp thoát thân!`
+            : `⚠️ ${bWarder.p.name} bị ${rJgl.p.name} rình bụi sông nhưng phản đòn thành công${rrRes.attackerDied ? ' và hạ gục ngược' : ''}!`, '#F97316');
         }
         L.redAI.campRiver = null;
         L.redAI.campRiverUntil = 0;
