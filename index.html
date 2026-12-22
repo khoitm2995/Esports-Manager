@@ -40580,20 +40580,32 @@ function drawLiveRift() {
     ctx.restore();
   });
 
-  // 3.76b Draw Champion Traps (revealed 12s by Scryer's Bloom or disabled/revealed by Oracle Lens!)
+  // 3.76b Draw Champion Traps (Allied = Teal/Cyan diamond; Enemy = Red diamond with warning yellow border & "!")
   (L.traps || []).filter(tr => tr.expiresAt > L.sec).forEach(tr => {
     const visibleTrap = tr.side === 'blue' || !L.fogOfWar || (tr.revealedUntil || 0) > L.sec || isPointVisibleToBlue(tr.x, tr.y, visSources, false, 'object');
     if (!visibleTrap) return;
     const tx = mx(tr.x, tr.y), ty = my(tr.x, tr.y);
     const trapDisabled = (tr.disabledUntil || 0) > L.sec;
+    const isAllyTrap = tr.side === 'blue';
+    const rSz = isAllyTrap ? 4.6 : 5.6;
     ctx.save();
-    if (trapDisabled) ctx.globalAlpha = 0.55;
-    ctx.fillStyle = tr.side === 'blue' ? '#A855F7' : '#7E22CE';
-    ctx.strokeStyle = trapDisabled ? '#94A3B8' : '#E9D5FF';
-    ctx.lineWidth = 1.2;
+    if (trapDisabled) ctx.globalAlpha = 0.50;
+    ctx.fillStyle = isAllyTrap ? '#14B8A6' : '#EF4444';
+    ctx.strokeStyle = trapDisabled ? '#94A3B8' : (isAllyTrap ? '#CCFBF1' : '#FDE047');
+    ctx.lineWidth = isAllyTrap ? 1.3 : 1.7;
     ctx.beginPath();
-    ctx.moveTo(tx, ty - 4.5); ctx.lineTo(tx + 4.5, ty); ctx.lineTo(tx, ty + 4.5); ctx.lineTo(tx - 4.5, ty);
+    ctx.moveTo(tx, ty - rSz); ctx.lineTo(tx + rSz, ty); ctx.lineTo(tx, ty + rSz); ctx.lineTo(tx - rSz, ty);
     ctx.closePath(); ctx.fill(); ctx.stroke();
+    if (isAllyTrap) {
+      ctx.fillStyle = '#ECFEFF';
+      ctx.beginPath(); ctx.arc(tx, ty, 1.3, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = '#FEF9C3';
+      ctx.font = 'bold 7.5px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('!', tx, ty + 0.4);
+    }
     ctx.restore();
   });
 
